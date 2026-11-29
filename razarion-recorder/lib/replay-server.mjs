@@ -405,7 +405,13 @@ export function startReplayProxy({ port, target, auth, getSession, log }) {
         session.attach(ws);
       });
     } else if (path === '/systemconnection') {
-      silent.handleUpgrade(req, socket, head, (ws) => ws.on('message', () => {}));
+      // Silent but for the heartbeat: the client reconnects a system connection whose ping goes
+      // unanswered (TeaVMWebSocketWrapper#enableHeartbeat).
+      silent.handleUpgrade(req, socket, head, (ws) => ws.on('message', (data) => {
+        if (String(data).startsWith('PING#')) {
+          ws.send('PONG#null');
+        }
+      }));
     } else {
       socket.destroy();
     }

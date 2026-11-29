@@ -19,6 +19,10 @@ public enum SystemConnectionPacket implements ConnectionMarshaller.Packet {
     // System
     SET_GAME_SESSION_UUID(String.class),
     LIFECYCLE_CONTROL(LifecyclePacket.class),
+    // Heartbeat: the client pings, the server answers. A socket nobody talks on can die without
+    // either side noticing - see TeaVMWebSocketWrapper#enableHeartbeat
+    PING(Void.class),
+    PONG(Void.class),
     // Levels
     LEVEL_UPDATE_SERVER(LevelUpPacket.class),
     // Quest

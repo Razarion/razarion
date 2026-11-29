@@ -80,6 +80,9 @@ public abstract class AbstractServerSystemConnection {
             case UNLOCKED_ITEM_LIMIT:
                 userUiService.onUnlockItemLimitChanged((UnlockedItemPacket) param);
                 break;
+            case PONG:
+                // Only proof of life - the wrapper has already noted that something arrived.
+                break;
             case LIFECYCLE_CONTROL:
                 onLifecyclePacket((LifecyclePacket) param);
                 break;

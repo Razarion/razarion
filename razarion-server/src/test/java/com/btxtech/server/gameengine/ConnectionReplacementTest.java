@@ -85,6 +85,41 @@ class ConnectionReplacementTest {
         verify(userService, times(1)).onClientSystemConnectionClosed(USER);
     }
 
+    /**
+     * PROD, 2026-11-29: a page that went away without a close frame left its system connection
+     * standing, and the player counted as online for good. A connection silent past the limit is
+     * closed and dropped - once, even when its close event follows after all - and a live one stays.
+     */
+    @Test
+    void systemConnectionSilentPastTheLimitIsDroppedOnce() {
+        ClientSystemConnection silent = mock(ClientSystemConnection.class);
+        ClientSystemConnection alive = mock(ClientSystemConnection.class);
+        when(silent.getUserId()).thenReturn(USER);
+        when(alive.getUserId()).thenReturn("other");
+        when(silent.millisSilent(org.mockito.ArgumentMatchers.anyLong())).thenReturn(ClientSystemConnectionService.SILENT_LIMIT_MS + 1);
+        when(alive.millisSilent(org.mockito.ArgumentMatchers.anyLong())).thenReturn(20_000L);
+        when(userService.getOrCreateUserId(any(), any(), any())).thenReturn(USER, "other");
+        @SuppressWarnings("unchecked")
+        Provider<ClientSystemConnection> provider = mock(Provider.class);
+        when(provider.get()).thenReturn(silent, alive);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<ServerRestartAnnouncementService> announcements = mock(ObjectProvider.class);
+        when(announcements.getObject()).thenReturn(mock(ServerRestartAnnouncementService.class));
+        ClientSystemConnectionService service = new ClientSystemConnectionService(provider, null, userService, announcements, mock(ObjectProvider.class));
+        WebSocketSession silentSession = session();
+        service.afterConnectionEstablished(silentSession);
+        service.afterConnectionEstablished(session());
+
+        service.closeSilentConnections();
+        service.afterConnectionClosed(silentSession, new CloseStatus(ClientSystemConnection.CLOSE_SILENT));
+
+        verify(silent).closeSilent();
+        verify(alive, never()).closeSilent();
+        assertTrue(service.getOpenConnections().containsKey("other"));
+        assertTrue(!service.getOpenConnections().containsKey(USER));
+        verify(userService, times(1)).onClientSystemConnectionClosed(USER);
+    }
+
     @Test
     void gameConnectionLateCloseOfTheOldOneKeepsTheNewOne() {
         ClientGameConnection oldConnection = mock(ClientGameConnection.class);

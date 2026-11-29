@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -20,6 +21,8 @@ import java.util.Date;
 @Component
 @Scope("prototype")
 public class ClientSystemConnection {
+    /** Close code for a connection the server gave up on as silent; the client reconnects. */
+    public static final int CLOSE_SILENT = 4001;
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private final Logger logger = LoggerFactory.getLogger(ClientSystemConnection.class);
     private final UserService userService;
@@ -73,12 +76,24 @@ public class ClientSystemConnection {
                 }
                 gameSessionUuid = newGameSessionUuid;
                 break;
+            case PING:
+                try {
+                    sendToClient(ConnectionMarshaller.marshall(SystemConnectionPacket.PONG, null));
+                } catch (IOException e) {
+                    // The socket is going; its close event does the rest.
+                    logger.debug("PONG not sent to {}: {}", userId, e.getMessage());
+                }
+                break;
             default:
                 throw new IllegalArgumentException("ClientSystemConnection Unknown Packet: " + packet);
         }
     }
 
-    public void sendToClient(String text) throws IOException {
+    /**
+     * Synchronized: a web socket session takes one send at a time, and this one is written from the
+     * game engine (quests, xp), the request threads (chat, emotes) and the socket's own thread (PONG).
+     */
+    public synchronized void sendToClient(String text) throws IOException {
         lastMessageSent = new Date();
         wsSession.sendMessage(new TextMessage(text));
     }
@@ -101,6 +116,24 @@ public class ClientSystemConnection {
 
     public Date getLastMessageReceived() {
         return lastMessageReceived;
+    }
+
+    /** Since the client last said anything - its heartbeat pings every 20 s - or since it connected. */
+    public long millisSilent(long now) {
+        Date last = lastMessageReceived != null ? lastMessageReceived : time;
+        return now - last.getTime();
+    }
+
+    /**
+     * The client gets a close frame, should it still be there: code 4001, which it answers with a
+     * reconnect (TeaVMWebSocketWrapper).
+     */
+    public void closeSilent() {
+        try {
+            wsSession.close(new CloseStatus(CLOSE_SILENT, "silent"));
+        } catch (Throwable t) {
+            logger.debug("Closing silent connection of {}: {}", userId, t.getMessage());
+        }
     }
 
     public String getUserAgent() {

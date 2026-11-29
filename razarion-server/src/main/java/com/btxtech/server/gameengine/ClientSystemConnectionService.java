@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -41,6 +42,7 @@ import static com.btxtech.server.gameengine.ClientGameConnection.MAPPER;
 @Service
 public class ClientSystemConnectionService extends TextWebSocketHandler {
     private static final String CLIENT_SYSTEM_CONNECTION = "ClientSystemConnection";
+    static final long SILENT_LIMIT_MS = 3 * 60_000;
     private final Logger logger = LoggerFactory.getLogger(ClientSystemConnectionService.class);
     private final ObjectMapper mapper = new ObjectMapper();
     /**
@@ -113,15 +115,59 @@ public class ClientSystemConnectionService extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession wsSession, CloseStatus closeStatus) {
         var clientSystemConnection = (ClientSystemConnection) wsSession.getAttributes().get(CLIENT_SYSTEM_CONNECTION);
+        drop(clientSystemConnection, "closed");
+    }
+
+    /**
+     * Gives up on connections the client has not said anything on for {@link #SILENT_LIMIT_MS}.
+     * <p>
+     * The client pings every 20 s (TeaVMWebSocketWrapper#enableHeartbeat), but nothing on the server
+     * listened: a page that went away without a close frame left its connection standing for good.
+     * PROD, 2026-11-29: a phone in Facebook's browser played its first minute, the page went silent
+     * at 09:44:44 - backgrounded or closed - and the game connection ended three minutes later. The
+     * system connection, which the server writes to only now and then and so never found dead, stayed:
+     * the player counted as online in everybody's presence list, as a fresh newcomer for the
+     * spawn-next-to-a-newcomer choice, and the cleanup could never start his grace.
+     * <p>
+     * Three minutes, not one ping or two: a backgrounded tab runs its timers once a minute.
+     */
+    @Scheduled(fixedRate = 30_000)
+    public void closeSilentConnections() {
+        long now = System.currentTimeMillis();
+        List<ClientSystemConnection> silent = new ArrayList<>();
+        synchronized (systemConnections) {
+            systemConnections.values().forEach(connections -> connections.stream()
+                    .filter(connection -> connection.millisSilent(now) > SILENT_LIMIT_MS)
+                    .forEach(silent::add));
+        }
+        for (ClientSystemConnection connection : silent) {
+            // Dropped first, not left to the close event: a socket this dead may never deliver one,
+            // and when it does - Tomcat calls afterConnectionClosed() from inside close() - it
+            // finds the connection gone and the log keeps the reason.
+            drop(connection, "silent for " + connection.millisSilent(now) / 1000 + " s, closed");
+            connection.closeSilent();
+        }
+    }
+
+    /** Takes the connection out; idempotent, the close event of a connection dropped as silent may follow. */
+    private void drop(ClientSystemConnection clientSystemConnection, String reason) {
+        if (clientSystemConnection == null) {
+            // afterConnectionEstablished() failed before it registered anything (1011)
+            return;
+        }
         boolean last;
         synchronized (systemConnections) {
+            List<ClientSystemConnection> connections = systemConnections.get(clientSystemConnection.getUserId());
+            if (connections == null || !connections.contains(clientSystemConnection)) {
+                return;
+            }
             // Only this connection, not whatever else the user holds. A reload or a reconnect opens
             // the new connection first and the server may learn of the old one's end only after
             // that - an unclean drop surfaces late. Removing by user id then dropped the NEW one:
             // the player's only tab got nothing from the server any more (2026-10-11, reproduced
             // locally with two tabs).
             last = removeConnection(systemConnections, clientSystemConnection.getUserId(), clientSystemConnection);
-            logger.info("Websocket clientSystemConnection closed {}{}", clientSystemConnection,
+            logger.info("Websocket clientSystemConnection {} {}{}", reason, clientSystemConnection,
                     last ? "" : " (the user still holds another connection)");
         }
         if (last) {

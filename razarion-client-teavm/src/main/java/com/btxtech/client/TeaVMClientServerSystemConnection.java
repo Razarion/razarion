@@ -8,6 +8,7 @@ import com.btxtech.client.jso.JsWindow;
 import com.btxtech.client.rest.JsonDeserializer;
 import com.btxtech.client.system.TeaVMWebSocketWrapper;
 import com.btxtech.shared.CommonUrl;
+import com.btxtech.shared.system.ConnectionMarshaller;
 import com.btxtech.shared.datatypes.ChatMessage;
 import com.btxtech.shared.datatypes.LevelUpPacket;
 import com.btxtech.shared.datatypes.LifecyclePacket;
@@ -49,6 +50,7 @@ public class TeaVMClientServerSystemConnection extends AbstractServerSystemConne
         String wsUrl = JsWindow.getWebSocketProtocol() + "//" + JsWindow.getLocationHost()
                 + CommonUrl.SYSTEM_CONNECTION_WEB_SOCKET_ENDPOINT
                 + JwtHelper.bearerTokenToUrl(JwtHelper.getBearerTokenFromLocalStorage());
+        webSocketWrapper.enableHeartbeat(ConnectionMarshaller.marshall(SystemConnectionPacket.PING, "null"));
         webSocketWrapper.start(wsUrl,
                 this::sendGameSessionUuid,
                 this::handleMessage,

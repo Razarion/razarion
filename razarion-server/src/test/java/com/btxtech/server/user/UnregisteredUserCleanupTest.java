@@ -1,5 +1,7 @@
 package com.btxtech.server.user;
 
+import com.btxtech.server.gameengine.ClientGameConnection;
+import com.btxtech.server.gameengine.ClientGameConnectionService;
 import com.btxtech.server.gameengine.ClientSystemConnection;
 import com.btxtech.server.gameengine.ClientSystemConnectionService;
 import com.btxtech.server.model.UserEntity;
@@ -19,6 +21,7 @@ import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -37,6 +40,7 @@ class UnregisteredUserCleanupTest {
 
     private UserRepository userRepository;
     private ClientSystemConnectionService connectionService;
+    private ClientGameConnectionService gameConnectionService;
     private UserService userService;
 
     private static UserEntity anonymous(String userId) {
@@ -52,6 +56,9 @@ class UnregisteredUserCleanupTest {
         connectionService = mock(ClientSystemConnectionService.class);
         userService = new UserService(null, userRepository, null, null, null, null, null, null);
         ReflectionTestUtils.setField(userService, "clientSystemConnectionService", connectionService);
+        gameConnectionService = mock(ClientGameConnectionService.class);
+        ReflectionTestUtils.setField(userService, "clientGameConnectionService", gameConnectionService);
+        when(gameConnectionService.getOpenConnections()).thenReturn(new TreeMap<>());
         when(userRepository.findInactiveForGood(any(), any())).thenReturn(List.of());
         when(userRepository.findOpenSince(any())).thenReturn(List.of());
         when(userRepository.findNeverConnectedBefore(any())).thenReturn(List.of());
@@ -215,5 +222,57 @@ class UnregisteredUserCleanupTest {
         userService.cleanupDisconnectedUnregisteredUsers();
 
         verify(userRepository, never()).delete(registered);
+    }
+
+    /**
+     * PROD, 2026-11-29: the system connection of a phone died at 08:39 and the player played on over
+     * the game connection for another 37 minutes. The close stamp has to move along with him, or the
+     * grace runs out in the middle of his game and his base goes.
+     */
+    @Test
+    void movesTheCloseStampAlongWhileTheGameConnectionIsOpen() {
+        UserEntity playing = anonymous(PLAYING);
+        LocalDateTime closedLongAgo = LocalDateTime.now().minusMinutes(59);
+        playing.setSystemConnectionClosed(closedLongAgo);
+        when(userRepository.findByUserId(PLAYING)).thenReturn(Optional.of(playing));
+        gameConnectionOpen(PLAYING);
+
+        userService.cleanupDisconnectedUnregisteredUsers();
+
+        assertTrue(playing.getSystemConnectionClosed().isAfter(closedLongAgo.plusMinutes(58)),
+                "the grace starts again from the last minute the game connection was seen open");
+        verify(userRepository).save(playing);
+    }
+
+    /** Nothing to move for a player whose system connection is open as well. */
+    @Test
+    void leavesTheRowAloneWhenBothConnectionsAreOpen() {
+        UserEntity playing = anonymous(PLAYING);
+        playing.setSystemConnectionOpened(LocalDateTime.now().minusMinutes(5));
+        when(userRepository.findByUserId(PLAYING)).thenReturn(Optional.of(playing));
+        gameConnectionOpen(PLAYING);
+
+        userService.cleanupDisconnectedUnregisteredUsers();
+
+        assertNull(playing.getSystemConnectionClosed());
+        verify(userRepository, never()).save(playing);
+    }
+
+    /** A user with an open game connection is not one that never connected. */
+    @Test
+    void keepsAnAnonymousUserWhoseGameConnectionIsOpen() {
+        UserEntity gameOnly = anonymous(PLAYING);
+        when(userRepository.findNeverConnectedBefore(any())).thenReturn(List.of(gameOnly));
+        gameConnectionOpen(PLAYING);
+
+        userService.cleanupDisconnectedUnregisteredUsers();
+
+        verify(userRepository, never()).delete(gameOnly);
+    }
+
+    private void gameConnectionOpen(String userId) {
+        Map<String, ClientGameConnection> open = new TreeMap<>();
+        open.put(userId, mock(ClientGameConnection.class));
+        when(gameConnectionService.getOpenConnections()).thenReturn(open);
     }
 }

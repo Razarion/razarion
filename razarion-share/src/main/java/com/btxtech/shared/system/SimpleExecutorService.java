@@ -24,6 +24,7 @@ public interface SimpleExecutorService {
         USER_SET_NAME,
         SERVER_RESTART_WATCHDOG,
         ESTABLISH_CONNECTION,
+        CONNECTION_HEARTBEAT,
         WAIT_RESTART,
         QUEST_PROGRESS_PANEL_TEXT_REFRESHER,
         BOOT_TASK_TIMEOUT

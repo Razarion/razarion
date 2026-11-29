@@ -1233,7 +1233,9 @@ public class UserService implements UserDetailsService {
         var now = LocalDateTime.now();
         var cutoff = now.minusMinutes(UNREGISTERED_DISCONNECT_GRACE_MINUTES);
         closeConnectionsThatEndedWithoutSayingSo(cutoff);
-        deleteAnonymousUsersThatNeverConnected(cutoff);
+        Set<String> gameOpen = openGameConnectionUserIds();
+        keepTheCloseStampFreshWhileTheGameIsOpen(gameOpen);
+        deleteAnonymousUsersThatNeverConnected(cutoff, gameOpen);
         // Only users whose connection actually closed: onClientSystemConnectionOpened() resets the
         // timestamp to null, so anyone currently playing is out of both queries by construction.
         removeBasesOfRetainedUsers(cutoff);
@@ -1310,6 +1312,35 @@ public class UserService implements UserDetailsService {
     }
 
     /**
+     * A player whose system connection is gone while his game connection still runs is playing,
+     * and the close stamp is moved along with him until the game connection ends too. The grace
+     * then starts with his last socket, not his first.
+     * <p>
+     * On PROD on 2026-11-29 a phone in Instagram's browser lost its system connection at 08:39 and
+     * played on over the game connection - four bot bases destroyed, level 15 - while the close stamp
+     * stood at 08:39; at 09:39 the base of a player in the middle of a fight would have gone. Only a
+     * network drop at 09:16 that made the browser notice and reconnect saved it.
+     */
+    private void keepTheCloseStampFreshWhileTheGameIsOpen(Set<String> gameOpen) {
+        for (String userId : gameOpen) {
+            userRepository.findByUserId(userId).ifPresent(userEntity -> {
+                if (userEntity.getSystemConnectionClosed() == null) {
+                    return;
+                }
+                userEntity.setSystemConnectionClosed(LocalDateTime.now());
+                userRepository.save(userEntity);
+            });
+        }
+    }
+
+    private Set<String> openGameConnectionUserIds() {
+        if (clientGameConnectionService == null) {
+            return Set.of();
+        }
+        return clientGameConnectionService.getOpenConnections().keySet();
+    }
+
+    /**
      * Deletes anonymous users that never connected at all.
      *
      * Every game start writes more than one: the tracking beacon creates a user before anybody
@@ -1323,10 +1354,13 @@ public class UserService implements UserDetailsService {
      * the connection opens seconds after the user is created, and opening it takes the row out of
      * this query.
      */
-    private void deleteAnonymousUsersThatNeverConnected(LocalDateTime cutoff) {
+    private void deleteAnonymousUsersThatNeverConnected(LocalDateTime cutoff, Set<String> gameOpen) {
         var cutoffDate = Date.from(cutoff.atZone(ZoneId.systemDefault()).toInstant());
         for (UserEntity userEntity : userRepository.findNeverConnectedBefore(cutoffDate)) {
             if (userEntity.createRegisterState() != UserContext.RegisterState.UNREGISTERED) {
+                continue;
+            }
+            if (gameOpen.contains(userEntity.getUserId())) {
                 continue;
             }
             logger.info("Removing anonymous user that never connected, created {}: {}",
