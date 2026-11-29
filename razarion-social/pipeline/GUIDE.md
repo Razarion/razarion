@@ -162,11 +162,12 @@ es ein Thema schon hatte. Die Formate liegen in `lib/formats/`. Wie `compose.mjs
   längsten nicht dran war, damit zwei Clips hintereinander sich möglichst in allem unterscheiden.
   Kamerastile (`lib/director.mjs`): `overhead` (steil von oben, wie die September-Clips),
   `low-orbit` (tief hinter der Truppe, kreist mit), `push-in` (fährt von weit oben heran), `side`
-  (flach, quer zum Angriff). Nur Bot-Basen mit mindestens 6 Items und 450 Abstand zu jedem
+  (flach, quer zum Angriff), `close` (halbe Distanz, seit 29.11.: Einheiten sind auf dem Handy mehr
+  als ein paar Pixel). Nur Bot-Basen mit mindestens 6 Items und 450 Abstand zu jedem
   Spieler. Filmt mit `record_director.mjs` hochkant und quer (vor der zweiten Aufnahme wird die
   Staging-Basis samt Überlebenden neu aufgestellt, danach immer entfernt). `record_director.mjs`
   zählt während der Aufnahme jede Sekunde, was auf beiden Seiten noch steht; **geschnitten wird
-  von kurz vor dem ersten bis kurz nach dem letzten Abschuss** (8–18 s, `lib/cut.mjs`), weil eine
+  von kurz vor dem ersten bis kurz nach dem letzten Abschuss** (8–15 s, 2 s Vorlauf, `lib/cut.mjs`), weil eine
   bewegte Kamera auch über einer stillen Basis viel Bildbewegung erzeugt. Weniger als 3 Abschüsse:
   kein Beitrag, und die Basis kommt in `state/battle-attempts.json` ans Ende der Reihe. Eine
   Aufnahme mit eingebrochener Bildrate wird verworfen; ist nur eine Form brauchbar, bekommt X die
@@ -174,6 +175,16 @@ es ein Thema schon hatte. Die Formate liegen in `lib/formats/`. Wie `compose.mjs
   ein paar Minuten und braucht die GPU dieses Rechners. **Auch `--dry-run` filmt** — nur ins
   Review und ins Inhaltsbuch schreibt er nicht. Die rohen 40-s-Aufnahmen bleiben als
   `data/own/<id>-battle-take-*.mp4` liegen (je 40–80 MB) und dürfen weg.
+- **Finish (battle, moment)** — vor dem Posten brennt `lib/finish.mjs` drei Dinge ein: die
+  Hook-Zeile des Textschreibers (`hook`, max. 7 Wörter) in die ersten 2,8 s, unter alles die Musik
+  „Inspired“ (jeder Clip ab einer anderen Stelle) und in die letzten 3 s ein Band mit dem Ausgang
+  („13 of 20 destroyed, 2 attackers lost“, „Made it to the mainland“), dem Spielaufruf und dem
+  Musik-Credit. Grund: Battles und Momente verloren 77 % der Zuschauer in den ersten 3 s, die
+  Devlogs mit Satz, Musik und Auflösung 35–57 %. Momente werden dazu gestrafft: stiller Anfang weg,
+  der Rest bis 2,5× schneller, höchstens 15 s, das Ende bleibt immer. Ergebnis im Inhaltsbuch als
+  `video: finished-v1`; `node metrics.mjs --report` zeigt Skip-Rate und Sehdauer pro Variante und
+  pro Kamerastil (Basis bis 28.11.: battle 76,6 %, moment 77,4 %). Scheitert das Finish, geht der
+  einfache Schnitt raus.
 - **duel** — zwei Kampfeinheiten mit ihren echten Werten vom Server und der Frage, wer gewinnt.
   Passen die Preise zueinander, kommt die Frage „3 Vipers oder 1 Badger?“ dazu. Die Antwort steht
   bewusst nicht drin — die kann ein Clip aus dem Studio liefern. Ein Paar kommt frühestens nach

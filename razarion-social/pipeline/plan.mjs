@@ -86,7 +86,7 @@ async function main() {
   const dryRun = Boolean(args['dry-run']);
   const auto = Boolean(args.auto);
 
-  const { level, counts, deciding } = bufferLevel(settings.networks);
+  const { level, counts, deciding } = bufferLevel(settings.networks, undefined, settings.rules);
   info(`Buffer: ${level} of ${target} (still to go out: ${Object.entries(counts).map(([n, c]) => `${n} ${c}`).join(', ')}; counted on ${deciding.join(', ') || 'nothing'}).`);
 
   const wanted = Math.min(Number(args.max ?? MAX_PER_RUN), target - level);

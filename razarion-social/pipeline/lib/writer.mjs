@@ -8,7 +8,9 @@
 // Why a writer at all: the pipeline's posts all read the same - one sentence, third person,
 // "Recorded in the game's own engine" - and on X their reach per post fell to a twentieth of the
 // hand-written ones before them, which were in the first person and asked the reader something.
-// A tone is chosen per post and kept in the ledger, so which one carries can be measured.
+// A tone is chosen per post and kept in the ledger, so which one carries can be measured. On X the
+// text is always the first-person question (2026-11-29): its reach had fallen to 6 a post in every
+// tone, and the summer's hand-written posts that reached 500-1000 were all of that kind.
 //
 // What the model may say is fenced in twice. The instructions allow only what the facts contain,
 // and the answer is checked here: every number in it must be one of the numbers it was given,
@@ -42,8 +44,9 @@ Rules - breaking any of them makes the post unusable:
 - English. Write like a person, not like an ad. Do not end with the same slogan every time, and never write "Recorded in the game's own engine".
 
 Answer with one JSON object and nothing else:
-{"x": "...", "instagram": "...", "facebook": "...", "youtube_title": "...", "youtube_description": "..."}
-- x: at most 240 characters.
+{"hook": "...", "x": "...", "instagram": "...", "facebook": "...", "youtube_title": "...", "youtube_description": "..."}
+- hook: the line written over the first seconds of the video, read before anything happens - at most 7 words and 45 characters. It makes the viewer want to see what comes: the situation or the stakes, not the outcome. No emoji, no hashtag, no full stop at the end.
+- x: at most 240 characters. Whatever the tone: first person, as the solo developer, ending with one genuine question to the reader that is easy to answer in a reply.
 - instagram: one to three short paragraphs.
 - facebook: like instagram, may be a little longer.
 - youtube_title: at most 70 characters, no clickbait, no emoji.
@@ -61,7 +64,7 @@ function numbersIn(text) {
 
 export function checkWritten(written, allowedSource) {
   const problems = [];
-  for (const key of ['x', 'instagram', 'facebook', 'youtube_title', 'youtube_description']) {
+  for (const key of ['hook', 'x', 'instagram', 'facebook', 'youtube_title', 'youtube_description']) {
     if (typeof written?.[key] !== 'string' || !written[key].trim()) problems.push(`"${key}" is missing or empty.`);
   }
   if (problems.length) return problems;
@@ -76,6 +79,11 @@ export function checkWritten(written, allowedSource) {
   if (promise) problems.push(`"${promise[0]}" promises something nobody has planned. Remove it.`);
   if (xLength(written.x) > 240) problems.push(`x is ${xLength(written.x)} characters, at most 240.`);
   if (written.youtube_title.length > 70) problems.push(`youtube_title is ${written.youtube_title.length} characters, at most 70.`);
+  const hook = written.hook.trim();
+  const words = hook.split(/\s+/).length;
+  if (hook.length > 45 || words > 7) problems.push(`hook is ${words} words and ${hook.length} characters, at most 7 and 45.`);
+  // Drawn with the system font onto the video (lib/finish.mjs), which has no colour emoji.
+  if (/[^\u0020-\u024f\u2010-\u2027\u00b7]/u.test(hook)) problems.push('hook has an emoji or a symbol. Words only.');
   return problems;
 }
 

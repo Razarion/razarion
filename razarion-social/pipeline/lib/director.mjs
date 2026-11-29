@@ -49,6 +49,8 @@ export function splitBases(bases) {
  *   low-orbit  low behind the attackers, circling a third of the way round as the fight goes on
  *   push-in    starts wide and high, closes in on the fighting
  *   side       low and square to the attack, the impact crossing the frame
+ *   close      half the distance of the others, so a unit is more than a few pixels on a phone;
+ *              added 2026-11-29 - the four above all lost 75-80 % of their viewers in 3 s
  */
 export const CAMERA_STYLES = {
   overhead: { absoluteAlpha: true, stops: [{ alpha: 0, beta: 1.0, radius: 80 }] },
@@ -67,4 +69,10 @@ export const CAMERA_STYLES = {
     ],
   },
   side: { stops: [{ alpha: Math.PI / 2, beta: 0.55, radius: 60 }] },
+  close: {
+    stops: [
+      { alpha: 0.3, beta: 0.65, radius: 38 },
+      { alpha: 0.6, beta: 0.6, radius: 32 },
+    ],
+  },
 };

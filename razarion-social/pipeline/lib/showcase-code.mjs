@@ -175,7 +175,7 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 /** The closing card: open source, the repository, where to play. */
-export function outroPng(width, height) {
+export function outroPng(width, height, { music = null } = {}) {
   const card = newCard({ width, height });
   const { ctx } = card;
   const scale = Math.min(width, height) / 1080;
@@ -187,6 +187,11 @@ export function outroPng(width, height) {
   centre('The code is open source', height * 0.42, 72, 700, COLORS.text);
   centre(GITHUB_REPO.replace('https://', ''), height * 0.42 + 110 * scale, 52, 600, COLORS.accent);
   centre('Play free in the browser: razarion.com', height * 0.42 + 210 * scale, 40, 400, COLORS.muted);
+  // The music as a line of the credits, not a footnote: title and composer, then the licence.
+  if (music) {
+    centre(`Music: ${music.title}`, height * 0.42 + 340 * scale, 40, 600, COLORS.text);
+    centre(music.licence, height * 0.42 + 400 * scale, 30, 400, COLORS.muted);
+  }
   return card.canvas.toBuffer('image/png');
 }
 

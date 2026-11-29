@@ -1968,9 +1968,11 @@ export class SceneComposerTaskComponent implements OnInit, AfterViewInit {
     // 1024 (not 2048): the shadow map is re-rendered every frame for all
     // shadow casters, so it scales with terrain size. 1024 halves that cost
     // with no visible quality loss at studio framing distances.
-    const shadowGenerator = new ShadowGenerator(1024, dirLight);
+    // 32-bit float, one red channel, darkness 0.4 as in the game (BabylonRenderServiceAccessImpl):
+    // the default half float overflows the exponential map and loses the shadows altogether.
+    const shadowGenerator = new ShadowGenerator(1024, dirLight, true, null, true);
     shadowGenerator.useExponentialShadowMap = true;
-    shadowGenerator.darkness = 0.6;
+    shadowGenerator.darkness = 0.4;
     this.babylonRender.shadowGenerator = shadowGenerator;
 
     // Pre-fire hidden warmup VFX so the FIRST visible bolt + impact don't
@@ -2026,9 +2028,43 @@ export class SceneComposerTaskComponent implements OnInit, AfterViewInit {
       }
     });
 
+    // The shadow frustum is 150 wide around the light's position (autoUpdateExtends off), so like
+    // the game (BabylonRenderServiceAccessImpl's render loop) it follows the camera - left at the
+    // origin, a scene on a planet far from it got no shadows at all.
+    scene.onBeforeRenderObservable.add(() => {
+      if (this.camera) dirLight.position.set(this.camera.target.x, 0, this.camera.target.z);
+    });
     scene.getEngine().runRenderLoop(() => scene.render());
     this.rendererReady.set(true);
     this.rendererStatus.set('');
+    this.installApi();
+  }
+
+  /**
+   * The handle for scripts (razarion-social's record_bullet_time.mjs), like razLab in the terrain
+   * lab: the scene, the camera and the same fire/explode the panel's buttons use, so a recorder
+   * can stage a shot frame by frame instead of clicking.
+   */
+  private installApi(): void {
+    (window as any).razStudio = {
+      scene: () => this.babylonRender.getScene(),
+      camera: () => this.camera,
+      items: () => (this.content()?.items ?? []).map(i => ({
+        id: i.id, itemTypeId: i.itemTypeId, attackTargetId: i.attackTargetId ?? null,
+        position: this.nodes.get(i.id)?.position.asArray() ?? i.position,
+        groundY: this.nodes.has(i.id) ? this.pickTerrainHeight(i.position[0], i.position[2]) : null,
+      })),
+      // Stands an item on the terrain under it, in the render only (the scene is not saved).
+      ground: (id: number) => {
+        const node = this.nodes.get(id);
+        const y = node ? this.pickTerrainHeight(node.position.x, node.position.z) : null;
+        if (node && y !== null) node.position.y = y;
+        return y;
+      },
+      fire: (attackerId: number) => this.fireAttack(attackerId),
+      explode: (id: number, hide = true) => this.explodeItem(id, hide),
+      deselect: () => { this.selectedItemId.set(null); this.attachGizmoToSelection(); },
+    };
   }
 
   /**
@@ -2364,6 +2400,8 @@ export class SceneComposerTaskComponent implements OnInit, AfterViewInit {
     node.position = new Vector3(...item.position);
     node.rotation = new Vector3(0, item.rotationY, 0);
     node.scaling = new Vector3(item.scale, item.scale, item.scale);
+    // Items cast shadows as in the game (BabylonItemImpl); dispose() takes the meshes with it.
+    renderObject.addAllShadowCasters(this.babylonRender);
     // Tag every descendant mesh so pointer-pick can map back to the item id.
     this.tagNodeTree(node, item.id);
     this.nodes.set(item.id, node);

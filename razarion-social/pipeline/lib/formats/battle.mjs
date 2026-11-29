@@ -109,7 +109,6 @@ function film({ origin, target, unit, count, style, out }) {
   });
 }
 
-/** Cuts one take to its fighting, or throws when there is none worth showing. */
 /**
  * Cuts one take to its fighting, or throws when there is none worth showing.
  *
@@ -122,11 +121,14 @@ async function cutTake(take, destination) {
   const tallyFile = fightFile(take);
   let window;
   let why;
+  let outcome = null;
   if (existsSync(tallyFile)) {
     const probe = await probeVideo(take);
-    window = fightWindow(JSON.parse(readFileSync(tallyFile, 'utf8')), probe.duration);
+    const tally = JSON.parse(readFileSync(tallyFile, 'utf8'));
+    window = fightWindow(tally, probe.duration);
     if (!window) throw new Error(`Fewer than ${MIN_KILLS} things destroyed in ${toRelative(take)} - no fight worth a post.`);
     why = `${window.kills} of ${window.total} destroyed inside`;
+    outcome = outcomeOf(tally, window);
   } else {
     window = actionWindow(await motionProfile(take));
     if (!window) throw new Error(`Nothing moves in ${toRelative(take)} - a take of an empty square is not posted.`);
@@ -134,7 +136,35 @@ async function cutTake(take, destination) {
   }
   const probe = await cutClip(take, destination, window);
   step(`cut ${toRelative(take)}: ${window.start.toFixed(1)}s + ${window.length.toFixed(1)}s (${why})`);
-  return probe;
+  return { probe, outcome };
+}
+
+/** How the base and the strike force stood when the cut began and when it ended, from the tally. */
+export function outcomeOf(tally, { start, length }) {
+  const s = tally?.samples ?? [];
+  if (!s.length) return null;
+  const at = (t) => s.reduce((best, x) => (Math.abs(x.t - t) < Math.abs(best.t - t) ? x : best), s[0]);
+  // The strike force is spawned in the first second; its full size is the most "own" ever counted.
+  const own = Math.max(...s.map((x) => x.own));
+  const a = at(start);
+  const b = at(start + length);
+  return {
+    base_at_start: a.target,
+    base_at_end: b.target,
+    destroyed: Math.max(0, a.target - b.target),
+    attackers_lost: Math.max(0, own - b.own),
+  };
+}
+
+/** The closing line burned into the clip: what the fight came to, in the tally's own numbers. */
+export function payoffLine(outcome, unitName) {
+  if (!outcome) return null;
+  const lost = outcome.attackers_lost;
+  const losses = lost ? `${lost} attacker${lost === 1 ? '' : 's'} lost` : 'no attacker lost';
+  if (outcome.base_at_end === 0) return `Bot base wiped out, ${losses}`;
+  if (outcome.destroyed > 0) return `${outcome.destroyed} of ${outcome.base_at_start} destroyed, ${losses}`;
+  if (lost) return `The bot base held - ${lost} ${unitName} lost`;
+  return null;
 }
 
 export default {
@@ -142,6 +172,8 @@ export default {
   medium: 'video',
   summary: 'a staged battle on the live planet, filmed, cut to the fighting, worded from its numbers',
   tones: ['punchy', 'behind-the-scenes', 'question'],
+  // A hook line, music and a closing band before it is posted (lib/finish.mjs).
+  finish: true,
 
   async produce(ctx) {
     const units = strikeUnits(await ctx.items());
@@ -187,12 +219,15 @@ export default {
 
     const media = { type: 'video', file: null, portrait: null, landscape: null, url: null };
     const problems = [];
+    let outcome = null;
     for (const shape of ['portrait', 'landscape']) {
       const take = join(PIPELINE_ROOT, raw.replace(/\.mp4$/, `-${shape}.mp4`));
       if (!existsSync(take)) continue;
       const cut = ctx.mediaFile(`battle-${shape}`, 'mp4');
       try {
-        await cutTake(take, cut);
+        const done = await cutTake(take, cut);
+        // The portrait is what the phone feeds show; its numbers are the ones the post quotes.
+        if (!outcome || shape === 'portrait') outcome = done.outcome ?? outcome;
         media[shape] = toRelative(cut);
       } catch (e) {
         // One shape without a fight does not sink the other: X then gets the middle of the portrait.
@@ -216,7 +251,11 @@ export default {
       tags: ['battle', slug(unit.name)],
       media: [media],
       flags: media.landscape ? [] : ['no-landscape-take'],
+      // The lines lib/finish.mjs burns in: these when the writer gives no hook of its own.
+      hook: `${spawned} ${unitName} vs. a bot base`,
+      payoff: payoffLine(outcome, unitName),
       facts: {
+        ...(outcome ? { in_the_clip: outcome } : {}),
         attacking_unit: unit.name,
         attackers: spawned,
         target: 'a bot base (computer-controlled)',

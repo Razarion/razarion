@@ -416,6 +416,24 @@ export function isAppFetch(userAgent?: string): boolean {
   return !!userAgent && /^\[FBAN/i.test(userAgent.trim());
 }
 
+/**
+ * Link previews, safety scanners, search engines and headless browsers. facebookexternalhit opened
+ * the own Facebook posts' links about twenty times per post (15.-28.11.2026) while the posts
+ * reached two or three people. Whole names, not "bot" alone: CUBOT is a phone.
+ *
+ * Kept in step with TrackingDevice.isCrawler() on the server.
+ */
+const CRAWLER = /facebookexternalhit|facebookcatalog|meta-externalagent|google-safety|googlebot|google-inspectiontool|adsbot-google|mediapartners-google|headlesschrome|bingbot|twitterbot|applebot|yandexbot|duckduckbot|petalbot|ahrefsbot|semrushbot|gptbot|claudebot|bytespider|identity evaluator|crawler|spider/i;
+
+export function isCrawler(userAgent?: string): boolean {
+  return !!userAgent && CRAWLER.test(userAgent);
+}
+
+/** Not a person looking at the page: the Facebook app warming a link, or a crawler. */
+export function isMachine(userAgent?: string): boolean {
+  return isAppFetch(userAgent) || isCrawler(userAgent);
+}
+
 /** Median of an unsorted list, or null when there is nothing to take one of. */
 function median(values: number[]): number | null {
   if (values.length === 0) {

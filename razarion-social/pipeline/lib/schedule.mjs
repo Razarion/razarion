@@ -40,6 +40,19 @@ export const DEFAULTS = {
     devlog: { enabled: true, gapDays: 6 },
     duel: { enabled: true, gapDays: 2 },
   },
+  // What each network takes of the unattended posts (lib/rules.mjs, applied by lib/approve.mjs):
+  //   formats        the formats it gets; null is every one
+  //   limit          at most `posts` in `days` - out already, or approved and waiting; null is none
+  //   momentsPerDay  recorder moments in 24 hours (format "moment" must be in formats, or null)
+  // An entry a rule turns away is skipped, never kept for later. Set 2026-11-29 from the reach per
+  // post: ~100 posts a week took Facebook from ~300 people a post to 2-3 and X from ~30 to 6, while
+  // Instagram's ~110 a post held at any volume; YouTube's moments got 5 views each.
+  rules: {
+    ig: { formats: null, limit: null, momentsPerDay: 1 },
+    fb: { formats: ['battle', 'devlog'], limit: { posts: 3, days: 7 }, momentsPerDay: 0 },
+    x: { formats: ['battle', 'devlog', 'week-in-numbers', 'duel'], limit: { posts: 1, days: 1 }, momentsPerDay: 0 },
+    yt: { formats: ['battle', 'devlog'], limit: { posts: 1, days: 1 }, momentsPerDay: 0 },
+  },
 };
 
 // A post time is 00:00 to 23:59; the end of the production hours may also be 24:00.
@@ -54,6 +67,7 @@ export function loadSchedule() {
     ...stored,
     networks: { ...DEFAULTS.networks, ...(stored.networks || {}) },
     moments: { ...DEFAULTS.moments, ...(stored.moments || {}) },
+    rules: Object.fromEntries(Object.entries(DEFAULTS.rules).map(([net, d]) => [net, { ...d, ...(stored.rules?.[net] || {}) }])),
     formats: Object.fromEntries(Object.entries(DEFAULTS.formats).map(([name, d]) => [name, { ...d, ...(stored.formats?.[name] || {}) }])),
   };
 }
@@ -70,6 +84,12 @@ export function saveSchedule(changes) {
   for (const [name, f] of Object.entries(next.formats)) {
     if (!DEFAULTS.formats[name]) problems.push(`unknown format ${name}`);
     else if (!(f.gapDays >= 0 && f.gapDays <= 60)) problems.push(`${name}: gap must be 0 to 60 days`);
+  }
+  for (const [net, r] of Object.entries(next.rules || {})) {
+    if (!DEFAULTS.rules[net]) problems.push(`unknown network ${net} in rules`);
+    if (r.formats != null && !Array.isArray(r.formats)) problems.push(`${net}: formats must be a list or null`);
+    if (r.limit != null && !(Number.isInteger(r.limit.posts) && r.limit.posts >= 0 && r.limit.days > 0)) problems.push(`${net}: limit needs posts >= 0 and days > 0`);
+    if (!(Number.isInteger(r.momentsPerDay) && r.momentsPerDay >= 0)) problems.push(`${net}: momentsPerDay must be 0 or more`);
   }
   for (const key of ['paused', 'autoApprove', 'approveTemplate']) next[key] = !!next[key];
   if (problems.length) throw Object.assign(new Error(problems.join('; ')), { code: 422 });

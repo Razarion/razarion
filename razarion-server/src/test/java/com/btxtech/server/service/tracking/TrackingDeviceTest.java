@@ -87,6 +87,25 @@ class TrackingDeviceTest {
     }
 
     @Test
+    void crawlersAreMachines() {
+        assertTrue(TrackingDevice.isCrawler("facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"));
+        assertTrue(TrackingDevice.isCrawler("Google-Safety"));
+        assertTrue(TrackingDevice.isCrawler("Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 "
+                + "(KHTML, like Gecko) Chrome/141.0.7390.122 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"));
+        assertTrue(TrackingDevice.isCrawler("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36"));
+        assertTrue(TrackingDevice.isMachine("[FBAN/FB4A;FBAV/575.1.0.55.73;]"));
+    }
+
+    /** A phone brand with "bot" in its name, and the in-app browser, are people. */
+    @Test
+    void peopleAreNotCrawlers() {
+        assertFalse(TrackingDevice.isCrawler(null));
+        assertFalse(TrackingDevice.isCrawler("Mozilla/5.0 (Linux; Android 12; CUBOT KINGKONG 7) AppleWebKit/537.36 Chrome/150 Mobile Safari/537.36"));
+        assertFalse(TrackingDevice.isMachine("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) "
+                + "Chrome/151.0.0.0 Mobile Safari/537.36 [FBAN/FBAV;FBAV/575.0.0.48.76;]"));
+    }
+
+    @Test
     void anOrdinaryUserAgentIsNotAnAppFetch() {
         assertFalse(TrackingDevice.isAppFetch(null));
         assertFalse(TrackingDevice.isAppFetch(""));

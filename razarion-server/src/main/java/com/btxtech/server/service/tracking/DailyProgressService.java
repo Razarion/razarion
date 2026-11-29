@@ -250,9 +250,10 @@ public class DailyProgressService {
             // The app fetching a link for itself is not a visit. It fires the pixel like any other
             // render, so without this it would sit in the denominator of every rate on this page
             // while being incapable of appearing in any numerator - see TrackingDevice.isAppFetch.
+            // A crawler opening a post's link is the same, see TrackingDevice.isCrawler.
             if (inWindow(pageRequest.getServerTime(), from, to)
                     && pageRequest.getPageRequestType() != PageRequestType.LANDING
-                    && !TrackingDevice.isAppFetch(pageRequest.getUserAgent())) {
+                    && !TrackingDevice.isMachine(pageRequest.getUserAgent())) {
                 windowSignals.add(signal(pageRequest));
             }
         }

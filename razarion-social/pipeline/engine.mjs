@@ -34,6 +34,7 @@ import { handleReview, sendJson, sendError, readBody, httpError } from './lib/re
 import { loadSchedule, saveSchedule, nextSlots, dueSlot, mayProduce, postsPerWeek } from './lib/schedule.mjs';
 import { loadQueue, bufferLevel, REVIEW_TARGETS } from './lib/queue.mjs';
 import { autoApprove } from './lib/approve.mjs';
+import { netsForMoment } from './lib/rules.mjs';
 import { loadLedger } from './lib/ledger.mjs';
 import { notify } from './lib/notify.mjs';
 import { authoriseGoogle, googleAccessToken } from '../src/auth/google.mjs';
@@ -233,7 +234,7 @@ async function publishOne(net, id = null) {
  */
 async function publishSlot(slot, only = null, id = null) {
   const settings = loadSchedule();
-  const nets = (only ? [only] : NETS).filter((n) => settings.networks[n]);
+  const nets = (only ? [only].flat() : NETS).filter((n) => settings.networks[n]);
   const results = [];
   if (nets.includes('ig')) await runNode('upload_media.mjs');
   if (nets.includes('fb')) await runNode('upload_media.mjs', ['--source', 'fb']);
@@ -254,24 +255,34 @@ async function publishSlot(slot, only = null, id = null) {
  * say so (moments.autoApprove, on by default); off, it waits on "review". Approved, it goes out at
  * once rather than in the next slot: a player leaving the noob island is news today, and the
  * queue of planned posts is days long. A network whose check held it gets nothing.
+ *
+ * A moment no network takes right now (the rules, lib/rules.mjs: Instagram one a day, the others
+ * none) is dropped before anything is written for it - it is news now or never.
  */
 async function produceMoment() {
   const inbox = readJson(MOMENT_INBOX, { items: [] });
   const moment = inbox.items.shift();
   writeJson(MOMENT_INBOX, inbox);
   if (!moment) return;
+  const settings = loadSchedule();
+  const takers = netsForMoment(settings, new Map(loadLedger().items.map((e) => [e.id, e])));
+  if (!takers.length) {
+    log(`    moment ${moment.id} dropped: no network takes another moment today`);
+    remember({ kind: 'moment', made: null, note: 'dropped - daily moment limit reached' });
+    return;
+  }
   ensureDir(MOMENT_DIR);
   const file = join(MOMENT_DIR, `${moment.id}.json`);
   writeJson(file, moment);
-  const settings = loadSchedule();
   const r = await runNode('produce.mjs', ['--format', 'moment', '--input', file, ...(settings.moments?.autoApprove ? ['--auto'] : [])]);
   const approval = autoApprove(settings);
   logApproval(approval);
   const post = r.code === 0 ? loadLedger().items.findLast((e) => e.format === 'moment' && e.subject?.endsWith(`:${moment.id}`)) : null;
   remember({ kind: 'moment', made: r.code === 0 ? { id: post?.id ?? moment.id, format: 'moment', subject: moment.rule } : null, note: r.code ? failureOf(r.output) : null });
-  if (post && settings.moments?.autoApprove) {
-    log(`    ${post.id} goes out now`);
-    await publishSlot(null, null, post.id);
+  const approvedOn = post ? approval.approved.filter((a) => a.id === post.id).map((a) => a.net) : [];
+  if (post && settings.moments?.autoApprove && approvedOn.length) {
+    log(`    ${post.id} goes out now on ${approvedOn.join(', ')}`);
+    await publishSlot(null, approvedOn, post.id);
   }
 }
 
@@ -292,8 +303,9 @@ async function produce() {
   });
 }
 
-function logApproval({ approved, held }) {
+function logApproval({ approved, held, skipped = [] }) {
   for (const a of approved) log(`    approved ${a.id} on ${a.net}`);
+  for (const k of skipped) log(`    skipped ${k.id} on ${k.net}: ${k.reason}`);
   for (const h of held) log(`    held ${h.id} on ${h.net}: ${h.reason}`);
 }
 
@@ -352,7 +364,7 @@ async function tick() {
   const next = nextSlots(settings, 1, now)[0];
   if (next && next - now < QUIET_BEFORE_SLOT) return;
   if (!mayProduce(settings, now) || since(state.lastProduce) < PRODUCE_EVERY) return;
-  if (bufferLevel(settings.networks).level >= settings.buffer) return;
+  if (bufferLevel(settings.networks, undefined, settings.rules).level >= settings.buffer) return;
   return void runJob('produce', produce);
 }
 
@@ -401,7 +413,7 @@ function engineView() {
     settings,
     postsPerWeek: postsPerWeek(settings),
     next: nextSlots(settings, 8).map((d) => d.toISOString()),
-    buffer: bufferLevel(settings.networks),
+    buffer: bufferLevel(settings.networks, undefined, settings.rules),
     job,
     health: state.health,
     reconnect: RECONNECT,

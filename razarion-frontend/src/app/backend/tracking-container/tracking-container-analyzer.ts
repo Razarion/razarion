@@ -9,7 +9,7 @@ import {
   UserActivityType
 } from '../../generated/razarion-share';
 import {ProgressStatistic} from './progress-statistic';
-import {classifyDevice, DeviceClass, isAppFetch} from './first-interaction-analyzer';
+import {classifyDevice, DeviceClass, isMachine} from './first-interaction-analyzer';
 
 /**
  * Which visitors the funnel is about: the ones a platform brought, or everyone.
@@ -680,7 +680,7 @@ export class TrackingContainerAnalyzer {
    * of the Meta traffic back into the base of every rate on the page. See isAppFetch.
    */
   private pageRequests(): PageRequest[] {
-    return (this.trackingContainer?.pageRequests ?? []).filter(pageRequest => !isAppFetch(pageRequest.userAgent));
+    return (this.trackingContainer?.pageRequests ?? []).filter(pageRequest => !isMachine(pageRequest.userAgent));
   }
 
   private startupTaskJsons(): StartupTaskJson[] {

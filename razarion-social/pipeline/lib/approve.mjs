@@ -6,7 +6,8 @@
 //
 // An entry that passes is set to "ok", exactly as the Approve button would. One that does not is
 // left on "review" with `held` saying why; the dashboard shows it, the buffer no longer counts it
-// (lib/queue.mjs), and it waits for a person. What is checked:
+// (lib/queue.mjs), and it waits for a person. Before that the network's rule (lib/rules.mjs): a
+// format it does not take, or a post over its limit, is skipped there. What is checked:
 //
 //   - the hard limits a publisher would refuse at publish time (the same as the review page)
 //   - flags that mean the post is not whole: a text too long, a card cut off, nothing to show
@@ -21,6 +22,7 @@ import { loadLedger } from './ledger.mjs';
 import { xLength } from './entries.mjs';
 import { onMaster } from './links.mjs';
 import { MAX_TITLE } from './youtube.mjs';
+import { ruleReason } from './rules.mjs';
 
 // Which fields of each network's entry a person may change, and what a publisher would refuse.
 // YouTube itself takes a 100-character title; MAX_TITLE is what a phone shows, and only a warning.
@@ -70,7 +72,7 @@ function holdReasons(net, entry, item, settings) {
  * for the engine's log: { approved: [{id, net}], held: [{id, net, reason}] }.
  */
 export function autoApprove(settings) {
-  const result = { approved: [], held: [] };
+  const result = { approved: [], held: [], skipped: [] };
   if (!settings.autoApprove) return result;
 
   const ledger = new Map(loadLedger().items.map((e) => [e.id, e]));
@@ -88,6 +90,14 @@ export function autoApprove(settings) {
       const entry = doc[n.key].find((e) => e.id === id);
       if (!entry || entry.status !== 'review') continue;
       for (const field of n.fields) entry[field] = onMaster(entry[field]);
+      // A network the rules close to this post gets nothing of it (lib/rules.mjs).
+      const ruled = ruleReason(settings, net, ledger.get(id), doc[n.key], ledger);
+      if (ruled) {
+        entry.status = 'skip';
+        entry.skipped_by = ruled;
+        result.skipped.push({ id, net, reason: ruled });
+        continue;
+      }
       const reasons = holdReasons(net, entry, ledger.get(id), settings);
       if (reasons.length) {
         entry.held = reasons.join('; ');

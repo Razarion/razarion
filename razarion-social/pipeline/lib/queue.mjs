@@ -66,9 +66,13 @@ export function pendingPerNetwork(queue = loadQueue()) {
  * expired token, October 2026 - fill the buffer for all of them, and the planner made nothing for
  * two weeks. YouTube only takes clips, so it never decides unless it is the only one enabled.
  */
-export function bufferLevel(networks = { x: true, ig: true, fb: true, yt: true }, queue = loadQueue()) {
+export function bufferLevel(networks = { x: true, ig: true, fb: true, yt: true }, queue = loadQueue(), rules = {}) {
   const counts = pendingPerNetwork(queue);
-  const every = ['x', 'ig', 'fb'].filter((n) => networks[n]);
+  // A network whose rule takes only some formats or some posts a week (lib/rules.mjs) is always
+  // short of posts by design; counted, it would keep the planner making them without end.
+  const open = (n) => !rules[n] || (!rules[n].formats && !rules[n].limit);
+  const takers = ['x', 'ig', 'fb'].filter((n) => networks[n]);
+  const every = takers.some(open) ? takers.filter(open) : takers;
   const deciding = every.length ? every : ['yt'].filter((n) => networks[n]);
   return { level: deciding.length ? Math.min(...deciding.map((n) => counts[n])) : 0, counts, deciding };
 }

@@ -62,4 +62,35 @@ public enum TrackingDevice {
     public static boolean isAppFetch(String userAgent) {
         return userAgent != null && userAgent.trim().toLowerCase().startsWith("[fban");
     }
+
+    /**
+     * Link previews, safety scanners, search engines and headless browsers - machines that open a
+     * link nobody is looking at.
+     * <p>
+     * The own posts' links (utm_source social-*) were the case that showed it: 15.-28.11.2026
+     * facebookexternalhit opened them 1829 times, about twenty times for every Facebook post, while
+     * the posts themselves reached two or three people each; YouTube's links were opened by
+     * Google-Safety and Googlebot. "Own posts" looked like the second channel after the ads and
+     * brought three players in two months.
+     * <p>
+     * Kept as rows like {@link #isAppFetch}, kept out of every funnel denominator. Matched as whole
+     * names, not as "bot" alone: CUBOT is a phone.
+     * <p>
+     * Kept in step with isCrawler() in first-interaction-analyzer.ts.
+     */
+    public static boolean isCrawler(String userAgent) {
+        return userAgent != null && CRAWLER.matcher(userAgent).find();
+    }
+
+    private static final java.util.regex.Pattern CRAWLER = java.util.regex.Pattern.compile(
+            "facebookexternalhit|facebookcatalog|meta-externalagent|google-safety|googlebot|google-inspectiontool"
+                    + "|adsbot-google|mediapartners-google|headlesschrome|bingbot|twitterbot|applebot|yandexbot"
+                    + "|duckduckbot|petalbot|ahrefsbot|semrushbot|gptbot|claudebot|bytespider|identity evaluator"
+                    + "|crawler|spider",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Not a person looking at the page: the Facebook app warming a link, or a crawler. */
+    public static boolean isMachine(String userAgent) {
+        return isAppFetch(userAgent) || isCrawler(userAgent);
+    }
 }

@@ -94,6 +94,10 @@ export function record(ledger, item) {
     // Made unattended by the planner, so the auto-approval may let it out (lib/approve.mjs). A post
     // made by hand stays on "review" for whoever made it.
     ...(item.auto ? { auto: true } : {}),
+    // How a video was finished (lib/finish.mjs) and the line over its first seconds - what the
+    // report compares the skip rate by.
+    ...(item.video ? { video: item.video } : {}),
+    ...(item.hook ? { hook: item.hook } : {}),
   };
   const at = ledger.items.findIndex((e) => e.id === entry.id);
   if (at >= 0) ledger.items[at] = { ...ledger.items[at], ...entry };

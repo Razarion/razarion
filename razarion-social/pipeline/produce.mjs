@@ -20,12 +20,13 @@
 
 import { join } from 'node:path';
 import { parseArgs } from './lib/args.mjs';
-import { DATA_DIR, ensureDir, toRelative } from './lib/paths.mjs';
+import { DATA_DIR, PIPELINE_ROOT, ensureDir, toRelative } from './lib/paths.mjs';
 import { adminToken, baseItemTypes, fetchImage } from './lib/razarion.mjs';
 import { buildEntries, writeAndRecord } from './lib/entries.mjs';
 import { loadLedger, lastOf } from './lib/ledger.mjs';
 import { FORMATS, OTHER_FORMATS, NotReady, formatByName } from './lib/formats/index.mjs';
 import { writePost, pickTone } from './lib/writer.mjs';
+import { finishMedia, FINISH_VERSION } from './lib/finish.mjs';
 import { env } from '../src/config.mjs';
 import { info, step, ok, warn, fail } from '../src/util/log.mjs';
 
@@ -123,6 +124,24 @@ async function main() {
     }
   }
 
+  // Battles and moments get a hook line, music and a closing band burned in (lib/finish.mjs). A
+  // failure there leaves the plain cut, which is what went out before.
+  let video = null;
+  let hook = null;
+  if (format.finish && made.media.some((m) => m.type === 'video')) {
+    hook = written?.hook || made.hook || null;
+    try {
+      await finishMedia(made.media, { hook, payoff: made.payoff ?? null }, {
+        toRelative, resolve: (p) => join(PIPELINE_ROOT, p), onStep: step,
+      });
+      video = FINISH_VERSION;
+      step(`hook "${hook ?? '-'}", payoff "${made.payoff ?? '-'}"`);
+    } catch (err) {
+      warn(`Finishing the video failed (${err.message}). The plain cut goes in.`);
+      hook = null;
+    }
+  }
+
   info('');
   if (written) {
     for (const [label, key] of [['X', 'x'], ['Instagram', 'instagram'], ['Facebook', 'facebook'], ['YouTube title', 'youtube_title']]) {
@@ -152,7 +171,7 @@ async function main() {
   for (const flag of made.flags ?? []) {
     for (const e of [entries.x, entries.ig, entries.fb, entries.yt]) if (e && !e.flags.includes(flag)) e.flags.push(flag);
   }
-  const targets = await writeAndRecord(entries, { format: format.name, subject: made.subject, tone, auto: Boolean(args.auto) });
+  const targets = await writeAndRecord(entries, { format: format.name, subject: made.subject, tone, auto: Boolean(args.auto), video, hook });
 
   ok(`${format.name} (${made.subject}, ${tone}) written as ${id} to ${targets.join(', ')}.`);
   info(`  X ${entries.lengths.x}/280   Instagram ${entries.lengths.ig}/2200   Facebook ${entries.lengths.fb}`);

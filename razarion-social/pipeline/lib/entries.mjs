@@ -139,7 +139,7 @@ const TARGETS = [
  * compares against later. The media are hashed, so the same clip handed in again under another
  * name is recognised.
  */
-export async function writeAndRecord(entries, { format, subject = null, summary = null, tone = null, auto = false }) {
+export async function writeAndRecord(entries, { format, subject = null, summary = null, tone = null, auto = false, video = null, hook = null }) {
   const post = entries.x || entries.fb || entries.ig;
   const written = writeEntries(entries);
   const ledger = loadLedger();
@@ -153,6 +153,8 @@ export async function writeAndRecord(entries, { format, subject = null, summary 
     summary: summary ?? post.source_text,
     tone,
     auto,
+    video,
+    hook,
   });
   saveLedger(ledger);
   return written;

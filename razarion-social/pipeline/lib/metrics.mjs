@@ -110,22 +110,33 @@ async function fetchX(posts, now) {
 }
 
 // Instagram: one insights call per post. "views" is newer than the rest and not offered for every
-// media type, so a refusal is retried without it.
+// media type, so a refusal is retried without it. The reel metrics - the share of viewers who
+// swiped away within three seconds, and the average time watched - exist for reels only, and are
+// what says whether the first seconds of a clip work (lib/finish.mjs).
+const IG_METRICS = [
+  'reach,views,likes,comments,shares,saved,ig_reels_avg_watch_time,reels_skip_rate',
+  'reach,views,likes,comments,shares,saved',
+  'reach,likes,comments,shares,saved',
+];
+
 async function fetchInstagram(posts, now) {
   const [, token] = instagram.credentials();
   const result = new Map();
   const failures = [];
   for (const p of posts) {
-    let data;
-    try {
-      data = (await instagram.get(`/${p.remoteId}/insights`, { metric: 'reach,views,likes,comments,shares,saved', access_token: token })).data;
-    } catch {
+    let data = null;
+    let error = null;
+    for (const metric of IG_METRICS) {
       try {
-        data = (await instagram.get(`/${p.remoteId}/insights`, { metric: 'reach,likes,comments,shares,saved', access_token: token })).data;
+        data = (await instagram.get(`/${p.remoteId}/insights`, { metric, access_token: token })).data;
+        break;
       } catch (err) {
-        failures.push(`${p.id}: ${String(err.message).split('\n')[0]}`);
-        continue;
+        error = err;
       }
+    }
+    if (!data) {
+      failures.push(`${p.id}: ${String(error?.message).split('\n')[0]}`);
+      continue;
     }
     const v = Object.fromEntries(data.map((d) => [d.name, d.values?.[0]?.value ?? d.total_value?.value ?? 0]));
     result.set(p.id, {
@@ -138,6 +149,8 @@ async function fetchInstagram(posts, now) {
       comments: v.comments ?? 0,
       shares: v.shares ?? 0,
       saved: v.saved ?? 0,
+      ...(v.reels_skip_rate != null ? { skip_rate: v.reels_skip_rate } : {}),
+      ...(v.ig_reels_avg_watch_time != null ? { avg_watch_s: Math.round(v.ig_reels_avg_watch_time / 100) / 10 } : {}),
     });
   }
   return { result, failures };

@@ -73,7 +73,7 @@ export const MIN_MOTION = 0.008;
  * before the first, a second and a half after the last, so an explosion is not cut off mid-cloud -
  * and held between `min` and `max`. Null when nothing in the take moves enough to be worth a post.
  */
-export function actionWindow(samples, { min = 8, max = 18, around = 15 } = {}) {
+export function actionWindow(samples, { min = 8, max = 15, around = 15 } = {}) {
   const region = bestWindow(samples, around);
   if (!region) return null;
   const duration = samples[samples.length - 1].t;
@@ -111,12 +111,14 @@ export const MIN_KILLS = 3;
 /**
  * The cut from the tally record_director.mjs kept while filming: from `lead` seconds before the
  * first thing destroyed - the strike force arriving - to `tail` after the last, between `min` and
- * `max` long. When the killing spreads wider than `max`, the stretch of it with the most losses.
+ * `max` long. The lead was 4 s and the cap 18 s until 2026-11-29: the first three seconds decide
+ * whether a reel is watched at all, and 77 % of the battles were swiped away in them, several over
+ * a base that had not yet been touched. When the killing spreads wider than `max`, the stretch of it with the most losses.
  *
  * Losses on both sides count: a strike force shot to pieces by turrets is a fight too. A base the
  * bots rebuild only goes up, which is never counted. Null when fewer than MIN_KILLS died.
  */
-export function fightWindow(tally, duration, { min = 8, max = 18, lead = 4, tail = 2 } = {}) {
+export function fightWindow(tally, duration, { min = 8, max = 15, lead = 2, tail = 2 } = {}) {
   const events = [];
   const s = tally?.samples ?? [];
   for (let i = 1; i < s.length; i++) {
@@ -154,21 +156,53 @@ function mean(values) {
 }
 
 /**
- * Re-encodes [start, start + length) of `input` into `output`. Re-encoded rather than copied: a
- * stream copy can only start on a keyframe, which in a browser recording can be seconds away.
+ * A replayed moment, tightened: the still seconds at its start dropped, and what is left played
+ * faster until it fits `maxLength` - at most `maxSpeed`; beyond that it is cut from the front, so
+ * the end, where the moment happens, always stays. The recorder films 40 s before the moment and
+ * 8 s after, and the first left-noob-island reels opened on 8 s of boats standing on the water.
+ *
+ * `samples` is the motion profile of the whole take, `cut` the part the recorder chose.
  */
-export async function cutClip(input, output, { start, length }) {
+export function tightWindow(samples, cut, { maxLength = 15, maxSpeed = 2.5 } = {}) {
+  const end = cut.start + cut.length;
+  const perSecond = new Map();
+  for (const s of samples) {
+    if (s.t < cut.start || s.t >= end) continue;
+    const k = Math.floor(s.t);
+    perSecond.set(k, [...(perSecond.get(k) ?? []), s.score]);
+  }
+  const firstActive = [...perSecond].sort((a, b) => a[0] - b[0]).find(([, v]) => mean(v) >= ACTIVE_SECOND)?.[0];
+  // Never trim into the last few seconds: a moment whose whole take is calm keeps its ending.
+  let start = firstActive === undefined ? cut.start : Math.max(cut.start, Math.min(firstActive - 0.5, end - maxLength));
+  let length = end - start;
+  const speed = Math.min(maxSpeed, Math.max(1, length / maxLength));
+  if (length / speed > maxLength) {
+    length = maxLength * speed;
+    start = end - length;
+  }
+  return { start, length, speed: Math.round(speed * 100) / 100 };
+}
+
+/**
+ * Re-encodes [start, start + length) of `input` into `output`, `speed` times as fast. Re-encoded
+ * rather than copied: a stream copy can only start on a keyframe, which in a browser recording can
+ * be seconds away. At a fixed 30 fps: copied as they were, the recorder's timestamps made a 47 s
+ * cut a 3 GB file at "30 000 fps".
+ */
+export async function cutClip(input, output, { start, length, speed = 1 }) {
   await execFileAsync(FFMPEG, [
     '-y', '-v', 'error',
     '-ss', start.toFixed(2),
-    '-i', input,
     '-t', length.toFixed(2),
+    '-i', input,
     '-an',
+    '-vf', `${speed !== 1 ? `setpts=PTS/${speed},` : ''}fps=30`,
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
+    '-r', '30',
     '-movflags', '+faststart',
     output,
   ], { maxBuffer: 16 * 1024 * 1024 });
   const probe = await probeVideo(output);
-  if (!probe || probe.duration < length * 0.9) throw new Error(`The cut of ${input} came out broken.`);
+  if (!probe || probe.duration < (length / speed) * 0.9) throw new Error(`The cut of ${input} came out broken.`);
   return probe;
 }

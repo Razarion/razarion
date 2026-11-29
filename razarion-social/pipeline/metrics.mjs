@@ -79,10 +79,21 @@ async function fetchAll(args) {
 
 function table(title, rows) {
   if (!rows.length) return;
-  info(`  ${title.padEnd(26)} posts   reach  interactions`);
+  // Skip rate and watch time exist for Instagram reels only (lib/metrics.mjs).
+  const reels = rows.some((r) => r.skip !== null);
+  info(`  ${title.padEnd(26)} posts   reach  interactions${reels ? '   skip %  watch s' : ''}`);
   for (const r of rows) {
-    info(`  ${r.key.padEnd(26)} ${String(r.n).padStart(5)} ${String(r.reach).padStart(7)} ${String(r.interactions).padStart(13)}`);
+    const extra = reels ? `${String(r.skip ?? '-').padStart(9)} ${String(r.watch ?? '-').padStart(8)}` : '';
+    info(`  ${r.key.padEnd(26)} ${String(r.n).padStart(5)} ${String(r.reach).padStart(7)} ${String(r.interactions).padStart(13)}${extra}`);
   }
+}
+
+/** The median of the values present, or null when none has one. Not rounded to whole numbers. */
+function medianOf(values) {
+  const v = values.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const mid = v.length >> 1;
+  return v.length % 2 ? v[mid] : Math.round(((v[mid - 1] + v[mid]) / 2) * 10) / 10;
 }
 
 function groupBy(entries, keyOf) {
@@ -99,6 +110,8 @@ function groupBy(entries, keyOf) {
       n: list.length,
       reach: median(list.map((e) => e.m.reach)),
       interactions: median(list.map((e) => e.m.interactions)),
+      skip: medianOf(list.map((e) => e.m.skip_rate)),
+      watch: medianOf(list.map((e) => e.m.avg_watch_s)),
     }))
     .sort((a, b) => b.reach - a.reach);
 }
@@ -123,6 +136,12 @@ function report(metrics) {
     table('by format', groupBy(entries, (e) => e.l?.format ?? 'unknown'));
     table('by tone', groupBy(entries, (e) => e.l?.tone ?? (e.l?.format === 'mirrored' ? 'hand-written' : null)));
     table('by medium', groupBy(entries, (e) => e.l?.medium ?? null));
+    // Battles and moments before and after lib/finish.mjs (hook line, music, closing band), and
+    // battles per camera style ("close" since 2026-11-29).
+    table('battle/moment by video', groupBy(entries.filter((e) => ['battle', 'moment'].includes(e.l?.format)),
+      (e) => `${e.l.format} ${e.l.video ?? 'plain'}`));
+    table('battle by camera', groupBy(entries.filter((e) => e.l?.format === 'battle'),
+      (e) => String(e.l.subject ?? '').split(':')[3] || 'overhead'));
 
     const recent = entries
       .filter((e) => e.l && e.l.format !== 'mirrored')
