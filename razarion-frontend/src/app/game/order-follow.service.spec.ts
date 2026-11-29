@@ -11,6 +11,7 @@ describe('OrderFollowService auto harvest', () => {
   let now: number;
   let items: TipItemState[];
   let tipActive: boolean;
+  let tipKind: string;
   let inView: (x: number, y: number) => boolean;
   let follows: { target: () => { x: number, y: number } | null, onTakeOver: () => void, stop: jasmine.Spy }[];
   let reports: string[];
@@ -39,6 +40,7 @@ describe('OrderFollowService auto harvest', () => {
     spyOn(performance, 'now').and.callFake(() => now);
     items = [];
     tipActive = true;
+    tipKind = 'HARVEST';
     inView = () => true;
     follows = [];
     reports = [];
@@ -67,7 +69,7 @@ describe('OrderFollowService auto harvest', () => {
         }
       }
     };
-    const tipService = {isActive: () => tipActive};
+    const tipService = {isActive: () => tipActive, tipKind: () => tipActive ? tipKind : null};
     const tracker = {report: (kind: string, detail: string) => reports.push(kind + ' ' + detail)};
     const zone = {runOutsideAngular: (fn: () => any) => fn()} as unknown as NgZone;
     new OrderFollowService(actionService as any, renderService as any, gwtAngularService as any, tipService as any,
@@ -226,5 +228,23 @@ describe('OrderFollowService auto harvest', () => {
     orderListener({kind: 'move', unitIds: [10], targetId: null, targetTypeId: null, target: {x: 130, y: 100}});
     advance(2200);
     expect(flights.length).toBe(0);
+  });
+
+  it('leaves the camera to a build tip', () => {
+    // 489 passes as the harvester leaves the factory, 396 asks for radar and power plant at once
+    tipKind = 'BUILD';
+    inView = () => false;
+    items.push(item(10, HARVESTER, 100, 100, {idle: false}));
+    advance(1000);
+    expect(follows.length).toBe(0);
+    expect(reports).not.toContain('ORDER_FOLLOW kind=autoHarvest');
+  });
+
+  it('ends a follow from between two quests once a build tip is up, and goes back to the selection', () => {
+    harvestAwayFromFactory();
+    tipKind = 'BUILD';
+    advance(200);
+    expect(follows[0].stop).toHaveBeenCalled();
+    expect(flights).toEqual([{x: 0, y: 0}]);
   });
 });

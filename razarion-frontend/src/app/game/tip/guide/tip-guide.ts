@@ -234,6 +234,11 @@ export class TipGuide implements ViewFieldListener {
     return this.quest !== null;
   }
 
+  /** The kind of the tip being shown, null without one. */
+  tipKind(): TipKind | null {
+    return this.quest?.tip ?? null;
+  }
+
   /**
    * Whether the unload button should explain instead of opening the placer: on the sailing quest the
    * quest passes when the loaded ship reaches the coast, so nothing it carries may leave it before.

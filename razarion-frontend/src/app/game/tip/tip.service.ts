@@ -9,6 +9,7 @@ import {TipStallTrackerService} from './tip-stall-tracker.service';
 import {FirstInteractionTrackerService} from '../tracking/first-interaction-tracker.service';
 import {ActionService} from '../action.service';
 import {TipGuide} from './guide/tip-guide';
+import {TipKind} from './guide/tip-decision';
 import {QuestMarkerService} from '../cockpit/main/radar/quest-marker.service';
 
 /**
@@ -89,6 +90,11 @@ export class TipService {
   /** Whether a quest tip is running: the guided part of the game. */
   public isActive(): boolean {
     return this.guide.isActive();
+  }
+
+  /** See TipGuide#tipKind. */
+  public tipKind(): TipKind | null {
+    return this.guide.tipKind();
   }
 
   /** See TipGuide#holdsUnload. */

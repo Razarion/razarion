@@ -59,7 +59,8 @@ interface Follow {
  * a new order, or nothing selected leaves it where it is.
  * <p>
  * The auto harvest and the way back move the camera only while guided() - a tip is up, or was until
- * the step to the next quest - and the order follow only while a tip is up. Tips that later only
+ * the step to the next quest - and the auto harvest only for a harvest tip, see showsHarvest(); the
+ * order follow only while a tip is up. Tips that later only
  * offer help rather than guide must keep both shut, so the camera stays the player's.
  */
 @Injectable({
@@ -191,7 +192,7 @@ export class OrderFollowService {
       } else if (!harvester.idle) {
         this.pendingHarvesters.delete(id);
         // An order the player gave is followed already, and theirs wins.
-        if (!this.follow) {
+        if (!this.follow && this.showsHarvest()) {
           this.startAutoHarvest(harvester);
         }
       }
@@ -229,6 +230,18 @@ export class OrderFollowService {
       return true;
     }
     return now - this.lastTipActiveAt < OrderFollowService.QUEST_GAP_MILLIS;
+  }
+
+  /**
+   * The auto harvest is shown for the harvest quest that follows the harvester's own (359 → 363,
+   * 489 → 490), or in the step between two quests before the next tip is up. Under any other tip the
+   * camera belongs to that tip: in level 9 the radar and power plant of 396 come right after the
+   * harvester of 489, and the build tip flies the camera to region 122 before the placer opens - a
+   * follow of the harvester broke off that flight, and the flight broke off the follow.
+   */
+  private showsHarvest(): boolean {
+    const kind = this.tipService.tipKind();
+    return kind === null || kind === 'HARVEST';
   }
 
   private startCamera(follow: Follow): void {
@@ -290,6 +303,10 @@ export class OrderFollowService {
    * harvesting (no crystal in reach) ends it.
    */
   private pollAuto(follow: Follow, items: TipItemState[], units: Point, now: number): void {
+    if (!this.showsHarvest()) {
+      this.end(follow);
+      return;
+    }
     const harvester = items.find(item => item.own && item.id === follow.order.unitIds[0]);
     if (harvester?.harvesting && harvester.harvestX !== undefined && harvester.harvestY !== undefined) {
       follow.target = {x: harvester.harvestX, y: harvester.harvestY};

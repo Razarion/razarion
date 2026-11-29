@@ -7,8 +7,12 @@ import {UserService} from '../../auth/user.service';
 
 export type ProgressLinkResult = 'SENT' | 'INVALID_EMAIL' | 'TOO_MANY' | 'REGISTERED' | 'FAILED' | 'NOT_IN_GAME' | 'BUSY';
 
-/** The level a player has after leaving the noob island (quest 392): the first one worth keeping. */
-export const PROGRESS_OFFER_LEVEL = 9;
+/**
+ * The level that comes with quest 400, the last one of level 9. Offered at level 9 - the first level
+ * off the noob island - the modal landed in the middle of quests 489/490/396, and 396 went from 85 to
+ * 77 % from the day it came (2026-11-17); level 10 follows a finished chain of tasks instead.
+ */
+export const PROGRESS_OFFER_LEVEL = 10;
 const OFFER_DELAY_MILLIS = 45000;
 const OFFERED_STORAGE_KEY = 'raz.progressSaveOffered';
 
@@ -74,8 +78,8 @@ export class ProgressSaveService {
   }
 
   /**
-   * Once per browser, and only once there is something to lose: a while after the level that comes
-   * with leaving the island, so it does not land on top of the level-up splash and the island sale.
+   * Once per browser, and only once there is something to lose: a while after level 10, so it does
+   * not land on top of the level-up splash.
    */
   onLevel(levelNumber: number): void {
     if (levelNumber < PROGRESS_OFFER_LEVEL || this.offerTimer || !this.applies || this.wasOffered()) {
