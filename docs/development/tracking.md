@@ -299,7 +299,7 @@ same funnel:
 | Funnel event | Fired from | Reddit | X (Twitter) | Meta |
 |--------------|-----------|--------|-------------|------|
 | Page visit | `RequestInfoLoggingFilter` (`/game` with query string) | `GamePageVisit` | ✓ | ✓ |
-| Client startup | `ClientGameConnectionService.afterConnectionEstablished` (WebSocket connect) | `GameClientStartup` | ✓ | ✓ |
+| Client startup | `ClientGameConnectionService.open` (the worker joins the game: GAME_JOIN on /connection, or the old /gameconnection) | `GameClientStartup` | ✓ | ✓ |
 | Builder deployed | `ServerGameEngineControl.onBaseCreated` (first base) | `GameBuilderDeployed` | ✓ | ✓ |
 | Quest passed | `ServerLevelQuestService.onQuestPassed` | `GameQuestPassed_level{n}_Quest{id}` | ✓ (`GameQuestPassed`, detail in `description`) | ✓ (detail in `custom_data.description`) |
 | Level up | `ServerLevelQuestService.onQuestPassed` | `GameLevelUp_level{n}` | ✓ (`GameLevelUp`, detail in `description`) | ✓ (detail in `custom_data.description`) |

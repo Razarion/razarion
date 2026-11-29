@@ -35,6 +35,7 @@ import jakarta.inject.Singleton;
 @Singleton
 public class TeaVMClientGameEngineControl extends GameEngineControl {
     private final Provider<TeaVMLifecycleService> lifecycleService;
+    private final Provider<TeaVMClientServerSystemConnection> serverConnection;
     private JsWorker worker;
     private DeferredStartup deferredStartup;
     private SharedTickBufferReader sharedTickBufferReader;
@@ -52,6 +53,7 @@ public class TeaVMClientGameEngineControl extends GameEngineControl {
                                         ResourceUiService resourceUiService,
                                         BaseItemUiService baseItemUiService,
                                         Provider<TeaVMLifecycleService> lifecycleService,
+                                        Provider<TeaVMClientServerSystemConnection> serverConnection,
                                         BabylonRendererService babylonRendererService) {
         super(inputServices,
                 boot,
@@ -64,6 +66,7 @@ public class TeaVMClientGameEngineControl extends GameEngineControl {
                 baseItemUiService,
                 babylonRendererService);
         this.lifecycleService = lifecycleService;
+        this.serverConnection = serverConnection;
     }
 
     @Override
@@ -77,6 +80,11 @@ public class TeaVMClientGameEngineControl extends GameEngineControl {
             worker = JsWorker.create(CommonUrl.getWorkerScriptUrl(), "GameEngine");
             worker.setOnMessage(evt -> safeWasmCall(() -> {
                 JSObject data = evt.getData();
+                if (isConnectionMessage(data)) {
+                    // The worker's part of the one connection - see TeaVMClientServerSystemConnection
+                    serverConnection.get().onWorkerMessage(connectionKind(data), connectionText(data));
+                    return;
+                }
                 GameEngineControlPackage controlPackage;
                 try {
                     controlPackage = TeaVMClientMarshaller.deMarshall(data);
@@ -470,6 +478,28 @@ public class TeaVMClientGameEngineControl extends GameEngineControl {
             "var stack = (event.error && event.error.stack) ? (' stack=' + String(event.error.stack).substring(0, 600)) : '';\n" +
             "return msg + where + stack;")
     private static native String describeErrorEvent(JSObject event);
+
+    /**
+     * A game packet from the one connection, to the worker as it came: neither parsed nor turned
+     * into a Java string here - nearly all the traffic passes, and the page has frames to draw.
+     */
+    public void relayToWorker(JSObject text) {
+        if (worker != null) {
+            postConnectionMessage(worker, text);
+        }
+    }
+
+    @JSBody(params = {"worker", "text"}, script = "worker.postMessage({razConn: 'msg', text: text});")
+    private static native void postConnectionMessage(JsWorker worker, JSObject text);
+
+    @JSBody(params = {"data"}, script = "return !!data && typeof data.razConn === 'string';")
+    private static native boolean isConnectionMessage(JSObject data);
+
+    @JSBody(params = {"data"}, script = "return data.razConn;")
+    private static native String connectionKind(JSObject data);
+
+    @JSBody(params = {"data"}, script = "return data.text === undefined || data.text === null ? null : '' + data.text;")
+    private static native String connectionText(JSObject data);
 
     @JSBody(params = {"worker", "message"}, script = "worker.postMessage(message);")
     private static native void postMessage(JsWorker worker, JSObject message);

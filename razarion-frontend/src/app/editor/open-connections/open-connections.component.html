@@ -29,10 +29,10 @@
             <p-button icon="pi pi-refresh" styleClass="p-button-rounded p-button-text p-button-sm"
                       title="Refresh" [loading]="loading" (onClick)="load()"></p-button>
             <span><b>{{rows.length}}</b> open</span>
-            <span title="System socket open, game socket not - a client still starting up, or one that never got there">
+            <span title="System open, game not - a client still starting up, on HOLD, or one that never got there">
                 {{systemOnlyCount}} without game connection
             </span>
-            <span title="Game socket open, system socket not - unusual, the system connection is opened first">
+            <span title="Game open, system not - only an older page with two sockets can be like this">
                 {{gameOnlyCount}} without system connection
             </span>
             <span class="inline-flex items-center gap-2" style="margin-left:auto">
@@ -66,13 +66,18 @@
                 Device
                 <p-sortIcon field="deviceText"></p-sortIcon>
             </th>
-            <th style="white-space: nowrap" pSortableColumn="system" title="System socket: quests, levels, chat, lifecycle">
+            <th style="white-space: nowrap" pSortableColumn="system" title="System half: quests, levels, chat, lifecycle - open as long as the page is connected">
                 System
                 <p-sortIcon field="system"></p-sortIcon>
             </th>
-            <th style="white-space: nowrap" pSortableColumn="game" title="Game socket: the simulation">
+            <th style="white-space: nowrap" pSortableColumn="game" title="Game half: the simulation - only while the engine runs (not while loading, on HOLD or in a warm restart)">
                 Game
                 <p-sortIcon field="game"></p-sortIcon>
+            </th>
+            <th style="white-space: nowrap" pSortableColumn="sockets"
+                title="1: the one connection (/connection), system and game halves on one socket - 2: an older page with a socket for each">
+                Socket
+                <p-sortIcon field="sockets"></p-sortIcon>
             </th>
             <th style="white-space: nowrap" pSortableColumn="openedMillis" title="Since the first of the two sockets opened">
                 Connected
@@ -125,6 +130,10 @@
                     <i class="pi pi-minus" style="opacity:0.4" title="not open"></i>
                 }
             </td>
+            <td style="white-space: nowrap" [title]="row.socketTitle"
+                [style.opacity]="row.sockets === 2 ? 0.7 : 1">
+                {{row.socketText}}
+            </td>
             <td style="white-space: nowrap" [title]="row.openedTitle">
                 {{row.openedText}}
             </td>
@@ -139,7 +148,7 @@
     </ng-template>
     <ng-template pTemplate="emptymessage">
         <tr>
-            <td colspan="9">Nobody is connected.</td>
+            <td colspan="11">Nobody is connected.</td>
         </tr>
     </ng-template>
 </p-table>

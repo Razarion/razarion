@@ -52,7 +52,7 @@ public class ClientGameConnection {
     private Date lastPlayerAction;
     /** Taken once at the handshake; see ClientSystemConnection, this is the same header. */
     private String userAgent;
-    private String gameSessionUuid; // TODO
+    private String gameSessionUuid;
     /** The recorder's connection: it is sent the world like everybody, and what it sends is ignored. */
     private boolean readOnly;
 
@@ -87,15 +87,22 @@ public class ClientGameConnection {
     }
 
     public void handleMessage(WebSocketMessage<?> message) {
+        handleText(message.getPayload().toString());
+    }
+
+    public void setGameSessionUuid(String gameSessionUuid) {
+        this.gameSessionUuid = gameSessionUuid;
+    }
+
+    public void handleText(String text) {
         lastMessageReceived = new Date();
         try {
-            var text = message.getPayload().toString();
             GameConnectionPacket packet = ConnectionMarshaller.deMarshallPackage(text, GameConnectionPacket.class);
             String payload = ConnectionMarshaller.deMarshallPayload(text);
             Object param = MAPPER.readValue(payload, packet.getTheClass());
             onPackageReceived(packet, param);
         } catch (Throwable t) {
-            logger.warn("message: {} session: {}", message, wsSession, t);
+            logger.warn("message: {} session: {}", text, wsSession, t);
         }
     }
 
@@ -218,5 +225,10 @@ public class ClientGameConnection {
 
     public Date getLastMessageReceived() {
         return lastMessageReceived;
+    }
+
+    @Override
+    public String toString() {
+        return "ClientGameConnection{userId='" + userId + "', gameSessionUuid='" + gameSessionUuid + "'" + (readOnly ? ", read-only" : "") + "}";
     }
 }

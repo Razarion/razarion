@@ -22,6 +22,7 @@ const PROXY_CONFIG = [
       "/actuator",
       "/editor",
       "/gz",
+      "/connection",
       "/systemconnection",
       "/gameconnection",
       // The boot splash and the loading cover paint these. They live in the server's homepage

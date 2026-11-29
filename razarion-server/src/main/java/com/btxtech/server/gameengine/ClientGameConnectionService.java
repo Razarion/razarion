@@ -80,24 +80,36 @@ public class ClientGameConnectionService extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession wsSession) {
-        var clientGameConnection = provider.get();
-
         Authentication auth = WebSocketUtils.getJwtFromWsSession(wsSession, jwtAuthenticationConverter);
         var httpSessionId = (String) wsSession.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME);
         var anonymousToken = (String) wsSession.getAttributes().get(AuthHandshakeInterceptor.ANONYMOUS_TOKEN);
         String userId = userService.getOrCreateUserId(auth, httpSessionId, anonymousToken);
-
-        boolean recorder = isRecorder(auth);
-        clientGameConnection.init(wsSession, userId, recorder);
+        var clientGameConnection = open(ClientConnectionService.decorate(wsSession), userId, isRecorder(auth), null);
         wsSession.getAttributes().put(CLIENT_GAME_CONNECTION, clientGameConnection);
+    }
+
+    /**
+     * The user takes part in the game on this session: from here on it is sent the world - right
+     * away, whole - and every change to it. Its own session (/gameconnection), or the one it shares
+     * with the system packets after GAME_JOIN (ClientConnectionService).
+     */
+    ClientGameConnection open(WebSocketSession wsSession, String userId, boolean recorder, String gameSessionUuid) {
+        var clientGameConnection = provider.get();
+        clientGameConnection.init(wsSession, userId, recorder);
+        clientGameConnection.setGameSessionUuid(gameSessionUuid);
         synchronized (gameConnections) {
             gameConnections.computeIfAbsent(userId, id -> new ArrayList<>()).add(clientGameConnection);
         }
         clientGameConnection.sendInitialSlaveSyncInfo(clientGameConnection.getUserId());
-        if (recorder) {
-            // Not a visitor: nothing to report to the ad networks, whatever the HTTP session says.
-            return;
+        if (!recorder) {
+            // Not for the recorder: not a visitor, nothing to report to the ad networks, whatever
+            // the HTTP session says.
+            registerConversions(userId, (String) wsSession.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME));
         }
+        return clientGameConnection;
+    }
+
+    private void registerConversions(String userId, String httpSessionId) {
         String rdtCid = pageRequestService.findRdtCidByHttpSessionId(httpSessionId);
         if (rdtCid != null) {
             redditConversionService.registerUser(userId, rdtCid);
@@ -136,14 +148,26 @@ public class ClientGameConnectionService extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession wsSession, CloseStatus closeStatus) {
-        var clientGameConnection = (ClientGameConnection) wsSession.getAttributes().get(CLIENT_GAME_CONNECTION);
+        close((ClientGameConnection) wsSession.getAttributes().get(CLIENT_GAME_CONNECTION), "closed");
+    }
+
+    /** The user no longer takes part in the game on this connection; idempotent. */
+    void close(ClientGameConnection clientGameConnection, String reason) {
+        if (clientGameConnection == null) {
+            // afterConnectionEstablished() failed before it registered anything
+            return;
+        }
         boolean last;
         synchronized (gameConnections) {
+            List<ClientGameConnection> connections = gameConnections.get(clientGameConnection.getUserId());
+            if (connections == null || !connections.contains(clientGameConnection)) {
+                return;
+            }
             // Only this connection - see ClientSystemConnectionService.afterConnectionClosed. Removing
             // by user id took out the newer connection of a reload, and from then on the player's tab
             // got no base, no builder and no tick from the server while its orders still arrived.
             last = ClientSystemConnectionService.removeConnection(gameConnections, clientGameConnection.getUserId(), clientGameConnection);
-            logger.info("Websocket clientGameConnection closed {}{}", clientGameConnection,
+            logger.info("Websocket clientGameConnection {} {}{}", reason, clientGameConnection,
                     last ? "" : " (the user still holds another connection)");
         }
         if (!last) {

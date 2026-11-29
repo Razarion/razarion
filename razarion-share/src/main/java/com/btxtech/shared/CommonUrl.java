@@ -17,6 +17,9 @@ public class CommonUrl {
     // Web socket
     public static final String GAME_CONNECTION_WEB_SOCKET_ENDPOINT = "/gameconnection";
     public static final String SYSTEM_CONNECTION_WEB_SOCKET_ENDPOINT = "/systemconnection";
+    // The one connection a game page holds: the system packets prefixed with ConnectionMarshaller
+    // #SYSTEM_PREFIX, the game packets as they are. The two above stay for pages loaded before it.
+    public static final String CONNECTION_WEB_SOCKET_ENDPOINT = "/connection";
     // Rest
     public static final String APPLICATION_PATH = "/rest";
     public static final String REMOTE_LOGGING = "remote_logging";

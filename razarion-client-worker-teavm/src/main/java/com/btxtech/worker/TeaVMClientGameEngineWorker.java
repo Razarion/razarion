@@ -78,6 +78,11 @@ public class TeaVMClientGameEngineWorker extends GameEngineWorker {
             try {
                 JsMessageEvent messageEvent = (JsMessageEvent) evt;
                 JSObject data = messageEvent.getData();
+                if (isRelayedGamePacket(data)) {
+                    // A game packet from the page's connection - see TeaVMClientServerGameConnection
+                    TeaVMClientServerGameConnection.onRelayedText(relayedText(data));
+                    return;
+                }
                 if (handleHeightRestGo(data)) {
                     return;
                 }
@@ -145,6 +150,12 @@ public class TeaVMClientGameEngineWorker extends GameEngineWorker {
             + "if (self.RAZ_heightRestGo) { self.RAZ_heightRestGo(); } else { self.RAZ_heightRestGoEarly = true; }"
             + "return true;")
     private static native boolean handleHeightRestGo(JSObject data);
+
+    @JSBody(params = {"data"}, script = "return !!data && data.razConn === 'msg';")
+    private static native boolean isRelayedGamePacket(JSObject data);
+
+    @JSBody(params = {"data"}, script = "return '' + data.text;")
+    private static native String relayedText(JSObject data);
 
     @JSBody(params = {"data"}, script = "return data.buffer;")
     private static native JSObject getSharedBuffer(JSObject data);

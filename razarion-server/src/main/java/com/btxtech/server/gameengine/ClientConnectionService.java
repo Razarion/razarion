@@ -1,0 +1,157 @@
+package com.btxtech.server.gameengine;
+
+import com.btxtech.server.AuthHandshakeInterceptor;
+import com.btxtech.server.user.UserService;
+import com.btxtech.shared.system.ConnectionMarshaller;
+import com.btxtech.shared.system.SystemConnectionPacket;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Service;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor;
+
+/**
+ * The one connection a game page holds (CommonUrl#CONNECTION_WEB_SOCKET_ENDPOINT): the system
+ * packets, with ConnectionMarshaller#SYSTEM_PREFIX, and - from GAME_JOIN to GAME_LEAVE - the game
+ * packets, as they are.
+ * <p>
+ * Until 2026-11-29 a page held two, the system connection on the page and the game connection in
+ * the worker, and the server knew a player as online by the first alone. They died apart: on PROD a
+ * phone in Instagram's browser lost its system connection and played on over the game connection
+ * for 37 minutes, to level 15, without its level-up or its next quest and offline for everybody
+ * else; another lost its game connection and stood in the presence list as a newcomer new players
+ * were put next to. One connection is either there or not.
+ * <p>
+ * Behind it the two connections are what they were: a ClientSystemConnection for the whole life of
+ * the socket and a ClientGameConnection while the worker takes part, both on the same session.
+ * /systemconnection and /gameconnection stay for pages loaded before this, and for the recorder.
+ */
+@Service
+public class ClientConnectionService extends TextWebSocketHandler {
+    private static final String SYSTEM = "ClientConnection.system";
+    private static final String GAME = "ClientConnection.game";
+    /**
+     * How long one send may take before the session is given up, and how much may queue behind it.
+     * The world a game connection starts with is some 340 kB (PROD 22.11.2026).
+     */
+    private static final int SEND_TIME_LIMIT_MS = 20_000;
+    private static final int BUFFER_SIZE_LIMIT = 8 * 1024 * 1024;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private final Logger logger = LoggerFactory.getLogger(ClientConnectionService.class);
+    private final ClientSystemConnectionService clientSystemConnectionService;
+    private final ClientGameConnectionService clientGameConnectionService;
+    private final Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter;
+    private final UserService userService;
+
+    public ClientConnectionService(ClientSystemConnectionService clientSystemConnectionService,
+                                   ClientGameConnectionService clientGameConnectionService,
+                                   Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter,
+                                   UserService userService) {
+        this.clientSystemConnectionService = clientSystemConnectionService;
+        this.clientGameConnectionService = clientGameConnectionService;
+        this.jwtAuthenticationConverter = jwtAuthenticationConverter;
+        this.userService = userService;
+    }
+
+    /**
+     * One send at a time on a session, from whichever thread: the game engine's tick, the quests,
+     * the request threads (chat, emotes) and the socket's own (PONG, the world after GAME_JOIN). A
+     * Tomcat session taking a second send while the first is still going fails it with
+     * TEXT_PARTIAL_WRITING - PROD, 2026-11-29, on a game connection. Two connections on one session
+     * would only make that more likely.
+     */
+    static WebSocketSession decorate(WebSocketSession wsSession) {
+        return new ConcurrentWebSocketSessionDecorator(wsSession, SEND_TIME_LIMIT_MS, BUFFER_SIZE_LIMIT);
+    }
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession rawSession) {
+        Authentication auth = WebSocketUtils.getJwtFromWsSession(rawSession, jwtAuthenticationConverter);
+        var httpSessionId = (String) rawSession.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME);
+        var anonymousToken = (String) rawSession.getAttributes().get(AuthHandshakeInterceptor.ANONYMOUS_TOKEN);
+        String userId = userService.getOrCreateUserId(auth, httpSessionId, anonymousToken);
+        WebSocketSession wsSession = decorate(rawSession);
+        // The same attributes on both: the decorator hands out the raw session's.
+        rawSession.getAttributes().put(SYSTEM, clientSystemConnectionService.open(wsSession, userId, true));
+        rawSession.getAttributes().put(GAME + ".session", wsSession);
+    }
+
+    @Override
+    public void handleMessage(WebSocketSession rawSession, WebSocketMessage<?> message) {
+        var system = (ClientSystemConnection) rawSession.getAttributes().get(SYSTEM);
+        if (system == null) {
+            return;
+        }
+        String text = message.getPayload().toString();
+        system.touch();
+        if (!ConnectionMarshaller.isSystem(text)) {
+            var game = (ClientGameConnection) rawSession.getAttributes().get(GAME);
+            if (game != null) {
+                game.handleText(text);
+            } else {
+                // In flight while the worker left, or before it joined.
+                logger.debug("Game packet without GAME_JOIN from {}: {}", system.getUserId(), text.substring(0, Math.min(40, text.length())));
+            }
+            return;
+        }
+        String systemText = text.substring(ConnectionMarshaller.SYSTEM_PREFIX.length());
+        SystemConnectionPacket packet;
+        try {
+            packet = ConnectionMarshaller.deMarshallPackage(systemText, SystemConnectionPacket.class);
+        } catch (Throwable t) {
+            logger.warn("message: {} from {}", text, system.getUserId(), t);
+            return;
+        }
+        switch (packet) {
+            case GAME_JOIN:
+                join(rawSession, system, systemText);
+                break;
+            case GAME_LEAVE:
+                leave(rawSession, "left");
+                break;
+            default:
+                system.handleText(systemText);
+        }
+    }
+
+    /**
+     * Again after a reconnect of the socket, and after a warm restart, when the engine starts over:
+     * every time the world goes out whole, as it did with every new game connection.
+     */
+    private void join(WebSocketSession rawSession, ClientSystemConnection system, String systemText) {
+        String gameSessionUuid = null;
+        try {
+            gameSessionUuid = MAPPER.readValue(ConnectionMarshaller.deMarshallPayload(systemText), String.class);
+        } catch (Throwable t) {
+            logger.warn("GAME_JOIN without a readable game session uuid from {}: {}", system.getUserId(), systemText);
+        }
+        leave(rawSession, "replaced by a new GAME_JOIN");
+        var wsSession = (WebSocketSession) rawSession.getAttributes().get(GAME + ".session");
+        rawSession.getAttributes().put(GAME, clientGameConnectionService.open(wsSession, system.getUserId(), false, gameSessionUuid));
+    }
+
+    private void leave(WebSocketSession rawSession, String reason) {
+        var game = (ClientGameConnection) rawSession.getAttributes().remove(GAME);
+        clientGameConnectionService.close(game, reason);
+    }
+
+    @Override
+    public void handleTransportError(WebSocketSession session, Throwable exception) {
+        WebSocketUtils.logTransportError(logger, session, exception);
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession rawSession, CloseStatus closeStatus) {
+        leave(rawSession, "closed (" + closeStatus.getCode() + ")");
+        clientSystemConnectionService.close((ClientSystemConnection) rawSession.getAttributes().get(SYSTEM));
+    }
+}

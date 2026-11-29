@@ -404,6 +404,26 @@ export function startReplayProxy({ port, target, auth, getSession, log }) {
         }
         session.attach(ws);
       });
+    } else if (path === '/connection') {
+      // The one connection of a newer client: the system packets ("!" in front) are answered as on
+      // /systemconnection below, the game packets go to the replay once the worker has joined.
+      games.handleUpgrade(req, socket, head, (ws) => ws.on('message', (data) => {
+        const text = String(data);
+        if (text.startsWith('!PING#')) {
+          ws.send('!PONG#null');
+        } else if (text.startsWith('!GAME_JOIN#')) {
+          const session = getSession(sessionKey(url.searchParams.get('token')));
+          if (!session) {
+            log('replay: a client joined but no replay is set up');
+            ws.close(4000, 'no replay set up - start one from the recorder');
+          } else if (session.socket === ws) {
+            // Joined again - the engine started over: the world again, as to a new connection
+            session.sendWorld();
+          } else {
+            session.attach(ws);
+          }
+        }
+      }));
     } else if (path === '/systemconnection') {
       // Silent but for the heartbeat: the client reconnects a system connection whose ping goes
       // unanswered (TeaVMWebSocketWrapper#enableHeartbeat).

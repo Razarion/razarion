@@ -36,6 +36,11 @@ public class TeaVMWebSocketWrapper {
     private String heartbeatPing;
     private SimpleScheduledFuture heartbeatTimer;
     private long lastHeartbeatRun;
+    /**
+     * When the open connection was lost, 0 while it is up - for the [Reconnect] lines, which the
+     * worker wrote for its game connection until the page took over the one connection.
+     */
+    private long lostAt;
 
     @Inject
     public TeaVMWebSocketWrapper(SimpleExecutorService simpleExecutorService) {
@@ -101,6 +106,13 @@ public class TeaVMWebSocketWrapper {
         innerWebSocket.open();
     }
 
+    private void markLost(String why) {
+        if (lostAt == 0) {
+            lostAt = System.currentTimeMillis();
+            JsConsole.warn("[Reconnect] connection lost, " + why + ", reconnecting");
+        }
+    }
+
     private void heartbeat() {
         try {
             long now = System.currentTimeMillis();
@@ -118,6 +130,7 @@ public class TeaVMWebSocketWrapper {
                 JsConsole.warn("[Heartbeat] " + endpoint + " silent for " + (now - current.pingSentAt)
                         + " ms, reconnecting");
                 current.abandon();
+                markLost("heartbeat");
                 createNewSocket();
                 return;
             }
@@ -211,16 +224,19 @@ public class TeaVMWebSocketWrapper {
                         // into the server log (app.component.ts), where it would bury the real problems.
                         // Giving up after MAX_RETRIES still reports through connectionLostCallback.
                         JsConsole.info("TeaVMWebSocketWrapper: WebSocket closed abnormally (1006), reconnecting");
+                        markLost("code 1006");
                         createNewSocket();
                     } else if (closeEvent.getCode() == CLOSE_SILENT) {
                         // The server gave up on us as silent - a page back from the background, whose
                         // pings had stopped. Nothing wrong with the connection itself.
                         JsConsole.info("TeaVMWebSocketWrapper: closed by the server as silent, reconnecting");
+                        markLost("code " + CLOSE_SILENT);
                         createNewSocket();
                     } else {
                         JsConsole.error("TeaVMWebSocketWrapper: WebSocket Close. Code: " + closeEvent.getCode()
                                 + " Reason: " + closeEvent.getReason()
                                 + " WasClean: " + closeEvent.isWasClean());
+                        markLost("code " + closeEvent.getCode());
                         createNewSocket();
                     }
                 } catch (Throwable t) {
@@ -248,6 +264,10 @@ public class TeaVMWebSocketWrapper {
                 }
                 retries = 0;
                 open = true;
+                if (lostAt > 0) {
+                    JsConsole.warn("[Reconnect] connection back after " + (System.currentTimeMillis() - lostAt) + " ms");
+                    lostAt = 0;
+                }
                 openCallback.run();
             });
         }

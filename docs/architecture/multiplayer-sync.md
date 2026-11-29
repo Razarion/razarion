@@ -161,6 +161,19 @@ Solution: `SyncPhysicalMovable.skipSyncTicks`
 
 After 2 ticks, the server TickInfo reflects the new command state, and syncs resume to correct any ORCA drift.
 
+## One Connection per Page
+
+Since 2026-11-29 a game page holds one WebSocket, `/connection`. The page holds it (`TeaVMClientServerSystemConnection`), not the worker:
+
+- **System packets** (quests, XP, chat, lifecycle, heartbeat) start with `!` (`ConnectionMarshaller.SYSTEM_PREFIX`). The page handles them.
+- **Game packets** go as they always went. The page hands them to the worker untouched, as `{razConn: 'msg', text}`. The worker's `TeaVMClientServerGameConnection` sends through the page as `{razConn: 'send', text}`.
+- **Joining the game:** the worker joins with `GAME_JOIN` (with the game session uuid) and leaves with `GAME_LEAVE`. The server sends the world (`INITIAL_SLAVE_SYNC_INFO`) and the game packets only between the two. A HOLD or a warm restart stops the engine, but the connection stays up.
+- **After a reconnect** the page joins again by itself, and the world comes whole again.
+
+On the server, `ClientConnectionService` keeps the two halves on one session: a `ClientSystemConnection` (shared) and, while the worker has joined, a `ClientGameConnection`. Sends go through a `ConcurrentWebSocketSessionDecorator`.
+
+Before this, each page held two sockets, and they died independently. A player could play on with no system connection (no level-up, offline for everybody else), or show as online with no game. `/systemconnection` and `/gameconnection` remain for pages loaded before the change and for the recorder.
+
 ## Key Files
 
 ### Server

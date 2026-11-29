@@ -23,14 +23,32 @@ import com.btxtech.uiservice.control.GameUiControl;
 import com.btxtech.uiservice.inventory.InventoryUiService;
 import com.btxtech.uiservice.system.boot.Boot;
 import com.btxtech.uiservice.user.UserUiService;
+import org.teavm.jso.JSBody;
+import org.teavm.jso.JSObject;
 
 import jakarta.inject.Inject;
+import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 
+/**
+ * The one connection of the page (CommonUrl#CONNECTION_WEB_SOCKET_ENDPOINT). The system packets,
+ * prefixed with ConnectionMarshaller#SYSTEM_PREFIX, are handled here; the game packets go to the
+ * worker and come from it (TeaVMClientServerGameConnection there), handed through untouched.
+ * <p>
+ * Held by the page and not the worker: the page lives as long as the connection should - the
+ * engine in the worker stops on HOLD and starts over on a warm restart, and the lifecycle packets
+ * that say so come on this connection. Until 2026-11-29 each had its own, and they died apart.
+ */
 @Singleton
 public class TeaVMClientServerSystemConnection extends AbstractServerSystemConnection {
     private final TeaVMLifecycleService lifecycleService;
     private final TeaVMWebSocketWrapper webSocketWrapper;
+    private final Provider<TeaVMClientGameEngineControl> gameEngineControl;
+    /**
+     * The game session uuid of the worker's GAME_JOIN while it takes part, null while not. Kept
+     * because the worker may join before the connection is up, and to join again after a reconnect.
+     */
+    private String gameJoinUuid;
 
     @Inject
     public TeaVMClientServerSystemConnection(TeaVMWebSocketWrapper webSocketWrapper,
@@ -39,37 +57,91 @@ public class TeaVMClientServerSystemConnection extends AbstractServerSystemConne
                                              ChatCockpitService chatUiService,
                                              InventoryUiService inventoryUiService,
                                              UserUiService userUiService,
-                                             GameUiControl gameUiControl) {
+                                             GameUiControl gameUiControl,
+                                             Provider<TeaVMClientGameEngineControl> gameEngineControl) {
         super(boot, chatUiService, inventoryUiService, userUiService, gameUiControl);
         this.webSocketWrapper = webSocketWrapper;
         this.lifecycleService = lifecycleService;
+        this.gameEngineControl = gameEngineControl;
     }
 
     @Override
     public void init() {
         String wsUrl = JsWindow.getWebSocketProtocol() + "//" + JsWindow.getLocationHost()
-                + CommonUrl.SYSTEM_CONNECTION_WEB_SOCKET_ENDPOINT
+                + CommonUrl.CONNECTION_WEB_SOCKET_ENDPOINT
                 + JwtHelper.bearerTokenToUrl(JwtHelper.getBearerTokenFromLocalStorage());
-        webSocketWrapper.enableHeartbeat(ConnectionMarshaller.marshall(SystemConnectionPacket.PING, "null"));
+        webSocketWrapper.enableHeartbeat(ConnectionMarshaller.SYSTEM_PREFIX + ConnectionMarshaller.marshall(SystemConnectionPacket.PING, "null"));
         webSocketWrapper.start(wsUrl,
-                this::sendGameSessionUuid,
+                this::onOpen,
                 this::handleMessage,
                 lifecycleService::handleServerRestart,
-                () -> lifecycleService.onConnectionLost("ClientServerSystemConnection"));
+                () -> lifecycleService.onConnectionLost("ClientServerConnection"));
+    }
+
+    /** Also after every reconnect: the server knows nothing of the socket before. */
+    private void onOpen() {
+        sendGameSessionUuid();
+        if (gameJoinUuid != null) {
+            // The world comes whole again, and the worker carries on with it in place
+            // (GameEngineWorker#onInitialSlaveSyncItemInfo), as after a reconnect of its own socket.
+            sendGameJoin();
+        }
     }
 
     private void handleMessage(JsMessageEvent messageEvent) {
         try {
-            String data = messageEvent.getDataAsString();
-            handleMessage(data);
+            JSObject data = messageEvent.getData();
+            if (!isSystemData(data)) {
+                gameEngineControl.get().relayToWorker(data);
+                return;
+            }
+            handleMessage(messageEvent.getDataAsString().substring(ConnectionMarshaller.SYSTEM_PREFIX.length()));
         } catch (Throwable throwable) {
             JsConsole.error("ClientServerSystemConnection.handleMessage() failed: " + throwable.getMessage());
         }
     }
 
+    /**
+     * What the worker's TeaVMClientServerGameConnection posts: join (with the game session uuid),
+     * leave, or send (a game packet).
+     */
+    public void onWorkerMessage(String kind, String text) {
+        try {
+            switch (kind) {
+                case "join":
+                    gameJoinUuid = text != null ? text : "";
+                    sendGameJoin();
+                    break;
+                case "leave":
+                    if (gameJoinUuid != null) {
+                        gameJoinUuid = null;
+                        sendToServer(ConnectionMarshaller.marshall(SystemConnectionPacket.GAME_LEAVE, "null"));
+                    }
+                    break;
+                case "send":
+                    if (text != null) {
+                        webSocketWrapper.send(text);
+                    }
+                    break;
+                default:
+                    JsConsole.warn("Unknown connection message from the worker: " + kind);
+            }
+        } catch (Throwable throwable) {
+            JsConsole.error("onWorkerMessage(" + kind + ") failed: " + throwable.getMessage());
+        }
+    }
+
+    private void sendGameJoin() {
+        sendToServer(ConnectionMarshaller.marshall(SystemConnectionPacket.GAME_JOIN, toJson(gameJoinUuid)));
+    }
+
+    /** A system packet starts with ConnectionMarshaller#SYSTEM_PREFIX (!), a game packet never. */
+    @JSBody(params = {"data"}, script = "return typeof data === 'string' && data.charCodeAt(0) === 33;")
+    private static native boolean isSystemData(JSObject data);
+
     @Override
     protected void sendToServer(String text) {
-        webSocketWrapper.send(text);
+        webSocketWrapper.send(ConnectionMarshaller.SYSTEM_PREFIX + text);
     }
 
     @Override

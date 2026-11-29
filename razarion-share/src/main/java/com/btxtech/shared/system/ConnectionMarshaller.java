@@ -14,6 +14,16 @@ public interface ConnectionMarshaller {
     }
 
     String PACKAGE_DELIMITER = "#";
+    /**
+     * On the one connection (CommonUrl#CONNECTION_WEB_SOCKET_ENDPOINT) a system packet starts with
+     * this, a game packet does not: the two enums share names (SET_GAME_SESSION_UUID), and the game
+     * packets, nearly all the traffic, go as they always went. No packet name starts with it.
+     */
+    String SYSTEM_PREFIX = "!";
+
+    static boolean isSystem(String text) {
+        return text != null && text.startsWith(SYSTEM_PREFIX);
+    }
 
     static String marshall(Packet packet, String jsonParam) {
         return packet.name() + PACKAGE_DELIMITER + jsonParam;

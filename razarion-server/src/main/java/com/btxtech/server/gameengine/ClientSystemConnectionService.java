@@ -73,14 +73,21 @@ public class ClientSystemConnectionService extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession wsSession) {
-        var clientSystemConnection = provider.get();
-
         Authentication auth = WebSocketUtils.getJwtFromWsSession(wsSession, jwtAuthenticationConverter);
         var httpSessionId = (String) wsSession.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME);
         var anonymousToken = (String) wsSession.getAttributes().get(AuthHandshakeInterceptor.ANONYMOUS_TOKEN);
         String userId = userService.getOrCreateUserId(auth, httpSessionId, anonymousToken);
+        // One send at a time, whoever sends: see ClientConnectionService#decorate
+        open(ClientConnectionService.decorate(wsSession), userId, false);
+    }
 
-        clientSystemConnection.init(wsSession, userId);
+    /**
+     * Registers a system connection of the user on this session: its own (/systemconnection) or the
+     * one the game shares (shared, ClientConnectionService).
+     */
+    ClientSystemConnection open(WebSocketSession wsSession, String userId, boolean shared) {
+        var clientSystemConnection = provider.get();
+        clientSystemConnection.init(wsSession, userId, shared);
         wsSession.getAttributes().put(CLIENT_SYSTEM_CONNECTION, clientSystemConnection);
 
         synchronized (systemConnections) {
@@ -97,8 +104,12 @@ public class ClientSystemConnectionService extends TextWebSocketHandler {
         }
 
         sendQuestState(userId, clientSystemConnection);
+        return clientSystemConnection;
+    }
 
-        // TODO connectionTrackingPersistence.onSystemConnectionOpened(clientSystemConnection.getSession().getHttpSessionId(), clientSystemConnection.getSession());
+    /** The shared connection closed; idempotent like every drop. */
+    void close(ClientSystemConnection clientSystemConnection) {
+        drop(clientSystemConnection, "closed");
     }
 
     @Override

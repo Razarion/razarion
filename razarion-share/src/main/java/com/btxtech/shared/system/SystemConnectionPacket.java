@@ -23,6 +23,12 @@ public enum SystemConnectionPacket implements ConnectionMarshaller.Packet {
     // either side noticing - see TeaVMWebSocketWrapper#enableHeartbeat
     PING(Void.class),
     PONG(Void.class),
+    // The worker takes part in the game on the one connection (CommonUrl#CONNECTION_WEB_SOCKET_ENDPOINT):
+    // only after GAME_JOIN, with the game session uuid, does the server send it the world and the
+    // game packets, and after GAME_LEAVE no longer - the engine stopping (HOLD, a warm restart) no
+    // longer closes the connection the lifecycle packets come on.
+    GAME_JOIN(String.class),
+    GAME_LEAVE(Void.class),
     // Levels
     LEVEL_UPDATE_SERVER(LevelUpPacket.class),
     // Quest

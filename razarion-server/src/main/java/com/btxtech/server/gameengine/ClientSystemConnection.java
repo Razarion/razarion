@@ -38,6 +38,11 @@ public class ClientSystemConnection {
      * exactly when this is most worth having, and by then the session may no longer say.
      */
     private String userAgent;
+    /**
+     * On the one connection (CommonUrl#CONNECTION_WEB_SOCKET_ENDPOINT), which the game packets share:
+     * what goes out carries the ConnectionMarshaller#SYSTEM_PREFIX.
+     */
+    private boolean shared;
 
     public ClientSystemConnection(UserService userService,
                                   UserActivityService userActivityService) {
@@ -45,23 +50,33 @@ public class ClientSystemConnection {
         this.userActivityService = userActivityService;
     }
 
-    public void init(WebSocketSession wsSession, String userId) {
+    public void init(WebSocketSession wsSession, String userId, boolean shared) {
         this.wsSession = wsSession;
+        this.shared = shared;
         time = new Date();
         this.userId = userId;
         userAgent = wsSession.getHandshakeHeaders().getFirst(HttpHeaders.USER_AGENT);
     }
 
     public void handleMessage(WebSocketMessage<?> message) {
+        handleText(message.getPayload().toString());
+    }
+
+    /** Anything that came on the socket is a sign of life - on the shared one also the game's packets. */
+    public void touch() {
+        lastMessageReceived = new Date();
+    }
+
+    /** A system packet, on the shared connection already without its ConnectionMarshaller#SYSTEM_PREFIX. */
+    public void handleText(String text) {
         try {
             lastMessageReceived = new Date();
-            var text = message.getPayload().toString();
             SystemConnectionPacket packet = ConnectionMarshaller.deMarshallPackage(text, SystemConnectionPacket.class);
             String payload = ConnectionMarshaller.deMarshallPayload(text);
             Object param = MAPPER.readValue(payload, packet.getTheClass());
             onPackageReceived(packet, param);
         } catch (Throwable t) {
-            logger.warn("message: {} session: {}", message, wsSession, t);
+            logger.warn("message: {} session: {}", text, wsSession, t);
         }
     }
 
@@ -95,7 +110,7 @@ public class ClientSystemConnection {
      */
     public synchronized void sendToClient(String text) throws IOException {
         lastMessageSent = new Date();
-        wsSession.sendMessage(new TextMessage(text));
+        wsSession.sendMessage(new TextMessage(shared ? ConnectionMarshaller.SYSTEM_PREFIX + text : text));
     }
 
     public Date getTime() {
@@ -134,6 +149,11 @@ public class ClientSystemConnection {
         } catch (Throwable t) {
             logger.debug("Closing silent connection of {}: {}", userId, t.getMessage());
         }
+    }
+
+    /** On the one connection of a page (/connection), not a socket of its own (/systemconnection). */
+    public boolean isShared() {
+        return shared;
     }
 
     public String getUserAgent() {

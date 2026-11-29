@@ -74,14 +74,16 @@ public class ConnectionMgmtController {
                 info.systemConnectionOpened(systemConnection.getTime())
                         .systemLastMessageSent(systemConnection.getLastMessageSent())
                         .systemLastMessageReceived(systemConnection.getLastMessageReceived())
-                        .userAgent(systemConnection.getUserAgent());
+                        .userAgent(systemConnection.getUserAgent())
+                        .sharedConnection(systemConnection.isShared());
             }
             ClientGameConnection gameConnection = gameConnections.get(userId);
             if (gameConnection != null) {
                 info.gameConnectionOpened(gameConnection.getTime())
                         .gameLastMessageSent(gameConnection.getLastMessageSent())
                         .gameLastMessageReceived(gameConnection.getLastMessageReceived())
-                        .gameLastPlayerAction(gameConnection.getLastPlayerAction());
+                        .gameLastPlayerAction(gameConnection.getLastPlayerAction())
+                        .recorder(gameConnection.isReadOnly());
                 // The system socket opens first and is the one to believe; the game socket answers
                 // for the rows where it is the only one left.
                 if (info.getUserAgent() == null) {
