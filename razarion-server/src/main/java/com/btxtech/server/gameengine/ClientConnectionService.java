@@ -16,8 +16,11 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.SessionLimitExceededException;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor;
+
+import java.io.IOException;
 
 /**
  * The one connection a game page holds (CommonUrl#CONNECTION_WEB_SOCKET_ENDPOINT): the system
@@ -70,7 +73,34 @@ public class ClientConnectionService extends TextWebSocketHandler {
      * would only make that more likely.
      */
     static WebSocketSession decorate(WebSocketSession wsSession) {
-        return new ConcurrentWebSocketSessionDecorator(wsSession, SEND_TIME_LIMIT_MS, BUFFER_SIZE_LIMIT);
+        return new LimitClosingSessionDecorator(wsSession);
+    }
+
+    /**
+     * Closes a session that went over its limits: the decorator itself only throws once and from
+     * then on drops every send without a word, and the socket stayed open with nothing going out -
+     * not even the PONG - until the client gave up on its heartbeat or the server on its silence.
+     */
+    private static class LimitClosingSessionDecorator extends ConcurrentWebSocketSessionDecorator {
+        private static final Logger LOGGER = LoggerFactory.getLogger(LimitClosingSessionDecorator.class);
+
+        LimitClosingSessionDecorator(WebSocketSession delegate) {
+            super(delegate, SEND_TIME_LIMIT_MS, BUFFER_SIZE_LIMIT);
+        }
+
+        @Override
+        public void sendMessage(WebSocketMessage<?> message) throws IOException {
+            try {
+                super.sendMessage(message);
+            } catch (SessionLimitExceededException e) {
+                LOGGER.warn("Closing web socket {}: {}", getId(), e.getMessage());
+                try {
+                    close(CloseStatus.SESSION_NOT_RELIABLE);
+                } catch (Throwable t) {
+                    LOGGER.warn("Closing web socket {} failed: {}", getId(), t.getMessage());
+                }
+            }
+        }
     }
 
     @Override
@@ -131,6 +161,10 @@ public class ClientConnectionService extends TextWebSocketHandler {
         String gameSessionUuid = null;
         try {
             gameSessionUuid = MAPPER.readValue(ConnectionMarshaller.deMarshallPayload(systemText), String.class);
+            if (gameSessionUuid != null && gameSessionUuid.isEmpty()) {
+                // The worker had none yet
+                gameSessionUuid = null;
+            }
         } catch (Throwable t) {
             logger.warn("GAME_JOIN without a readable game session uuid from {}: {}", system.getUserId(), systemText);
         }

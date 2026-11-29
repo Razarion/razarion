@@ -40,6 +40,7 @@ class ClientConnectionServiceTest {
     private ClientGameConnection firstGame;
     private ClientGameConnection secondGame;
     private RedditConversionService reddit;
+    private PageRequestService pageRequests;
     private ClientSystemConnectionService systemService;
     private ClientGameConnectionService gameService;
     private ClientConnectionService service;
@@ -62,9 +63,10 @@ class ClientConnectionServiceTest {
         ObjectProvider<ServerRestartAnnouncementService> announcements = mock(ObjectProvider.class);
         when(announcements.getObject()).thenReturn(mock(ServerRestartAnnouncementService.class));
         reddit = mock(RedditConversionService.class);
+        pageRequests = mock(PageRequestService.class);
         systemService = new ClientSystemConnectionService(systemProvider, null, userService, announcements, mock(ObjectProvider.class));
         gameService = new ClientGameConnectionService(gameProvider, null, userService,
-                mock(PageRequestService.class), reddit, mock(XConversionService.class), mock(MetaConversionService.class));
+                pageRequests, reddit, mock(XConversionService.class), mock(MetaConversionService.class));
         service = new ClientConnectionService(systemService, gameService, null, userService);
     }
 
@@ -148,5 +150,25 @@ class ClientConnectionServiceTest {
         verify(system, never()).init(any(), anyString(), eq(false));
         verify(firstGame, never()).init(any(), anyString(), eq(true));
         verify(firstGame, times(1)).init(any(), anyString(), anyBoolean());
+    }
+
+    @Test
+    void theStartupGoesToTheAdNetworksOncePerPageLoad() {
+        when(pageRequests.findRdtCidByHttpSessionId(any())).thenReturn("rdt-1");
+        WebSocketSession session = session();
+        service.afterConnectionEstablished(session);
+
+        service.handleMessage(session, new TextMessage("!GAME_JOIN#\"uuid-1\""));
+        // A warm restart, and a reconnect: the same page joins again
+        service.handleMessage(session, new TextMessage("!GAME_JOIN#\"uuid-1\""));
+        service.handleMessage(session, new TextMessage("!GAME_LEAVE#null"));
+        service.handleMessage(session, new TextMessage("!GAME_JOIN#\"uuid-1\""));
+
+        verify(reddit, times(3)).registerUser(USER, "rdt-1");
+        verify(reddit, times(1)).sendClientStartupEvent("rdt-1");
+
+        // A reload: a new page, a new game session
+        service.handleMessage(session, new TextMessage("!GAME_JOIN#\"uuid-2\""));
+        verify(reddit, times(2)).sendClientStartupEvent("rdt-1");
     }
 }
