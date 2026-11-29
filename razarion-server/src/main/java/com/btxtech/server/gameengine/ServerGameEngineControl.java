@@ -1,5 +1,6 @@
 package com.btxtech.server.gameengine;
 
+import com.btxtech.server.rest.CallSign;
 import com.btxtech.server.model.engine.BackupPlanetOverview;
 import com.btxtech.server.service.engine.EngineEventExecutor;
 import com.btxtech.server.service.engine.PlanetBackupService;
@@ -452,7 +453,8 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
         if (playerBaseInfo.getUserId() == null) {
             throw new IllegalStateException("Can not restore base with id: " + playerBaseInfo.getBaseId() + " name: " + playerBaseInfo.getName() + " may be this is a bot");
         }
-        return userService.getUserContextTransactional(playerBaseInfo.getUserId()).getName();
+        // As at the base's creation (ClientGameConnection, CREATE_BASE): his call sign without a name
+        return CallSign.baseName(userService.getUserContextTransactional(playerBaseInfo.getUserId()).getName(), playerBaseInfo.getUserId());
     }
 
     @Override

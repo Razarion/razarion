@@ -136,8 +136,7 @@ public class ClientGameConnection {
                         userContext.getUserId(),
                         // Without a name of his own a player goes by his call sign, as in the chat and
                         // the ticker - other players see it over his units instead of nothing.
-                        userContext.getName() != null && !userContext.getName().isBlank()
-                                ? userContext.getName() : CallSign.of(userContext.getUserId()),
+                        CallSign.baseName(userContext.getName(), userContext.getUserId()),
                         (DecimalPosition) param);
                 break;
             case FACTORY_COMMAND:

@@ -21,6 +21,16 @@ public final class CallSign {
     private CallSign() {
     }
 
+    /**
+     * What the other players see over his units: his own name, or else his call sign. The same at
+     * the base's creation and at its restore after a restart - the restore took the bare name, null
+     * for every player without one, and from the restart of 2026-11-29 on no human base had a name
+     * over its units nor in the base management.
+     */
+    public static String baseName(String name, String userId) {
+        return name != null && !name.isBlank() ? name : of(userId);
+    }
+
     public static String of(String userId) {
         if (userId == null) {
             return "A commander";

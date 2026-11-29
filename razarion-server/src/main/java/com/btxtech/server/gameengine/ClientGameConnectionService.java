@@ -38,6 +38,7 @@ import org.springframework.web.socket.server.support.HttpSessionHandshakeInterce
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -54,6 +55,19 @@ public class ClientGameConnectionService extends TextWebSocketHandler {
      * test, 2026-10-11). Each of the user's tabs is served now; sends to the user go to all of them.
      */
     private final Map<String, List<ClientGameConnection>> gameConnections = new HashMap<>();
+    /**
+     * The game sessions - page loads - whose startup went to the ad networks. A page joins the game
+     * again after every reconnect of its connection and every warm restart, and each join is still
+     * registered for the later events, but the startup is one per page load, as it was when a page
+     * opened its game connection once: a warm restart would otherwise report every player online
+     * at once. Bounded; the oldest go first.
+     */
+    private final Map<String, Boolean> startupReported = new LinkedHashMap<>(16, 0.75f, false) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
+            return size() > 10_000;
+        }
+    };
     private final Provider<ClientGameConnection> provider;
     private final Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter;
     private final UserService userService;
@@ -104,28 +118,44 @@ public class ClientGameConnectionService extends TextWebSocketHandler {
         if (!recorder) {
             // Not for the recorder: not a visitor, nothing to report to the ad networks, whatever
             // the HTTP session says.
-            registerConversions(userId, (String) wsSession.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME));
+            registerConversions(userId, (String) wsSession.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME), firstJoin(gameSessionUuid));
         }
         return clientGameConnection;
     }
 
-    private void registerConversions(String userId, String httpSessionId) {
+    /** True the first time a game session joins; always true without one (/gameconnection, a page loaded before). */
+    private boolean firstJoin(String gameSessionUuid) {
+        if (gameSessionUuid == null || gameSessionUuid.isEmpty()) {
+            return true;
+        }
+        synchronized (startupReported) {
+            return startupReported.put(gameSessionUuid, Boolean.TRUE) == null;
+        }
+    }
+
+    private void registerConversions(String userId, String httpSessionId, boolean reportStartup) {
         String rdtCid = pageRequestService.findRdtCidByHttpSessionId(httpSessionId);
         if (rdtCid != null) {
             redditConversionService.registerUser(userId, rdtCid);
-            redditConversionService.sendClientStartupEvent(rdtCid);
+            if (reportStartup) {
+                redditConversionService.sendClientStartupEvent(rdtCid);
+            }
         }
         String twclid = pageRequestService.findTwclidByHttpSessionId(httpSessionId);
         if (twclid != null) {
             xConversionService.registerUser(userId, twclid);
-            xConversionService.sendClientStartupEvent(twclid);
+            if (reportStartup) {
+                xConversionService.sendClientStartupEvent(twclid);
+            }
         }
         // The whole visit, not only the click id: it carries the browser Meta wants with every
         // event, and this is the last moment it is known.
         PageRequest metaVisit = pageRequestService.findFbclidPageRequest(httpSessionId);
         if (metaVisit != null) {
             metaConversionService.registerUser(userId, metaVisit.getFbclid(), metaVisit.getUserAgent());
-            metaConversionService.sendClientStartupEvent(metaVisit.getFbclid(), metaVisit.getUserAgent());
+            if (reportStartup) {
+                metaConversionService.sendClientStartupEvent(metaVisit.getFbclid(), metaVisit.getUserAgent());
+            }
         }
         // TODO connectionTrackingPersistence.onGameConnectionOpened(clientSystemConnection.getSession().getHttpSessionId(), clientSystemConnection.getSession());
     }
