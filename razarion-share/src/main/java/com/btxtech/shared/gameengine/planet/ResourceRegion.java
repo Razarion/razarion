@@ -92,10 +92,15 @@ public class ResourceRegion {
 
     /**
      * Places up to {@code count} resources on a hexagonally-offset grid covering the region polygon, keeping only the
-     * grid points that lie inside the polygon and on free land. The grid is stretched as far as it still holds
+     * grid points that lie inside the polygon and on land. The grid is stretched as far as it still holds
      * {@code count} points, so the resources reach across the whole region instead of filling it from one side.
      * Each resource keeps its slot for good (see {@link #onResourceItemRemoved} and {@link #tick}). Falls back to
      * random placement for non-polygon regions.
+     * <p>
+     * The grid does not depend on what stands in the region at init: a slot under a base restored over a restart is
+     * served like one a harvester stands on - beside it, or later from {@link #tick}. Dropping such slots left a
+     * region short until the next restart (PROD 2026-11-29 18:05: noob island cell 1 got 4 of 8, quest 363 slow
+     * for one in five players there for three days).
      */
     private void generateEvenResources(int count) {
         PlaceConfig region = resourceRegionConfig.getRegion();
@@ -119,12 +124,22 @@ public class ResourceRegion {
         }
         List<DecimalPosition> slots = gridSlots(polygon, spacing);
         int placed = 0;
-        for (DecimalPosition slot : slots) {
-            if (placed >= count) {
-                break;
+        int waiting = 0;
+        long now = System.currentTimeMillis();
+        synchronized (syncResourceItems) {
+            for (DecimalPosition slot : slots) {
+                if (placed >= count) {
+                    break;
+                }
+                if (!respawnAtSlot(slot)) {
+                    pendingSlots.put(slot, now);
+                    waiting++;
+                }
+                placed++;
             }
-            placeEvenResource(slot, slot);
-            placed++;
+        }
+        if (waiting > 0) {
+            logger.info("ResourceRegion '" + resourceRegionConfig.getInternalName() + "' " + waiting + " of " + placed + " slots taken at init, they wait for their place");
         }
         if (placed < count) {
             logger.info("ResourceRegion '" + resourceRegionConfig.getInternalName() + "' evenly placed " + placed + " of requested " + count + " spots (limited by free land inside the region).");
@@ -144,7 +159,7 @@ public class ResourceRegion {
             double xOffset = (row % 2 == 0) ? 0.0 : spacing / 2.0;
             for (double x = minX + spacing / 2.0 + xOffset; x <= maxX; x += spacing) {
                 DecimalPosition position = new DecimalPosition(x, y);
-                if (polygon.isInside(position) && isFreeSlot(position)) {
+                if (polygon.isInside(position) && isUsableSlot(position)) {
                     slots.add(position);
                 }
             }
@@ -155,6 +170,12 @@ public class ResourceRegion {
     private boolean isFreeSlot(DecimalPosition position) {
         double radius = resourceItemType.getRadius() + resourceRegionConfig.getMinDistanceToItems();
         return syncItemContainerService.isFreePosition(resourceItemType.getTerrainType(), position, radius, true);
+    }
+
+    /** Land of the resource's terrain type outside bot realms, whatever stands on it now. */
+    private boolean isUsableSlot(DecimalPosition position) {
+        double radius = resourceItemType.getRadius() + resourceRegionConfig.getMinDistanceToItems();
+        return syncItemContainerService.isUsablePosition(resourceItemType.getTerrainType(), position, radius, true);
     }
 
     private void placeEvenResource(DecimalPosition slot, DecimalPosition position) {

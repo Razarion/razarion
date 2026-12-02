@@ -595,6 +595,17 @@ public class SyncItemContainerServiceImpl implements SyncItemContainerService {
         return isFree(terrainType, position, radius);
     }
 
+    /**
+     * Like {@link #isFreePosition} but ignores the items standing there: whether the place could ever take an item
+     * of that terrain type, regardless of what is on it now.
+     */
+    public boolean isUsablePosition(TerrainType terrainType, DecimalPosition position, double radius, boolean excludeBotRealm) {
+        if (excludeBotRealm && botServices.get().isInRealmOrGround(position)) {
+            return false;
+        }
+        return terrainService.getTerrainAnalyzer().isTerrainTypeAllowed(terrainType, position, radius);
+    }
+
     public Collection<SyncResourceItem> findResourceItemWithPlace(int resourceItemTypeId, PlaceConfig resourceSelection) {
         Collection<SyncResourceItem> result = new ArrayList<>();
         iterateOverResourceItems(null, syncResourceItem -> {

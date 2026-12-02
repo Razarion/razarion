@@ -30,21 +30,31 @@ public class ResourceRegionTest {
     private final List<DecimalPosition> blocked = new ArrayList<>();
     private static final DecimalPosition RANDOM = new DecimalPosition(150, 88);
     private boolean allBlocked;
+    // How far beyond the item radius a blocked spot blocks: a whole base, not just one harvester
+    private double blockRadius;
+    private ResourceService resourceService;
+    private SyncItemContainerServiceImpl syncItemContainerService;
+    private ItemTypeService itemTypeService;
     private ResourceRegion resourceRegion;
     private int nextId = 1;
 
     @Before
     public void setUp() {
-        ItemTypeService itemTypeService = new ItemTypeService(new InitializeService()) {
+        itemTypeService = new ItemTypeService(new InitializeService()) {
             @Override
             public ResourceItemType getResourceItemType(Integer resourceItemTypeId) {
                 return new ResourceItemType().setRadius(1).setTerrainType(TerrainType.LAND);
             }
         };
-        SyncItemContainerServiceImpl syncItemContainerService = new SyncItemContainerServiceImpl(null, null, null, null, null, null, null, null) {
+        syncItemContainerService = new SyncItemContainerServiceImpl(null, null, null, null, null, null, null, null) {
             @Override
             public boolean isFreePosition(TerrainType terrainType, DecimalPosition position, double radius, boolean excludeBotRealm) {
-                return !allBlocked && blocked.stream().noneMatch(b -> b.getDistance(position) < radius);
+                return !allBlocked && blocked.stream().noneMatch(b -> b.getDistance(position) < radius + blockRadius);
+            }
+
+            @Override
+            public boolean isUsablePosition(TerrainType terrainType, DecimalPosition position, double radius, boolean excludeBotRealm) {
+                return true;
             }
 
             @Override
@@ -52,7 +62,7 @@ public class ResourceRegionTest {
                 return RANDOM;
             }
         };
-        ResourceService resourceService = new ResourceService(null, null, itemTypeService, syncItemContainerService, new InitializeService()) {
+        resourceService = new ResourceService(null, null, itemTypeService, syncItemContainerService, new InitializeService()) {
             @Override
             public SyncResourceItem createResource(int resourceItemTypeId, DecimalPosition position2d, double rotationZ) {
                 SyncResourceItem syncResourceItem = new SyncResourceItem(null);
@@ -61,6 +71,10 @@ public class ResourceRegionTest {
                 return syncResourceItem;
             }
         };
+        initRegion();
+    }
+
+    private void initRegion() {
         resourceRegion = new ResourceRegion(resourceService, syncItemContainerService, itemTypeService);
         ResourceRegionConfig config = new ResourceRegionConfig();
         config.setCount(8);
@@ -117,6 +131,28 @@ public class ResourceRegionTest {
         resourceRegion.tick(System.currentTimeMillis() + ResourceRegion.SLOT_BLOCKED_GIVE_UP_MS + 1000);
         Assert.assertEquals(before + 1, created.size());
         Assert.assertEquals(RANDOM, lastCreated());
+    }
+
+    @Test
+    public void slotUnderABaseAtInitWaitsForItsPlaceInsteadOfBeingDropped() {
+        List<DecimalPosition> slots = new ArrayList<>(created.values());
+        DecimalPosition base = slots.get(3);
+        // A restored base covers the slot and everything within SLOT_MOVE_MAX_DISTANCE around it
+        created.clear();
+        blocked.add(base);
+        blockRadius = ResourceRegion.SLOT_MOVE_MAX_DISTANCE + 5;
+        initRegion();
+        Assert.assertEquals("the same grid as without the base", slots.subList(0, 3), new ArrayList<>(created.values()).subList(0, 3));
+        Assert.assertEquals(7, created.size());
+        Assert.assertFalse(created.containsValue(base));
+
+        resourceRegion.tick(System.currentTimeMillis() + 1000);
+        Assert.assertEquals("waits while the base stands", 7, created.size());
+
+        blocked.clear();
+        resourceRegion.tick(System.currentTimeMillis() + 2000);
+        Assert.assertEquals(8, created.size());
+        Assert.assertEquals("back on its slot", base, lastCreated());
     }
 
     private SyncResourceItem lastCreatedItem() {
