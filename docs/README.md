@@ -9,6 +9,7 @@ Technical architecture documentation:
 - [TeaVM-Angular Bridge](architecture/teavm-angular-bridge.md) - How Java WASM communicates with Angular TypeScript
 - [Multiplayer Synchronization](architecture/multiplayer-sync.md) - Command forwarding and position sync between clients
 - [Quest Tip System](architecture/quest-tip-system.md) - Task-based quest guidance with visual prompts and fallback flows
+- [Server Bots](architecture/bots.md) - Outpost and region bots, camp placement, enragement, editing bots on PROD
 - [Worker Architecture](architecture/worker-architecture.md) - Web Worker design for game logic (TODO)
 
 ### Development
@@ -29,6 +30,8 @@ Terrain system and heightmap:
 ### Game Design
 Game design and progression:
 - [Game Progression](game-design/progression.md) - Game flow, phases, units, quests, and balancing
+- [Phase 1 Plan](game-design/phase-1-plan.md) - Noob band: units, levels, bots, quests, map (live spec)
+- [Phase 2 Plan](game-design/phase-2-plan.md) - Frontier: live bots and quests (§0) and the June planning
 
 ### Deployment
 Deployment and operations:

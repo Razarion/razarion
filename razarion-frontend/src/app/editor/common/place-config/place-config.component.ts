@@ -39,6 +39,12 @@ export class PlaceConfigComponent implements OnInit, OnChanges, OnDestroy {
   placeConfig: PlaceConfig | null = null;
   @Input()
   heightOverride: number | null = null;
+  /**
+   * Where 0/0 of the place is on the map: the place is relative to it (the realm and item places of a
+   * region bot, relative to the camp centre). It is drawn and picked there, the values stay relative.
+   */
+  @Input()
+  origin: DecimalPosition | null = null;
   @Output()
   placeConfigChange = new EventEmitter<PlaceConfig | null>();
   locationVisualization?: LocationVisualization;
@@ -68,7 +74,26 @@ export class PlaceConfigComponent implements OnInit, OnChanges, OnDestroy {
     this.display();
   }
 
+  get originX(): number {
+    return this.origin?.x ?? 0;
+  }
+
+  get originY(): number {
+    return this.origin?.y ?? 0;
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['origin'] && !changes['origin'].firstChange) {
+      // redraw at the new origin
+      const visible = this.visible;
+      this.leaveEditMode();
+      this.locationVisualization?.dispose();
+      this.locationVisualization = undefined;
+      this.polygonVisualization?.dispose();
+      this.polygonVisualization = undefined;
+      this.visible = visible;
+      this.display();
+    }
     if (changes['placeConfig'] && !changes['placeConfig'].firstChange) {
       if (this.placeConfig) {
         if (this.placeConfig.position) {
@@ -183,10 +208,10 @@ export class PlaceConfigComponent implements OnInit, OnChanges, OnDestroy {
   onScrollTo() {
     if (this.placeConfig) {
       if (this.placeConfig.position) {
-        this.renderService.setViewFieldCenter(this.placeConfig.position.x, this.placeConfig.position.y);
+        this.renderService.setViewFieldCenter(this.originX + this.placeConfig.position.x, this.originY + this.placeConfig.position.y);
       } else if (this.placeConfig.polygon2D) {
         if (this.placeConfig.polygon2D.corners?.length) {
-          this.renderService.setViewFieldCenter(this.placeConfig.polygon2D.corners[0].x, this.placeConfig.polygon2D.corners[0].y);
+          this.renderService.setViewFieldCenter(this.originX + this.placeConfig.polygon2D.corners[0].x, this.originY + this.placeConfig.polygon2D.corners[0].y);
         }
       }
     }

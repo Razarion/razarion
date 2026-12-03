@@ -14,6 +14,246 @@
 > *Update 2026-06-07:* **L11 is built and L12 is started in production.** **L11 (id 280, quest group 27)** is live with `xp2LevelUp` **120** and the **first crystal unlock — +3 Viper** (`levelUnlockEntities` {baseItemType 3, count 3, **crystalCost 1**}). Its three quests are each **40 XP** (= 120 total): **UNLOCKED ×1** · **SYNC_ITEM_KILLED ×3** (any unit) · **BOX_PICKED ×1**. **L12 (id 281)** now exists with `xp2LevelUp` **120** and the **House unlock** (`levelUnlockEntities` {baseItemType 23 House, count 1, **crystalCost 1**}) — but **its quest group is not built yet**. As-built crystal costs are placeholder **1** (tune in playtest). The as-built L11 arc differs from the §7.4 proposal (uniform 40-XP quests, a kill-3 beat instead of a cumulative box-count beat). See §7.2 and §7.4.
 >
 > **Bot naming convention:** **`(Bot1) X`** = the existing Phase-1 bot units (drop-free); **`(Bot2) X`** = the new drop-enabled Phase-2 variants (§4.1). Production internalNames are still **`(Bot) X`** today — rename `(Bot) X` → `(Bot1) X` is a pending cosmetic step bundled with the Phase-2 build (IDs unchanged; bot configs reference by ID).
+>
+> **Read §0 first.** §0 is Phase 2 as it is built (PROD 2026-12-02): §0.1 the quest arc, §0.2 the bots, §0.3–§0.5 the changes of 2026-12-02 and why. §1–§9 are the planning of June 2026; the bots that were actually built (§0.2) differ from the archetypes of §5, and the quest arc (§0.1) from the proposal of §7.4.
+
+## Contents
+
+- [0. Live state (2026-12-02)](#0-live-state-2026-12-02)
+  - [0.1 Quests L10–L20](#01-quests-l10l20)
+  - [0.2 Bots](#02-bots)
+  - [0.3 Quest 412 at Spire camps (live 2026-12-02)](#03-quest-412-at-spire-camps-live-2026-12-02)
+  - [0.4 Level 11 asks for the unlocked Vipers (live 2026-12-02)](#04-level-11-asks-for-the-unlocked-vipers-live-2026-12-02)
+  - [0.5 Unlock rhythm and house space (L11–L16, live 2026-12-02)](#05-unlock-rhythm-and-house-space-l11l16-live-2026-12-02)
+- [1. Concept & Pacing](#1-concept--pacing)
+- [2. Available Units & Buildings](#2-available-units--buildings)
+  - [2.1 HP, Damage & Cost Anchors (proposed)](#21-hp-damage--cost-anchors-proposed)
+  - [2.2 Crystal Budget](#22-crystal-budget)
+  - [2.3 Economy: rich resource](#23-economy-rich-resource)
+  - [2.4 Water / Naval track](#24-water--naval-track)
+- [3. Crystal Unlock Mechanic](#3-crystal-unlock-mechanic)
+- [4. Boxes](#4-boxes)
+  - [4.1 Bot drops — a second crystal source (Phase 2 only)](#41-bot-drops--a-second-crystal-source-phase-2-only)
+- [5. Bots in Phase 2](#5-bots-in-phase-2)
+  - [5.0 Bot Escalation Overview](#50-bot-escalation-overview)
+  - [5.1 Frontier Outpost (Medium) — Target L10–L13 · **×5**](#51-frontier-outpost-medium--target-l10l13--5)
+  - [5.2 Armored Outpost (Medium+) — Target L16–L19 · **×3**](#52-armored-outpost-medium--target-l16l19--3)
+  - [5.3 Naval Outpost (water) — Target L14–L17 · **×2**](#53-naval-outpost-water--target-l14l17--2)
+- [6. Map Layout (Phase 2)](#6-map-layout-phase-2)
+- [7. Production Audit (2026-05-31)](#7-production-audit-2026-05-31)
+  - [7.1 What already exists](#71-what-already-exists)
+  - [7.2 What is missing (must be built)](#72-what-is-missing-must-be-built)
+  - [7.3 Level Limits (proposed, L10–L19)](#73-level-limits-proposed-l10l19)
+  - [7.4 Quests (proposed arc, L10–L19)](#74-quests-proposed-arc-l10l19)
+- [8. Open Questions](#8-open-questions)
+- [9. Build Sequence (Proposal)](#9-build-sequence-proposal)
+
+---
+
+## 0. Live state (2026-12-02)
+
+Read from production (server-game-engine 3). Phase 2 is split into sub-regions with their own start regions: **122 "Phase 2 region 1"** (from L9, the landing region), **134 "Phase 2 region 2"** (from L14), **135 "Phase 2 region 3"** (from L17) — see [`progression.md`](progression.md) §5.
+
+### 0.1 Quests L10–L20
+
+> **Live on PROD since 2026-12-02 21:07 UTC** (warm restart after q412-spire-camps.sql, region-bot-ground-decals.sql, l11-build-unlocked-vipers.sql and phase2-unlock-rhythm.sql; the Uplink model uploaded with the scene GLB). **New** quests and **moved** ones are marked; quest ids 491–497 are the PROD ids. How it was before is listed after the table.
+
+```mermaid
+flowchart TB
+    subgraph L10["L10 · Landing"]
+        direction LR
+        Q402[402 Harvest 5] --> Q403[403 Kill a Spire] --> Q404[404 Pick up a box]
+    end
+    subgraph L11["L11 · First Unlock"]
+        direction LR
+        Q405[405 Unlock Vipers +3] --> Q419[419 Nine Vipers<br/>from L12] --> Q412[412 Kill 3 at the Spire camps] --> Q413[413 Pick up a box]
+    end
+    subgraph L12["L12 · Second Round"]
+        direction LR
+        Q417[417 Unlock Vipers +3] --> N1[new: Twelve Vipers] --> N2[new: Kill 6]
+    end
+    subgraph L13["L13 · The Badger"]
+        direction LR
+        Q421[421 Harvest 5] --> Q423[423 Kill the Badger] --> Q424[424 Pick up a box]
+    end
+    subgraph L14["L14 · Fleet and House"]
+        direction LR
+        N3[new: Unlock ×2<br/>Hydras +3, House] --> Q418[418 House<br/>from L12] --> Q435[435 Six Hydras] --> Q436[436 Sink 6 Hydras at Water front] --> Q437[437 Harvest 10]
+    end
+    subgraph L15["L15 · Heavy Unit"]
+        direction LR
+        Q444[444 Badger] --> Q445[445 Kill 3 Teslas at Water back] --> Q446[446 Kill 10 at the Water bots]
+    end
+    subgraph L16["L16 · Push On"]
+        direction LR
+        N4[new: Unlock ×2<br/>Badger +1, House +1] --> N5[new: Second House] --> Q453[453 Two Badgers] --> Q454[454 Reach a place] --> Q455[455 Pick up a box]
+    end
+    subgraph L17["L17 · Datacenter"]
+        direction LR
+        Q456[456 Kill a Datacenter] --> Q458[458 Kill 10]
+    end
+    subgraph L18["L18 · The Island"]
+        direction LR
+        Q461[461 Pick up 2 boxes] --> Q462[462 Kill the Spire on Isalnd]
+    end
+    subgraph L19["L19 · Messenger"]
+        direction LR
+        Q465[465 Radar+PP+2 Houses] --> Q466[466 Kill the Messenger]
+    end
+    subgraph L20["L20 · Drainer"]
+        direction LR
+        Q481[481 Harvest 15] --> Q482[482 Kill a Drainer]
+    end
+    L10 --> L11 --> L12 --> L13 --> L14 --> L15 --> L16 --> L17 --> L18 --> L19 --> L20
+    style L10 fill:#d4edda
+    style L11 fill:#d4edda
+    style L12 fill:#d4edda
+    style L13 fill:#d4edda
+    style L14 fill:#cce5ff
+    style L15 fill:#cce5ff
+    style L16 fill:#cce5ff
+    style L17 fill:#f8d7da
+    style L18 fill:#f8d7da
+    style L19 fill:#f8d7da
+    style L20 fill:#f8d7da
+    style N1 fill:#fff3cd
+    style N2 fill:#fff3cd
+    style N3 fill:#fff3cd
+    style N4 fill:#fff3cd
+    style N5 fill:#fff3cd
+```
+
+Colours follow the sub-regions a player can start in: green = region 1 (from L9, the landing), blue = region 2 (from L14), red = region 3 (from L17); yellow = new quest. Level names are descriptive, like the quest names.
+
+Level ids: L10=279, L11=280, L12=281, L13=282, L14=283, L15=284, L16=285, L17=286, L18=287, L19=288, L20=289. Rewards are XP only; each level's quest XP equals its `xp2LevelUp`. House space: planet **20** (§0.5), the base (Builder, Factory, Harvester, Radar, Powerplant) takes 5, every unit 1, a House gives +5.
+
+| Quest | Lvl | Trigger | Target | Bot (if named) | XP | Unlock / house space | Change |
+|---|---|---|---|---|---|---|---|
+| 402 | L10 | HARVEST | 5 Razarion | | 20 | | |
+| 403 | L10 | SYNC_ITEM_KILLED | (Bot2) Spire ×1 | any (Spire outposts) | 40 | | |
+| 404 | L10 | BOX_PICKED | 1 box | | 40 | → crystal for L11 | |
+| 405 | L11 | UNLOCKED | 1 unlock | | 30 | Viper +3 (1 crystal) | XP 40 → 30 |
+| 419 | L11 | SYNC_ITEM_CREATED | Viper ×9 (existing ones count) | | 30 | 5 + 9 = 14 / 20 | **moved from L12** (§0.4) |
+| 412 | L11 | SYNC_ITEM_KILLED | any 3 items | (Bot2) Spire camps | 30 | | **Spire camps** (§0.3) |
+| 413 | L11 | BOX_PICKED | 1 box | | 30 | → crystal for L12 | XP 40 → 30 |
+| 417 | L12 | UNLOCKED | 1 unlock | | 30 | **Viper +3** (1 crystal), moved from L13 | was the House unlock |
+| new | L12 | SYNC_ITEM_CREATED | Viper ×12 (existing ones count) | | 30 | 5 + 12 = 17 / 20 | **new** |
+| new | L12 | SYNC_ITEM_KILLED | any 6 items | — (the Viper camps are next to the landing) | 60 | | **new** |
+| 421 | L13 | HARVEST | 5 Razarion | | 20 | | |
+| 423 | L13 | SYNC_ITEM_KILLED | (Bot2) Badger ×1 | (Bot2) Badger | 60 | | now with 12 Vipers |
+| 424 | L13 | BOX_PICKED | 1 box | | 40 | → crystal for L14 | |
+| new | L14 | UNLOCKED | 1 unlock | | 10 | **Hydra +3** or **House** (1 crystal each) | **new** |
+| new | L14 | UNLOCKED | 1 unlock | | 10 | the other one | **new** |
+| 418 | L14 | SYNC_ITEM_CREATED | House ×1 | | 20 | 20 → 25 | **moved from L12** |
+| 435 | L14 | SYNC_ITEM_CREATED | Hydra ×6 (at a place) | | 20 | 5 + 12 + Dockyard + 6 = 24 / 25 — without the House 24 > 20 | XP 30 → 20 |
+| 436 | L14 | SYNC_ITEM_KILLED | (Bot1) Hydra ×6 | (Bot2) Water front | 40 | | XP 60 → 40 |
+| 437 | L14 | HARVEST | 10 Razarion | | 20 | | XP 30 → 20 |
+| 444 | L15 | SYNC_ITEM_CREATED | Badger ×1 | | 30 | Badger (2 crystals); 25 / 25 | |
+| 445 | L15 | SYNC_ITEM_KILLED | (Bot1) Tesla ×3 | (Bot2) Water back | 80 | | |
+| 446 | L15 | SYNC_ITEM_KILLED | any 10 items | (Bot2) Water front + back | 50 | | |
+| new | L16 | UNLOCKED | 1 unlock | | 10 | **Badger +1** (2) or **House +1** (2, moved from L17) | **new** |
+| new | L16 | UNLOCKED | 1 unlock | | 10 | the other one | **new** |
+| new | L16 | SYNC_ITEM_CREATED | House ×2 (existing ones count) | | 20 | 25 → 30; 26 / 30 with the second Badger | **new** |
+| 453 | L16 | SYNC_ITEM_CREATED | Badger ×2 | | 30 | | XP 40 → 30 |
+| 454 | L16 | SYNC_ITEM_POSITION | 1 item at a place | | 60 | | XP 80 → 60 |
+| 455 | L16 | BOX_PICKED | 1 box | | 30 | | XP 40 → 30 |
+| 456 | L17 | SYNC_ITEM_KILLED | (Bot3) Datacenter ×1 | | 110 | | |
+| 458 | L17 | SYNC_ITEM_KILLED | any 10 items | | 50 | | |
+| 461 | L18 | BOX_PICKED | 2 boxes | | 60 | | |
+| 462 | L18 | SYNC_ITEM_KILLED | (Bot2) Spire ×1 | (Bot3) Isalnd | 100 | | |
+| 465 | L19 | SYNC_ITEM_CREATED | Radar + Powerplant + 2 Houses | | 50 | | |
+| 466 | L19 | SYNC_ITEM_KILLED | (Bot3) Messenger ×1 | (Bot3) Messagner | 110 | | |
+| 481 | L20 | HARVEST | 15 Razarion | | 50 | | |
+| 482 | L20 | SYNC_ITEM_KILLED | (Bot3) Drainer ×1 | | 110 | | |
+
+**Before 2026-12-02 21:07 UTC:** L11 405 → 412 (Spire outposts) → 413 and L12 417 House unlock → 418 House → 419 nine Vipers, 40 XP each; L13 unlocks Viper +3 without a quest; L14 435 / 436 / 437 at 30 / 60 / 30 without an unlock quest; L16 453 / 454 / 455 at 40 / 80 / 40; planet house space 15. Unlocks today: L11 Viper +3, L12 House, L13 Viper +3, L14 Hydra +3, L15 Badger, L16 Badger +1.
+
+### 0.2 Bots
+
+| internalName | Display | Realm (x / y) | Composition (normal state) | Quests |
+|---|---|---|---|---|
+| (Bot2) Spire 1 | Spire | 242–282 / 380–420 | Builder, Factory, 2× (Bot1) Viper, 2× (Bot2) Spire | 403 (412 until §0.3 runs) |
+| (Bot2) Spire 2 | Spire | 90–130 / 382–422 | same | 403 (412 until §0.3 runs) |
+| (Bot2) Spire camps — *region bot (§0.3)* | Spire | 6 camps, centres 20–600 / 380–425, realm r24 | per camp: (Bot2) **Uplink**, 2× (Bot1) Tesla | 412 |
+| (Bot2) Viper camps — *region bot (§0.5)* | Viper camp | 4 camps, centres 20–600 / 375–430 (the strip of the Spire camps), realm r20 | per camp: 3× (Bot1) Viper (back after 60 s), clearance 15, moves on | target of the new L12 quest (which counts any kill) |
+| (Bot2) Badger | Old Badger | 108–236 / 988–1084 | (Bot2) Badger, 3× (Bot1) Refinery | 423 |
+| (Bot2) Water front | Water front | 410–480 / 1626–1745 | Builder, Factory, 2× Dockyard, 15× (Bot1) Hydra, 3× (Bot2) Badger | 436, 446 |
+| (Bot2) Water back | Water back | 636–684 / 1804–1868 | Builder, 3× (Bot1) Tesla, Factory, 5× (Bot1) Viper | 445, 446 |
+| (Bot2) Tesla land | – | 1188–1244 / 1548–1604 | Builder, 9× (Bot1) Tesla | – |
+| (Bot3) Team datacenter | Datacenter | 1692–1732 / 1372–1436 | Builder, Factory, 4× (Bot2) Badger, 2× (Bot3) Datacenter | 456 (type) |
+| (Bot3) Team ship | Ship | 1598–1695 / 1361–1441 | Builder, Dockyard, 7× (Bot1) Hydra | – |
+| (Bot3) Occupy 5m | Occupy 5m | 1551–1667 / 214–289 | 2× Builder, 3× Factory, 20× (Bot1) Viper | – |
+| (Bot3) Isalnd | Isalnd | 1692–1748 / 1700–1820 | Builder, 2× Factory, 10× (Bot1) Viper, 5× (Bot1) Tesla, 2× (Bot2) Spire | 462 |
+| (Bot3) Beach mountain | – | 1456–1483 / 952–966 | Builder, 2× (Bot1) Tesla, Factory, 5× (Bot2) Badger, 2× (Bot3) Drainer | 482 (type) |
+| (Bot3) Messagner | – | position 2028/823 r50 | 2× (Bot3) Messenger | 466 |
+
+All except the Messenger bot run `autoAttack` and stand on bot ground. How outposts and region bots work: [`../architecture/bots.md`](../architecture/bots.md).
+
+### 0.3 Quest 412 at Spire camps (live 2026-12-02)
+
+**Problem:** Q412 ("kill 3", L11) is played at the two Spire outposts. Guards that players leave behind shot every Spire respawn at once, and units standing on a Spire's 2 m spot blocked its rebuild (~200 "Can not find free place" a day).
+
+**Change** (`razarion-server/docker/q412-spire-camps.sql`): a **region bot "(Bot2) Spire camps"** with **6 camps** in the lowland north of the river, camp centres **x 20–600, y 380–425** (between the factories of the players at Q412, y 340–370, and the plateau edge).
+- **Camp:** realm radius 24; 1× (Bot2) **Uplink** (25 HP, unarmed, no box drop) at the centre (re-pop 60 s) and one (Bot1) Tesla 8 m west and one 8 m east (re-pop 90 s; 14 m until 2026-12-02, moved closer so the camp reads as one guarded station - `spire-camps-teslas-closer.sql`). Created directly, no builder. Three targets — the three kills of the quest. 16 m apart with a reach of 15 m the Teslas mostly fight together: local fight test at 8 m, 9 Vipers (L11 has nine since Q419) empty a camp in 11 s losing 1, 6 Vipers lose 2.
+- **Why an Uplink and not the Spire:** with the Spire the camps looked like the Spire outposts, counted for Q403 (L10, any Spire) and Q462 (L18), and dropped a crystal box at every kill (dropBoxPossibility 1) - six camps that re-pop and move on would be an endless crystal source. The Uplink is a copy of the Spire with its own name and no drop; its 3D model is the node "Uplink" of the scene GLB (brief: [`../assets/uplink-model-brief.md`](../assets/uplink-model-brief.md)); it replaces the unused cannon turret "Tower1" in the GLB. **Rollout:** upload the GLB (texture resize 512, WebP default quality, Draco - 3.97 MB like the 3.90 MB of before; the modelling output was 30.9 MB uncompressed) and create its MODEL_3D row before q412-spire-camps.sql; after it, region-bot-ground-decals.sql gives the Uplink (and the Refinery of the garrison camps) a ground decal - camps have no bot ground.
+- **Clearance 15 m** (no camp where anybody's items stand) and **move on**: an emptied camp is set up anew elsewhere after 90 s.
+- **Q412 counts only this bot**; the outposts Spire 1/2 stay as they are for Q403 (kill one Spire, counts any Spire).
+- Local fight test 2026-11-30: 6 Vipers empty a camp losing 1, 4 lose 2, 3 lose all after the first Tesla (Q400 has every player build 6).
+
+**Rollout:** the server version with region bots is live (2026-12-02); run the script, then a warm planet restart. Players with Q412 open then count kills at the camps only.
+
+### 0.4 Level 11 asks for the unlocked Vipers (live 2026-12-02)
+
+**Problem:** L11 unlocks +3 Vipers (405, 1 crystal) but no quest asks for them; the Viper quest 419 came only in L12, after the House. PROD 2026-10-04..12-02 (players who passed the quest before): 405 95 %, 412 84 %, 413 80 %, 417 97 %, 418 94 %, 419 82 %.
+
+**Change** (`razarion-server/docker/l11-build-unlocked-vipers.sql`): quest **419 "Build 9 Vipers"** (existing ones count, FABRICATE tip) moves from L12 into **L11, right after the unlock**: 405 → 419 → 412 → 413 at 30 XP each; L12 keeps 417 → 418 at 60 XP each.
+- **House space:** nine Vipers fit without a House — L11 allows 9 once unlocked, and Builder, Factory, Harvester, Radar, Powerplant and six Vipers take 11 of the planet's 15; three more make 14. (The L9 quest 400 once asked for 8 Vipers where the level allowed 6 and nobody passed it; 419 only comes after the unlock.)
+- **The fight of 412** (§0.3, two Teslas per Spire camp) is fought with nine Vipers instead of six.
+- **Players on the way:** the next quest is the first open one of all levels up to the player's (level, then order), so 419 comes up by itself for everybody on L11 or L12 without it, and the XP earned under the old values still adds up to 120 on every path — except for players on L12 with 417 and 418 passed (80 XP) and 419 left, who would end at 110 with no quest left; the script sets them to 90 XP.
+
+**Rollout:** together with §0.3 — both scripts, then one warm planet restart.
+
+### 0.5 Unlock rhythm and house space (L11–L16, live 2026-12-02)
+
+> **Status: live on PROD since 2026-12-02 21:07 UTC** (`razarion-server/docker/phase2-unlock-rhythm.sql`, after the two scripts of §0.3/§0.4; 99 players on L11–L16 migrated, every one of them reaches the next level with the open quests, checked on PROD before the restart; first placement: 6 Spire and 4 Viper camps, no "no free spot"). Fight-tested locally (below). Two unlock quests of one unlock each instead of one "2 unlocks" quest: an UNLOCKED quest counts only unlocks made while it runs, and the server passes one that finds nothing left to unlock - a "2 unlocks" quest would hang for a player who unlocked the House earlier.
+
+**Idea.** The player should first learn, more than once, that a box brings a crystal and a crystal brings more units — *box → unlock → bigger army → a fight that needs it*. The **House** comes only when the army really runs out of room, so it arrives with a reason the player can see.
+
+**Why it does not work today.** House space: every unit and building takes 1 (Hydra and Dockyard included), the House takes none and gives +5, the planet gives **15**; the base (Builder, Factory, Harvester, Radar, Powerplant) takes 5. With §0.4:
+- L11: 9 Vipers → 14 / 15. One unlock round fits.
+- L12: the House is unlocked and built, but the Viper cap stays at 9 — **the House gives the player nothing** (it did not before §0.4 either: 9 Vipers fit without it).
+- L13: Viper +3 is unlocked, but no quest asks for it.
+- L14: Dockyard + 6 Hydras next to 9 Vipers need 21 of 20 — **quest 435 "6 Hydras" passes for 28 %** (21 of 74, PROD 2026-10-04..12-02, p50 15 min; 436 then 52 %). The Hydra unlock it needs has no quest and 435 no tip.
+- With 15, a second unlock round before a House fits only one more Viper — too little room for "learn it twice, then the House".
+
+**Plan — planet house space 15 → 20**, and every unlock is used right away:
+
+| Level | Quests (XP) | Unlock (crystals) | House space, full army |
+|---|---|---|---|
+| L11 | 405 unlock (30) → 419 nine Vipers (30) → 412 kill 3 at the Spire camps (30) → 413 box (30) | Viper +3 (1, from box 404) | 5 + 9 = **14 / 20** |
+| L12 | 417 unlock (30) → **new: 12 Vipers** (30) → **new: kill X at a new region bot** (60) | Viper +3, **moved from L13** (1, from box 413) | 5 + 12 = **17 / 20** |
+| L13 | 421 harvest (20) → 423 kill the Badger (60) → 424 box (40) — unchanged | none | 17 / 20 |
+| L14 | **new: 2 unlocks** (20) → 418 House (20) → 435 six Hydras (20) → 436 sink 6 Hydras (40) → 437 harvest (20) | Hydra +3, **House moved from L12** (2) | 5 + 12 + Dockyard + 6 = 24 — **the wall**; with the House **24 / 25** |
+| L15 | 444 Badger → 445 kill 3 Teslas → 446 kill 10 — unchanged | Badger (2) | 25 / 25, full |
+| L16 | 453 two Badgers → 454 reach a place → 455 box, in front: 2 unlocks and a second House | Badger +1 (2), **House +1 moved from L17** (2) | 26 > 25 — the wall again, the second House answers it |
+
+**The planned flow** is shown in §0.1 (diagram and table).
+
+**What the player learns:** L11 and L12 are the same loop twice (box → crystal → unlock → more Vipers → a fight). In L14 the fleet does not fit any more — the House arrives as the answer, exactly where 72 % drop out today. L16 repeats the wall with the second Badger.
+
+**The new region bot of L12** (to design and fight-test locally, like the Spire camps of §0.3):
+- **Where:** in the strip of the Spire camps north of the landing (camp centres x 20–600, y 375–430), 50–150 m from the bases of L11/L12 players (x 0–400, y 300–400 on PROD); the spawner keeps the realms of both bots apart (10 of 10 camps placed in 6 warm restarts). A first try at y 660–740 behind the hills was 350 m away, and the way led through the Spire camps.
+- **What:** 4 camps of 3 (Bot1) Vipers each. A bot Viper has the player's 10 HP and the same damage (5 per second, range 10) - 12 player Vipers against 3 of them is a fight they win if they attack together.
+- **6 kills** = two camps. Camps **move on** when emptied, so nobody can camp them. Local fight test 2026-12-02: 10 Vipers ordered to attack together empty a camp in 8 s losing 1, the second camp costs 2 more. Sent in by the tip's 'go there' step one behind the other, without an attack order, 12 Vipers were lost against one camp - see *Open*.
+
+**Changes needed:**
+- Planet house space 15 → 20. Phase 1 is not affected: its item limits cap the army at 12 units.
+- Unlocks move: Viper +3 L13 → L12, House L12 → L14, House +1 L17 → L16.
+- New quests: "12 Vipers" (L12), "kill X at the new bot" (L12), "2 unlocks" (L14), and the second House at L16; new XP in L12 and L14 (and L16).
+- The new region bot.
+- **Players on the way** through L11–L16 have to be migrated, every in-between state worked through as for 419 (§0.4): XP earned under the old values, quests that move between levels.
+
+**Open:** the attack tip of the new L12 quest leads the group with 'go there' moves into the camp, where moving Vipers do not fire back - the attack order should come before the group enters the realm; whether L12 needs a box quest in front (the crystal of box 413 at the end of L11 should do).
 
 ---
 

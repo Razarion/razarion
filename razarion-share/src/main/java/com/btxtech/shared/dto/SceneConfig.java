@@ -1,7 +1,6 @@
 package com.btxtech.shared.dto;
 
 import com.btxtech.shared.gameengine.datatypes.config.QuestConfig;
-import com.btxtech.shared.gameengine.datatypes.config.bot.BotConfig;
 
 import java.util.List;
 
@@ -16,14 +15,6 @@ public class SceneConfig {
     private QuestConfig questConfig;
     private ViewFieldConfig viewFieldConfig;
     private Boolean suppressSell;
-    private List<BotConfig> botConfigs;
-    private List<BotMoveCommandConfig> botMoveCommandConfigs;
-    private List<BotHarvestCommandConfig> botHarvestCommandConfigs;
-    private List<BotAttackCommandConfig> botAttackCommandConfigs;
-    private List<BotKillOtherBotCommandConfig> botKillOtherBotCommandConfigs;
-    private List<BotKillHumanCommandConfig> botKillHumanCommandConfigs;
-    private List<BotRemoveOwnItemCommandConfig> botRemoveOwnItemCommandConfigs;
-    private List<KillBotCommandConfig> killBotCommandConfigs;
     private BaseItemPlacerConfig startPointPlacerConfig;
     private Boolean wait4LevelUpDialog;
     private Boolean wait4QuestPassedDialog;
@@ -81,70 +72,6 @@ public class SceneConfig {
 
     public void setSuppressSell(Boolean suppressSell) {
         this.suppressSell = suppressSell;
-    }
-
-    public List<BotConfig> getBotConfigs() {
-        return botConfigs;
-    }
-
-    public void setBotConfigs(List<BotConfig> botConfigs) {
-        this.botConfigs = botConfigs;
-    }
-
-    public List<BotMoveCommandConfig> getBotMoveCommandConfigs() {
-        return botMoveCommandConfigs;
-    }
-
-    public void setBotMoveCommandConfigs(List<BotMoveCommandConfig> botMoveCommandConfigs) {
-        this.botMoveCommandConfigs = botMoveCommandConfigs;
-    }
-
-    public List<BotHarvestCommandConfig> getBotHarvestCommandConfigs() {
-        return botHarvestCommandConfigs;
-    }
-
-    public void setBotHarvestCommandConfigs(List<BotHarvestCommandConfig> botHarvestCommandConfigs) {
-        this.botHarvestCommandConfigs = botHarvestCommandConfigs;
-    }
-
-    public List<BotAttackCommandConfig> getBotAttackCommandConfigs() {
-        return botAttackCommandConfigs;
-    }
-
-    public void setBotAttackCommandConfigs(List<BotAttackCommandConfig> botAttackCommandConfigs) {
-        this.botAttackCommandConfigs = botAttackCommandConfigs;
-    }
-
-    public List<BotKillOtherBotCommandConfig> getBotKillOtherBotCommandConfigs() {
-        return botKillOtherBotCommandConfigs;
-    }
-
-    public void setBotKillOtherBotCommandConfigs(List<BotKillOtherBotCommandConfig> botKillOtherBotCommandConfigs) {
-        this.botKillOtherBotCommandConfigs = botKillOtherBotCommandConfigs;
-    }
-
-    public List<BotKillHumanCommandConfig> getBotKillHumanCommandConfigs() {
-        return botKillHumanCommandConfigs;
-    }
-
-    public void setBotKillHumanCommandConfigs(List<BotKillHumanCommandConfig> botKillHumanCommandConfigs) {
-        this.botKillHumanCommandConfigs = botKillHumanCommandConfigs;
-    }
-
-    public List<BotRemoveOwnItemCommandConfig> getBotRemoveOwnItemCommandConfigs() {
-        return botRemoveOwnItemCommandConfigs;
-    }
-
-    public void setBotRemoveOwnItemCommandConfigs(List<BotRemoveOwnItemCommandConfig> botRemoveOwnItemCommandConfigs) {
-        this.botRemoveOwnItemCommandConfigs = botRemoveOwnItemCommandConfigs;
-    }
-
-    public List<KillBotCommandConfig> getKillBotCommandConfigs() {
-        return killBotCommandConfigs;
-    }
-
-    public void setKillBotCommandConfigs(List<KillBotCommandConfig> killBotCommandConfigs) {
-        this.killBotCommandConfigs = killBotCommandConfigs;
     }
 
     public BaseItemPlacerConfig getStartPointPlacerConfig() {
@@ -254,46 +181,6 @@ public class SceneConfig {
 
     public SceneConfig suppressSell(boolean suppressSell) {
         this.suppressSell = suppressSell;
-        return this;
-    }
-
-    public SceneConfig botConfigs(List<BotConfig> botConfigs) {
-        this.botConfigs = botConfigs;
-        return this;
-    }
-
-    public SceneConfig botMoveCommandConfigs(List<BotMoveCommandConfig> botMoveCommandConfigs) {
-        this.botMoveCommandConfigs = botMoveCommandConfigs;
-        return this;
-    }
-
-    public SceneConfig botHarvestCommandConfigs(List<BotHarvestCommandConfig> botHarvestCommandConfigs) {
-        this.botHarvestCommandConfigs = botHarvestCommandConfigs;
-        return this;
-    }
-
-    public SceneConfig botAttackCommandConfigs(List<BotAttackCommandConfig> botAttackCommandConfigs) {
-        this.botAttackCommandConfigs = botAttackCommandConfigs;
-        return this;
-    }
-
-    public SceneConfig botKillOtherBotCommandConfigs(List<BotKillOtherBotCommandConfig> botKillOtherBotCommandConfigs) {
-        this.botKillOtherBotCommandConfigs = botKillOtherBotCommandConfigs;
-        return this;
-    }
-
-    public SceneConfig botKillHumanCommandConfigs(List<BotKillHumanCommandConfig> botKillHumanCommandConfigs) {
-        this.botKillHumanCommandConfigs = botKillHumanCommandConfigs;
-        return this;
-    }
-
-    public SceneConfig botRemoveOwnItemCommandConfigs(List<BotRemoveOwnItemCommandConfig> botRemoveOwnItemCommandConfigs) {
-        this.botRemoveOwnItemCommandConfigs = botRemoveOwnItemCommandConfigs;
-        return this;
-    }
-
-    public SceneConfig killBotCommandConfigs(List<KillBotCommandConfig> killBotCommandConfigs) {
-        this.killBotCommandConfigs = killBotCommandConfigs;
         return this;
     }
 

@@ -50,11 +50,10 @@ export class LocationVisualization {
         if (pointerInfo.type === PointerEventTypes.POINTERDOWN) {
           let pickingInfo = this.renderService.setupMeshPickPoint();
           if (pickingInfo.hit) {
+            const x = pickingInfo.pickedPoint!.x - this.placeConfigComponent.originX;
+            const y = pickingInfo.pickedPoint!.z - this.placeConfigComponent.originY;
             if (!this.placeConfigComponent.placeConfig?.position) {
-              this.placeConfigComponent.placeConfig!.position = {
-                x: pickingInfo.pickedPoint!.x,
-                y: pickingInfo.pickedPoint!.z
-              }
+              this.placeConfigComponent.placeConfig!.position = {x: x, y: y}
             }
 
             if (!this.locationMarker) {
@@ -65,16 +64,13 @@ export class LocationVisualization {
               ? this.placeConfigComponent.heightOverride
               : LocationVisualization.getHeightFromTerrain(pickingInfo.pickedPoint!.x, pickingInfo.pickedPoint!.z, this.renderService);
             if (this.placeConfigComponent.placeConfig?.position) {
-              this.placeConfigComponent.placeConfig.position.x = pickingInfo.pickedPoint!.x;
-              this.placeConfigComponent.placeConfig.position.y = pickingInfo.pickedPoint!.z;
+              this.placeConfigComponent.placeConfig.position.x = x;
+              this.placeConfigComponent.placeConfig.position.y = y;
               if (this.placeConfigComponent.placeConfig.radius) {
                 this.radiusMarker!.position = this.locationMarker!.position;
               }
             } else {
-              this.placeConfigComponent.placeConfig!.position = {
-                x: pickingInfo.pickedPoint!.x,
-                y: pickingInfo.pickedPoint!.z
-              }
+              this.placeConfigComponent.placeConfig!.position = {x: x, y: y}
             }
             this.placeConfigChange.emit(this.placeConfigComponent!.placeConfig)
           }
@@ -91,10 +87,12 @@ export class LocationVisualization {
   private setupMeshes() {
     if (this.placeConfigComponent.visible && this.placeConfigComponent.placeConfig?.position && !this.locationMarker) {
       this.setupMarkers();
-      this.locationMarker!.position = new Vector3(this.placeConfigComponent.placeConfig.position!.x, 0, this.placeConfigComponent.placeConfig.position!.y);
+      const x = this.placeConfigComponent.originX + this.placeConfigComponent.placeConfig.position!.x;
+      const y = this.placeConfigComponent.originY + this.placeConfigComponent.placeConfig.position!.y;
+      this.locationMarker!.position = new Vector3(x, 0, y);
       this.locationMarker!.position.y = this.placeConfigComponent.heightOverride != null
         ? this.placeConfigComponent.heightOverride
-        : LocationVisualization.getHeightFromTerrain(this.placeConfigComponent.placeConfig.position!.x, this.placeConfigComponent.placeConfig.position!.y, this.renderService);
+        : LocationVisualization.getHeightFromTerrain(x, y, this.renderService);
       if (this.placeConfigComponent.placeConfig.radius) {
         this.radiusMarker!.position = this.locationMarker!.position;
       }
@@ -159,8 +157,8 @@ export class LocationVisualization {
     if (!this.locationMarker) {
       this.setupMarkers();
     }
-    this.locationMarker!.position.x = this.placeConfigComponent.placeConfig!.position!.x;
-    this.locationMarker!.position.z = this.placeConfigComponent.placeConfig!.position!.y;
+    this.locationMarker!.position.x = this.placeConfigComponent.originX + this.placeConfigComponent.placeConfig!.position!.x;
+    this.locationMarker!.position.z = this.placeConfigComponent.originY + this.placeConfigComponent.placeConfig!.position!.y;
     if (this.placeConfigComponent.placeConfig?.radius) {
       this.radiusMarker!.position = this.locationMarker!.position;
     }

@@ -5,7 +5,6 @@ import com.btxtech.shared.datatypes.Index;
 import com.btxtech.shared.datatypes.SingleHolder;
 import com.btxtech.shared.datatypes.UserContext;
 import com.btxtech.shared.datatypes.Vertex;
-import com.btxtech.shared.dto.AbstractBotCommandConfig;
 import com.btxtech.shared.dto.BoxItemPosition;
 import com.btxtech.shared.dto.InitialSlaveSyncItemInfo;
 import com.btxtech.shared.dto.ResourceItemPosition;
@@ -18,7 +17,6 @@ import com.btxtech.shared.gameengine.datatypes.command.BaseCommand;
 import com.btxtech.shared.gameengine.datatypes.config.PlanetConfig;
 import com.btxtech.shared.gameengine.datatypes.config.QuestConfig;
 import com.btxtech.shared.gameengine.datatypes.config.StaticGameConfig;
-import com.btxtech.shared.gameengine.datatypes.config.bot.BotConfig;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BaseItemType;
 import com.btxtech.shared.gameengine.datatypes.packets.PlayerBaseInfo;
 import com.btxtech.shared.gameengine.datatypes.packets.ProjectileFiredInfo;
@@ -184,12 +182,6 @@ public abstract class GameEngineWorker implements PlanetTickListener, QuestListe
                 break;
             case TICK_UPDATE_REQUEST:
                 sendTickUpdate = true;
-                break;
-            case START_BOTS:
-                botService.startBots((Collection<BotConfig>) controlPackage.getSingleData());
-                break;
-            case EXECUTE_BOT_COMMANDS:
-                botService.executeCommands((List<? extends AbstractBotCommandConfig>) controlPackage.getSingleData());
                 break;
             case CREATE_RESOURCES:
                 resourceService.createResources((Collection<ResourceItemPosition>) controlPackage.getSingleData());

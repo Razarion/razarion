@@ -12,6 +12,8 @@
     <name>Razarion shared code</name>
 
     <properties>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
         <gwt.version>2.12.2</gwt.version>
         <gwt.elemental2.version>1.2.3</gwt.elemental2.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

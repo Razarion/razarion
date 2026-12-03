@@ -132,8 +132,6 @@ public final class TeaVMWorkerMarshaller {
                 break;
 
             // Single JSON data
-            case START_BOTS:
-            case EXECUTE_BOT_COMMANDS:
             case CREATE_RESOURCES:
             case RESOURCE_CREATED:
             case RESOURCE_DELETED:
@@ -295,8 +293,6 @@ public final class TeaVMWorkerMarshaller {
                 data.add(fromJson(getArrayString(array, DATA_OFFSET_0), String.class));
                 break;
 
-            case START_BOTS:
-            case EXECUTE_BOT_COMMANDS:
             case CREATE_RESOURCES:
             case CREATE_BOXES:
                 data.add(fromJson(getArrayString(array, DATA_OFFSET_0), List.class));

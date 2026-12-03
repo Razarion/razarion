@@ -1,0 +1,69 @@
+-- Drops the tables of the client-side scenes and the server bot scenes, which no code reads any more.
+--
+-- The browser ran the game engine as MASTER for the standalone tutorial once, with scenes that started
+-- bots and gave them commands. Since then GameUiContextEntity.setupScenes() returns an empty list, the
+-- client path (SceneConfig bot fields, START_BOTS / EXECUTE_BOT_COMMANDS) is gone from the code, and
+-- none of these tables has an entity. PROD 2026-11-30: SCENE 1 row, SCENE_BOT 1 (bot 244),
+-- SCENE_START_POINT_PLACER 1, all others empty; bot 244 has no realm, is on no game engine and in no
+-- quest - it existed for that scene only and goes with it.
+--
+-- Idempotent.
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- bot 244 (only referenced by SCENE_BOT)
+CREATE TEMPORARY TABLE drop_bots AS
+SELECT b.id FROM BOT_CONFIG b
+WHERE b.id = 244
+  AND NOT EXISTS (SELECT 1 FROM SERVER_GAME_ENGINE_BOT_CONFIG s WHERE s.botConfigId = b.id)
+  AND NOT EXISTS (SELECT 1 FROM QUEST_COMPARISON_BOT q WHERE q.botConfig = b.id);
+CREATE TEMPORARY TABLE drop_places AS
+SELECT i.place_id AS id FROM BOT_CONFIG_BOT_ITEM i
+    JOIN BOT_CONFIG_ENRAGEMENT_STATE_CONFIG e ON e.id = i.botEnragementStateConfig
+WHERE e.botConfig IN (SELECT id FROM drop_bots) AND i.place_id IS NOT NULL
+UNION
+SELECT i.spreadPlace_id FROM BOT_CONFIG_BOT_ITEM i
+    JOIN BOT_CONFIG_ENRAGEMENT_STATE_CONFIG e ON e.id = i.botEnragementStateConfig
+WHERE e.botConfig IN (SELECT id FROM drop_bots) AND i.spreadPlace_id IS NOT NULL
+UNION
+SELECT realm_id FROM BOT_CONFIG WHERE id IN (SELECT id FROM drop_bots) AND realm_id IS NOT NULL;
+DELETE i FROM BOT_CONFIG_BOT_ITEM i
+    JOIN BOT_CONFIG_ENRAGEMENT_STATE_CONFIG e ON e.id = i.botEnragementStateConfig
+WHERE e.botConfig IN (SELECT id FROM drop_bots);
+DELETE FROM BOT_CONFIG_ENRAGEMENT_STATE_CONFIG WHERE botConfig IN (SELECT id FROM drop_bots);
+DELETE FROM BOT_CONFIG_GROUND_BOX_POSITIONS WHERE OWNER_ID IN (SELECT id FROM drop_bots);
+DELETE FROM BOT_CONFIG_GROUND_BOX_SLOPES WHERE botConfig IN (SELECT id FROM drop_bots);
+DELETE FROM BOT_CONFIG WHERE id IN (SELECT id FROM drop_bots);
+DELETE FROM PLACE_CONFIG_POSITION_POLYGON WHERE OWNER_ID IN (SELECT id FROM drop_places);
+DELETE FROM PLACE_CONFIG WHERE id IN (SELECT id FROM drop_places);
+DROP TEMPORARY TABLE drop_places;
+DROP TEMPORARY TABLE drop_bots;
+
+-- client scenes
+DROP TABLE IF EXISTS SCENE_BOT;
+DROP TABLE IF EXISTS SCENE_BOT_ATTACK_COMMAND;
+DROP TABLE IF EXISTS SCENE_BOT_HARVEST_COMMAND;
+DROP TABLE IF EXISTS SCENE_BOT_KILL_BOT_COMMAND;
+DROP TABLE IF EXISTS SCENE_BOT_KILL_HUMAN_COMMAND;
+DROP TABLE IF EXISTS SCENE_BOT_KILL_OTHER_BOT_COMMAND;
+DROP TABLE IF EXISTS SCENE_BOT_MOVE_COMMAND;
+DROP TABLE IF EXISTS SCENE_BOT_REMOVE_OWN_ITEMS_COMMAND;
+DROP TABLE IF EXISTS SCENE_BOX_ITEM_POSITION;
+DROP TABLE IF EXISTS SCENE_RESOURCE_ITEM_POSITION;
+DROP TABLE IF EXISTS SCENE;
+DROP TABLE IF EXISTS SCENE_TIP_CONFIG;
+DROP TABLE IF EXISTS SCENE_START_PLACE_ALLOWED_AREA;
+DROP TABLE IF EXISTS SCENE_START_POINT_PLACER;
+
+-- server bot scenes
+DROP TABLE IF EXISTS SERVER_GAME_ENGINE_BOT_SCENE_CONFIG;
+DROP TABLE IF EXISTS BOT_SCENE_CONFIG_BOTS_TO_WATCH;
+DROP TABLE IF EXISTS BOT_SCENE_CONFLICT_CONFIG;
+DROP TABLE IF EXISTS BOT_SCENE_CONFIG;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- check: expect no rows, and no bot 244
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = DATABASE() AND (table_name LIKE 'SCENE%' OR table_name LIKE '%BOT_SCENE%');
+SELECT id FROM BOT_CONFIG WHERE id = 244;

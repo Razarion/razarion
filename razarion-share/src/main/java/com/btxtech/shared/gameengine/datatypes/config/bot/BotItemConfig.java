@@ -176,6 +176,25 @@ public class BotItemConfig {
         return this;
     }
 
+    /**
+     * See {@link BotConfig#movedBy}
+     */
+    public BotItemConfig movedBy(com.btxtech.shared.datatypes.DecimalPosition delta) {
+        return new BotItemConfig()
+                .baseItemTypeId(baseItemTypeId)
+                .count(count)
+                .createDirectly(createDirectly)
+                .noSpawn(noSpawn)
+                .placeNearCenter(placeNearCenter)
+                .place(PlaceConfig.cloneWithAbsolutePosition(place, delta))
+                .spreadPlace(PlaceConfig.cloneWithAbsolutePosition(spreadPlace, delta))
+                .angle(angle)
+                .moveRealmIfIdle(moveRealmIfIdle)
+                .idleTtl(idleTtl)
+                .noRebuild(noRebuild)
+                .rePopTime(rePopTime);
+    }
+
     public BotItemConfig rePopTime(Integer rePopTime) {
         setRePopTime(rePopTime);
         return this;

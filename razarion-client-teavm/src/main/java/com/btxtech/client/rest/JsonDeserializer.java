@@ -14,17 +14,10 @@ import com.btxtech.shared.datatypes.UnlockedItemPacket;
 import com.btxtech.shared.datatypes.UserContext;
 import com.btxtech.shared.dto.AudioConfig;
 import com.btxtech.shared.dto.BaseItemPlacerConfig;
-import com.btxtech.shared.dto.BotAttackCommandConfig;
-import com.btxtech.shared.dto.BotHarvestCommandConfig;
-import com.btxtech.shared.dto.BotKillHumanCommandConfig;
-import com.btxtech.shared.dto.BotKillOtherBotCommandConfig;
-import com.btxtech.shared.dto.BotMoveCommandConfig;
-import com.btxtech.shared.dto.BotRemoveOwnItemCommandConfig;
 import com.btxtech.shared.dto.BoxItemPosition;
 import com.btxtech.shared.dto.ColdGameUiContext;
 import com.btxtech.shared.dto.GroundConfig;
 import com.btxtech.shared.dto.InGameQuestVisualConfig;
-import com.btxtech.shared.dto.KillBotCommandConfig;
 import com.btxtech.shared.dto.ResourceItemPosition;
 import com.btxtech.shared.dto.SceneConfig;
 import com.btxtech.shared.dto.ScrollUiQuest;
@@ -49,9 +42,6 @@ import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
 import com.btxtech.shared.gameengine.datatypes.config.QuestConfig;
 import com.btxtech.shared.gameengine.datatypes.config.StaticGameConfig;
 import com.btxtech.shared.gameengine.datatypes.config.TipConfig;
-import com.btxtech.shared.gameengine.datatypes.config.bot.BotConfig;
-import com.btxtech.shared.gameengine.datatypes.config.bot.BotEnragementStateConfig;
-import com.btxtech.shared.gameengine.datatypes.config.bot.BotItemConfig;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BaseItemType;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BoxItemType;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BoxItemTypePossibility;
@@ -70,7 +60,6 @@ import com.btxtech.shared.gameengine.datatypes.itemtype.AudioItemConfig;
 import com.btxtech.shared.gameengine.datatypes.itemtype.WeaponKind;
 import com.btxtech.shared.gameengine.datatypes.itemtype.WeaponType;
 import com.btxtech.shared.gameengine.datatypes.packets.QuestProgressInfo;
-import com.btxtech.shared.gameengine.planet.terrain.BotGroundSlopeBox;
 import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSObject;
@@ -700,14 +689,6 @@ public class JsonDeserializer {
         r.setQuestConfig(deserializeQuestConfig(obj(json, "questConfig")));
         r.setViewFieldConfig(deserializeViewFieldConfig(obj(json, "viewFieldConfig")));
         r.setSuppressSell(json.getNullableBoolean("suppressSell"));
-        r.setBotConfigs(list(json, "botConfigs", JsonDeserializer::deserializeBotConfig));
-        r.setBotMoveCommandConfigs(list(json, "botMoveCommandConfigs", JsonDeserializer::deserializeBotMoveCommandConfig));
-        r.setBotHarvestCommandConfigs(list(json, "botHarvestCommandConfigs", JsonDeserializer::deserializeBotHarvestCommandConfig));
-        r.setBotAttackCommandConfigs(list(json, "botAttackCommandConfigs", JsonDeserializer::deserializeBotAttackCommandConfig));
-        r.setBotKillOtherBotCommandConfigs(list(json, "botKillOtherBotCommandConfigs", JsonDeserializer::deserializeBotKillOtherBotCommandConfig));
-        r.setBotKillHumanCommandConfigs(list(json, "botKillHumanCommandConfigs", JsonDeserializer::deserializeBotKillHumanCommandConfig));
-        r.setBotRemoveOwnItemCommandConfigs(list(json, "botRemoveOwnItemCommandConfigs", JsonDeserializer::deserializeBotRemoveOwnItemCommandConfig));
-        r.setKillBotCommandConfigs(list(json, "killBotCommandConfigs", JsonDeserializer::deserializeKillBotCommandConfig));
         r.setStartPointPlacerConfig(deserializeBaseItemPlacerConfig(obj(json, "startPointPlacerConfig")));
         r.setWait4LevelUpDialog(json.getNullableBoolean("wait4LevelUpDialog"));
         r.setWait4QuestPassedDialog(json.getNullableBoolean("wait4QuestPassedDialog"));
@@ -773,141 +754,6 @@ public class JsonDeserializer {
         r.setTipConfig(deserializeTipConfig(obj(json, "tipConfig")));
         // ScrollUiQuest fields
         r.setScrollTargetRectangle(deserializeRectangle2D(obj(json, "scrollTargetRectangle")));
-        return r;
-    }
-
-    // --- Bot configs ---
-
-    public static BotConfig deserializeBotConfig(JsObject json) {
-        if (json == null) return null;
-        BotConfig r = new BotConfig();
-        r.setId(json.getInt("id"));
-        r.setInternalName(json.isNullOrUndefined("internalName") ? null : json.getString("internalName"));
-        r.setAuxiliaryId(json.getNullableInt("auxiliaryId"));
-        r.setNpc(json.getBoolean("npc"));
-        r.setActionDelay(json.getInt("actionDelay"));
-        r.setRealm(deserializePlaceConfig(obj(json, "realm")));
-        r.setName(json.isNullOrUndefined("name") ? null : json.getString("name"));
-        r.setAutoAttack(json.getBoolean("autoAttack"));
-        r.setMinInactiveMs(json.getNullableInt("minInactiveMs"));
-        r.setMaxInactiveMs(json.getNullableInt("maxInactiveMs"));
-        r.setMinActiveMs(json.getNullableInt("minActiveMs"));
-        r.setMaxActiveMs(json.getNullableInt("maxActiveMs"));
-        r.setBotEnragementStateConfigs(list(json, "botEnragementStateConfigs", JsonDeserializer::deserializeBotEnragementStateConfig));
-        r.setGroundBoxEnabled(json.getBoolean("groundBoxEnabled"));
-        r.setGroundBoxHeight(json.getNullableDouble("groundBoxHeight"));
-        r.setGroundBoxPositions(decimalPositionList(json, "groundBoxPositions"));
-        r.setBotGroundSlopeBoxes(list(json, "botGroundSlopeBoxes", JsonDeserializer::deserializeBotGroundSlopeBox));
-        return r;
-    }
-
-    public static BotEnragementStateConfig deserializeBotEnragementStateConfig(JsObject json) {
-        if (json == null) return null;
-        BotEnragementStateConfig r = new BotEnragementStateConfig();
-        r.setName(json.isNullOrUndefined("name") ? null : json.getString("name"));
-        r.setBotItems(list(json, "botItems", JsonDeserializer::deserializeBotItemConfig));
-        r.setEnrageUpKills(json.getNullableInt("enrageUpKills"));
-        return r;
-    }
-
-    public static BotItemConfig deserializeBotItemConfig(JsObject json) {
-        if (json == null) return null;
-        BotItemConfig r = new BotItemConfig();
-        r.setBaseItemTypeId(json.getNullableInt("baseItemTypeId"));
-        r.setCount(json.getInt("count"));
-        r.setCreateDirectly(json.getBoolean("createDirectly"));
-        r.setNoSpawn(json.getBoolean("noSpawn"));
-        r.setPlaceNearCenter(json.getBoolean("placeNearCenter"));
-        r.setPlace(deserializePlaceConfig(obj(json, "place")));
-        r.setSpreadPlace(deserializePlaceConfig(obj(json, "spreadPlace")));
-        r.setAngle(json.getDouble("angle"));
-        r.setMoveRealmIfIdle(json.getBoolean("moveRealmIfIdle"));
-        r.setIdleTtl(json.getNullableInt("idleTtl"));
-        r.setNoRebuild(json.getBoolean("noRebuild"));
-        r.setRePopTime(json.getNullableInt("rePopTime"));
-        return r;
-    }
-
-    public static BotGroundSlopeBox deserializeBotGroundSlopeBox(JsObject json) {
-        if (json == null) return null;
-        BotGroundSlopeBox r = new BotGroundSlopeBox();
-        r.xPos = json.getDouble("xPos");
-        r.yPos = json.getDouble("yPos");
-        r.height = json.getDouble("height");
-        r.yRot = json.getDouble("yRot");
-        r.zRot = json.getDouble("zRot");
-        return r;
-    }
-
-    // --- Bot command configs ---
-
-    public static BotMoveCommandConfig deserializeBotMoveCommandConfig(JsObject json) {
-        if (json == null) return null;
-        BotMoveCommandConfig r = new BotMoveCommandConfig();
-        r.setBotAuxiliaryId(json.getNullableInt("botAuxiliaryId"));
-        r.setBaseItemTypeId(json.getNullableInt("baseItemTypeId"));
-        r.setTargetPosition(deserializeDecimalPosition(obj(json, "targetPosition")));
-        return r;
-    }
-
-    public static BotHarvestCommandConfig deserializeBotHarvestCommandConfig(JsObject json) {
-        if (json == null) return null;
-        BotHarvestCommandConfig r = new BotHarvestCommandConfig();
-        r.setBotAuxiliaryId(json.getNullableInt("botAuxiliaryId"));
-        r.setHarvesterItemTypeId(json.getNullableInt("harvesterItemTypeId"));
-        r.setResourceItemTypeId(json.getNullableInt("resourceItemTypeId"));
-        r.setResourceSelection(deserializePlaceConfig(obj(json, "resourceSelection")));
-        return r;
-    }
-
-    public static BotAttackCommandConfig deserializeBotAttackCommandConfig(JsObject json) {
-        if (json == null) return null;
-        BotAttackCommandConfig r = new BotAttackCommandConfig();
-        r.setBotAuxiliaryId(json.getNullableInt("botAuxiliaryId"));
-        r.setTargetItemTypeId(json.getNullableInt("targetItemTypeId"));
-        r.setTargetSelection(deserializePlaceConfig(obj(json, "targetSelection")));
-        r.setActorItemTypeId(json.getNullableInt("actorItemTypeId"));
-        return r;
-    }
-
-    public static BotKillOtherBotCommandConfig deserializeBotKillOtherBotCommandConfig(JsObject json) {
-        if (json == null) return null;
-        BotKillOtherBotCommandConfig r = new BotKillOtherBotCommandConfig();
-        // AbstractBotCommandConfig
-        r.setBotAuxiliaryId(json.getNullableInt("botAuxiliaryId"));
-        // BotKillBaseCommandConfig
-        r.setAttackerBaseItemTypeId(json.isNullOrUndefined("attackerBaseItemTypeId") ? 0 : json.getInt("attackerBaseItemTypeId"));
-        r.setDominanceFactor(json.getInt("dominanceFactor"));
-        r.setSpawnPoint(deserializePlaceConfig(obj(json, "spawnPoint")));
-        // BotKillOtherBotCommandConfig
-        r.setTargetBotAuxiliaryId(json.getNullableInt("targetBotAuxiliaryId"));
-        return r;
-    }
-
-    public static BotKillHumanCommandConfig deserializeBotKillHumanCommandConfig(JsObject json) {
-        if (json == null) return null;
-        BotKillHumanCommandConfig r = new BotKillHumanCommandConfig();
-        // AbstractBotCommandConfig
-        r.setBotAuxiliaryId(json.getNullableInt("botAuxiliaryId"));
-        // BotKillBaseCommandConfig
-        r.setAttackerBaseItemTypeId(json.isNullOrUndefined("attackerBaseItemTypeId") ? 0 : json.getInt("attackerBaseItemTypeId"));
-        r.setDominanceFactor(json.getInt("dominanceFactor"));
-        r.setSpawnPoint(deserializePlaceConfig(obj(json, "spawnPoint")));
-        return r;
-    }
-
-    public static BotRemoveOwnItemCommandConfig deserializeBotRemoveOwnItemCommandConfig(JsObject json) {
-        if (json == null) return null;
-        BotRemoveOwnItemCommandConfig r = new BotRemoveOwnItemCommandConfig();
-        r.setBotAuxiliaryId(json.getNullableInt("botAuxiliaryId"));
-        r.setBaseItemType2RemoveId(json.getNullableInt("baseItemType2RemoveId"));
-        return r;
-    }
-
-    public static KillBotCommandConfig deserializeKillBotCommandConfig(JsObject json) {
-        if (json == null) return null;
-        KillBotCommandConfig r = new KillBotCommandConfig();
-        r.setBotAuxiliaryId(json.getNullableInt("botAuxiliaryId"));
         return r;
     }
 

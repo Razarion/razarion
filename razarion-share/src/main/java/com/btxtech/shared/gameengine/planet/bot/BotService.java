@@ -25,12 +25,14 @@ import java.util.logging.Logger;
 public class BotService {
     private final Logger logger = Logger.getLogger(BotService.class.getName());
     private final Provider<BotRunner> botRunnerInstance;
+    private final Provider<BotCampSpawner> botCampSpawner;
     private final Collection<BotRunner> botRunners = new ArrayList<>();
     private Collection<BotConfig> botConfigs;
 
     @Inject
-    public BotService(Provider<BotRunner> botRunnerInstance) {
+    public BotService(Provider<BotRunner> botRunnerInstance, Provider<BotCampSpawner> botCampSpawner) {
         this.botRunnerInstance = botRunnerInstance;
+        this.botCampSpawner = botCampSpawner;
     }
 
     static public List<BotGround> generateBotGrounds(List<BotConfig> botConfigs) {
@@ -52,7 +54,11 @@ public class BotService {
         if (botConfigs != null) {
             botConfigs.forEach(botConfig -> {
                 try {
-                    startBot(botConfig);
+                    if (botConfig.campTemplate()) {
+                        botCampSpawner.get().start(botConfig);
+                    } else {
+                        startBot(botConfig);
+                    }
                 } catch (Exception e) {
                     logger.log(Level.SEVERE, "Starting bot failed: " + botConfig, e);
                 }
@@ -70,6 +76,7 @@ public class BotService {
     }
 
     public void killAllBots() {
+        botCampSpawner.get().killAll();
         synchronized (botRunners) {
             botRunners.forEach(BotRunner::kill);
             botRunners.clear();
@@ -95,6 +102,42 @@ public class BotService {
         } catch (Throwable t) {
             logger.log(Level.SEVERE, t.getMessage(), t);
         }
+    }
+
+    /**
+     * Whether the given realm touches the realm of a running bot other than the ignored ones -
+     * checked at its centre and at eight points of its rim.
+     */
+    public boolean isInOtherRealm(PlaceConfig realm, Collection<BotRunner> ignore) {
+        List<DecimalPosition> points = new ArrayList<>();
+        if (realm.getPosition() != null) {
+            points.add(realm.getPosition());
+            double radius = realm.getRadius() != null ? realm.getRadius() : 0;
+            for (int i = 0; i < 8; i++) {
+                double angle = i * Math.PI / 4;
+                points.add(realm.getPosition().add(Math.cos(angle) * radius, Math.sin(angle) * radius));
+            }
+        } else {
+            Rectangle2D aabb = realm.toAabb();
+            points.add(aabb.center());
+            points.add(aabb.getStart());
+            points.add(aabb.getEnd());
+            points.add(new DecimalPosition(aabb.getStart().getX(), aabb.getEnd().getY()));
+            points.add(new DecimalPosition(aabb.getEnd().getX(), aabb.getStart().getY()));
+        }
+        synchronized (botRunners) {
+            for (BotRunner botRunner : botRunners) {
+                if (ignore.contains(botRunner)) {
+                    continue;
+                }
+                for (DecimalPosition point : points) {
+                    if (botRunner.isInRealm(point)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     public boolean isInRealm(DecimalPosition position) {

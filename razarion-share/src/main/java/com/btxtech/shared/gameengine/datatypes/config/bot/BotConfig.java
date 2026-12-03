@@ -28,6 +28,28 @@ public class BotConfig implements Config {
     private Double groundBoxHeight;
     private List<DecimalPosition> groundBoxPositions;
     private List<BotGroundSlopeBox> botGroundSlopeBoxes;
+    /**
+     * Null means OUTPOST.
+     */
+    private BotType type;
+    /**
+     * REGION: where the camps are spread, in map coordinates.
+     */
+    private PlaceConfig campRegion;
+    /**
+     * REGION: how many camps.
+     */
+    private Integer campCount;
+    /**
+     * REGION: a camp is placed where no item of anybody stands within its realm and this many metres
+     * around it. Null: items do not matter, only the terrain and the other camps.
+     */
+    private Double campClearance;
+    /**
+     * REGION: a camp whose items are all destroyed is set up anew at another spot, after the longest
+     * re-pop time of its items. Otherwise its items come back where it stands, as at an outpost.
+     */
+    private boolean campMoveOn;
 
     public int getId() {
         // id is null for a not-yet-persisted (new) BotConfig. The Config contract
@@ -270,6 +292,105 @@ public class BotConfig implements Config {
     public BotConfig botGroundSlopeBoxes(List<BotGroundSlopeBox> botGroundSlopeBoxes) {
         setBotGroundSlopeBoxes(botGroundSlopeBoxes);
         return this;
+    }
+
+    public @Nullable PlaceConfig getCampRegion() {
+        return campRegion;
+    }
+
+    public void setCampRegion(@Nullable PlaceConfig campRegion) {
+        this.campRegion = campRegion;
+    }
+
+    public @Nullable Integer getCampCount() {
+        return campCount;
+    }
+
+    public void setCampCount(@Nullable Integer campCount) {
+        this.campCount = campCount;
+    }
+
+    public @Nullable BotType getType() {
+        return type;
+    }
+
+    public void setType(@Nullable BotType type) {
+        this.type = type;
+    }
+
+    public @Nullable Double getCampClearance() {
+        return campClearance;
+    }
+
+    public void setCampClearance(@Nullable Double campClearance) {
+        this.campClearance = campClearance;
+    }
+
+    public boolean isCampMoveOn() {
+        return campMoveOn;
+    }
+
+    public void setCampMoveOn(boolean campMoveOn) {
+        this.campMoveOn = campMoveOn;
+    }
+
+    public BotConfig type(BotType type) {
+        setType(type);
+        return this;
+    }
+
+    public BotConfig campClearance(Double campClearance) {
+        setCampClearance(campClearance);
+        return this;
+    }
+
+    public BotConfig campMoveOn(boolean campMoveOn) {
+        setCampMoveOn(campMoveOn);
+        return this;
+    }
+
+    public BotConfig campRegion(PlaceConfig campRegion) {
+        setCampRegion(campRegion);
+        return this;
+    }
+
+    public BotConfig campCount(Integer campCount) {
+        setCampCount(campCount);
+        return this;
+    }
+
+    /**
+     * A region bot with what it takes to place camps: a region, how many, and a realm.
+     */
+    public boolean campTemplate() {
+        return type == BotType.REGION && campRegion != null && campCount != null && campCount > 0 && realm != null;
+    }
+
+    /**
+     * One camp of a region bot: realm and every item place moved from relative (0/0) to the camp centre
+     * delta, the rest shared with this config. Same id, so kills on any camp count for the quests that
+     * name this bot. The copy is an ordinary bot (no type), so it is not spread again.
+     */
+    public BotConfig movedBy(DecimalPosition delta) {
+        BotConfig copy = new BotConfig()
+                .id(id)
+                .internalName(internalName)
+                .auxiliaryId(auxiliaryId)
+                .npc(npc)
+                .actionDelay(actionDelay)
+                .realm(PlaceConfig.cloneWithAbsolutePosition(realm, delta))
+                .name(name)
+                .autoAttack(autoAttack)
+                .minInactiveMs(minInactiveMs)
+                .maxInactiveMs(maxInactiveMs)
+                .minActiveMs(minActiveMs)
+                .maxActiveMs(maxActiveMs)
+                .groundBoxEnabled(false) // the ground box is baked into the terrain at one spot
+                .noBoxDrop(noBoxDrop);
+        if (botEnragementStateConfigs != null) {
+            copy.setBotEnragementStateConfigs(botEnragementStateConfigs.stream().map(state -> state.movedBy(delta)).collect(java.util.stream.Collectors.toList()));
+        }
+        return copy;
     }
 
     public boolean intervalBot() {

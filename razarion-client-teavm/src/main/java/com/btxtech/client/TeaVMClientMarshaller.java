@@ -108,8 +108,6 @@ public class TeaVMClientMarshaller {
                 break;
 
             // Single JSON data
-            case START_BOTS:
-            case EXECUTE_BOT_COMMANDS:
             case CREATE_RESOURCES:
             case CREATE_BOXES:
             case ACTIVATE_QUEST:

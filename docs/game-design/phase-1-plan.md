@@ -1,14 +1,41 @@
 # Phase 1 Plan: Noob Island
 
-> **Status: FINAL — live spec, synced to PROD (razarion.com).** Phase 1 (levels L1–L9) is fully built and playable on **production** (`razarion.com`, planet 117, server-game-engine 3) as of **2026-06-03**. **This document describes the live PROD config as the source of truth**, not aspirational targets: §2 units, §3 levels, §4/§7.4 bots, §5 quests, §6 map all match what the production server serves today (and localhost mirrors it). The original design rationale (combat anchors, cost logic) is kept in §2.1/§2.2 as the *why* behind the live numbers. The earlier bot-HP concern (R1) was fixed — the deployed (Bot1) Viper is now HP 10.
+> **Status: live spec, synced to PROD (razarion.com).** Phase 1 (levels L1–L9) is built and playable on **production** (`razarion.com`, planet 117, server-game-engine 3). **§4 bots, §5 quests and §6 map describe PROD as of 2026-12-02** (the noob band of four cells, region bots). §2 units and §3 levels were last synced on 2026-06-03 and are not re-verified here — read the live values from the editor before relying on them. The original design rationale (combat anchors, cost logic) is kept in §2.1/§2.2 as the *why* behind the numbers.
 >
 > **Antagonist faction — RazCore:** the Phase-1 enemy bots are the **RazCore** mining corporation (an evil resource-extraction AI; the name is Glencore-flavored, deliberately apolitical). Their bot configs carry the player-facing display names **RazCore Extractor**, **RazCore Garrison**, and **RazCore Platform** (shown as the cockpit title). The player fights RazCore to reclaim the island's Razarion.
 >
-> **Related documents:** [`progression.md`](progression.md) — strategic multi-phase overview · [`phase-2-plan.md`](phase-2-plan.md) — the next phase (Crystals, boxes, House/Tower/heavy unit).
+> **Related documents:** [`progression.md`](progression.md) — strategic multi-phase overview · [`phase-2-plan.md`](phase-2-plan.md) — the next phase (Crystals, boxes, House/Tower/heavy unit) · [`../architecture/bots.md`](../architecture/bots.md) — how outpost and region bots work.
 >
-> **Bots synced to PROD (2026-06-03):** §4 / §7.4 document the **8 live bot configs** — 6× **RazCore Extractor** (passive single-Extractor outposts), 1× **RazCore Garrison** (Tesla camp), 1× **RazCore Platform** (naval bot), all on bot ground. The old four-tier Patrol/Camp/Outpost/Fortress design was dropped, and the earlier localhost "Beginner seed" + "Mountain placeholder" configs were **removed on PROD** (so R2 is closed). §7's "plan vs production" audit is superseded (see the §7 banner). Bot building names were cleaned up (Extractor / Refinery — no more "Refinery 2") and the deployed bot Viper rescaled to HP 10.
+> **Bots (PROD 2026-12-02):** the island is a band of **four identical cells** side by side (§6). Per cell: **4 RazCore Extractor camps** and **4 RazCore Garrison camps** (two **region bots**, camps spread over a strip and placed anew at every restart) and **1 RazCore Platform** (naval outpost) — 12 bot configs in all. The June set (6 Extractor outposts, 1 Garrison, 1 Platform) is gone.
 >
 > **Bot naming convention:** this doc uses **`(Bot1) X`** for the Phase-1 bot units (vs. **`(Bot2) X`** = the new drop-enabled Phase-2 variants, see [`phase-2-plan.md`](phase-2-plan.md) §4.1). On PROD the deployed bot units have **already been renamed** `(Bot) X` → `(Bot1) X` (ids 5, 9, 10, 13, 15, 16, 22, 24), with "Razarion Industries" replaced by "RazCore" in their descriptions. Only the four **undeployed** units (8 Harvester, 14 Powerplant, 17 Radar, 20 Badger) still carry the old `(Bot) X` prefix (§7.1).
+
+## Contents
+
+- [1. Concept & Pacing](#1-concept--pacing)
+- [2. Available Units & Buildings](#2-available-units--buildings)
+  - [2.1 HP & Damage Anchor](#21-hp--damage-anchor)
+  - [2.2 Cost Anchor](#22-cost-anchor)
+  - [2.3 Live in-game descriptions (PROD)](#23-live-in-game-descriptions-prod)
+- [3. Level Progression](#3-level-progression)
+  - [3.1 Combat Capacity Curve](#31-combat-capacity-curve)
+  - [3.2 Factory Capacity](#32-factory-capacity)
+  - [3.3 XP Curve](#33-xp-curve)
+- [4. Bots in Phase 1](#4-bots-in-phase-1)
+  - [4.0 Bot Overview](#40-bot-overview)
+  - [4.1 RazCore Extractor (region bot, passive)](#41-razcore-extractor-region-bot-passive)
+  - [4.2 RazCore Garrison (region bot, autoAttack)](#42-razcore-garrison-region-bot-autoattack)
+  - [4.3 RazCore Platform — naval outpost (autoAttack)](#43-razcore-platform--naval-outpost-autoattack)
+- [5. Quests](#5-quests)
+  - [5.0 Quest & Level Flow](#50-quest--level-flow)
+  - [5.1 All Quests (live, L1–L9)](#51-all-quests-live-l1l9)
+- [6. Map Layout (Phase 1)](#6-map-layout-phase-1)
+- [7. Production Audit (historical, 2026-05-31)](#7-production-audit-historical-2026-05-31)
+  - [7.1 Bot unit values (reference for the HP balance pass)](#71-bot-unit-values-reference-for-the-hp-balance-pass)
+  - [7.2 Level limits & XP — see §3](#72-level-limits--xp--see-3)
+  - [7.4 Bots / 7.5 Quests — history](#74-bots--75-quests--history)
+- [8. Known Rough Edges & Open Questions](#8-known-rough-edges--open-questions)
+- [9. Status (Final)](#9-status-final)
 
 ---
 
@@ -18,7 +45,7 @@
 - Coordinates: terrain-bounded zone in the bottom-left (~0.43 km²); exact 7-corner boundary in [`progression.md`](progression.md) §2
 - Bounded by lake/water; Phase 2 lies across the water
 
-**Gameplay identity:** Mostly-safe tutorial area. The six **RazCore Extractor** outposts are **passive** (fight back only when attacked) — the player learns the basics against harmless targets. Two RazCore bots are **aggressive within their realm** (`autoAttack`): the **RazCore Garrison** (Tesla camp, L5) and the **RazCore Platform** (naval, L7), which engage the player on approach and gate the two combat quests. Resources are abundant.
+**Gameplay identity:** Mostly-safe tutorial area. The **RazCore Extractor** camps are **passive** (a lone Extractor, no weapon) — the player's first kill (L2). The **RazCore Garrison** camps (a Tesla guarding a Refinery, L5) and the **RazCore Platform** (naval, L7) fight within their realm (`autoAttack`) and gate the two combat quests. Resources are abundant.
 
 **Duration:** 9 levels. An engaged player reaches Level 9 in 30-60 minutes of play.
 
@@ -32,7 +59,7 @@
 | L7-L9 | "I've mastered the island and I'm ready for Phase 2" |
 
 **Phase 1 → Phase 2 transition:**
-At **Level 8** the player unlocks the **Transporter** — a water-borne unit that ferries a Builder across the lake into the Phase 2 region. At **Level 9** a sequence of quests then sells the old base and repositions the economy into the Phase-2 Beginner region (gives a head start for Phase 2 + frees the island slot for new players). See §5.1 Q14–Q20.
+At **Level 8** the player unlocks the **Transporter** — a water-borne unit that ferries a Builder across the lake into the Phase 2 region. At **Level 9** a sequence of quests then clears (sells) the old base and rebuilds the economy in the Phase-2 landing region (gives a head start for Phase 2 + frees the island slot for new players). See §5.1, L8–L9.
 
 ---
 
@@ -67,7 +94,7 @@ Player starts with 1 Builder and **100 Razarion** (`startBaseItemTypeId` 1, `sta
 - Hydra/Dockyard are water units — give Phase 1 a second front (lake control) in late levels.
 - Transporter exists as the Phase 1 → 2 transition mechanic (`itemContainerType` carries 1× Builder, range 20).
 - Player house space is fixed at planet-base value (`houseSpace` 16) for all of Phase 1 — see §3 for army-size implications. Every unit consumes 1 house space.
-- **Hydra (live):** damage 7, reload 1.2 → **DPS 5.83**, HP 13, cost 13. Note the **(Bot1) Hydra (10)** out-DPSes it (reload 1.0 → DPS 7); the bot-aggressor pass owns that number (§7.4).
+- **Hydra (live):** damage 7, reload 1.2 → **DPS 5.83**, HP 13, cost 13. Note the **(Bot1) Hydra (10)** out-DPSes it (reload 1.0 → DPS 7); the bot-aggressor pass owns that number (§7.1).
 - **\*Harvester `progress` is 1** (live), so harvest income is modest; the "time to X Razarion" pacing in §2.2 was written assuming progress 2 — halve the income / double those times for the live config (the live harvest quests Q3/Q8 ask for only 5 / 10 Razarion, so this barely matters in practice).
 
 ### 2.1 HP & Damage Anchor
@@ -252,53 +279,50 @@ A short, mostly flat curve: a quick L1→L2 ramp, a flat 40 XP through the mid-g
 
 ## 4. Bots in Phase 1
 
-**Live PROD bot set — 8 configs on SGE 3** (read 2026-06-03, all of the **RazCore** faction). Every Phase-1 bot sits on a **bot-ground patch** (`groundBoxEnabled`), so its footprint is visible on the terrain. Six are **passive** (fight back only when attacked); two — the Garrison and the Platform — run **`autoAttack`** and anchor the L5 and L7 combat quests. Compositions use the (Bot1) units. (Bot config IDs regenerate on each restart — the **internalName** is the stable anchor; current PROD ids 1065–1072.)
+**Live PROD bot set — 12 configs on SGE 3** (read 2026-12-02, all of the **RazCore** faction), three per cell of the band (§6). Extractor and Garrison are **region bots**: one config per cell spreads its camps over a strip of the cell, placed anew at every planet restart; realm and item places are relative to the camp centre. The Platform is an **outpost** at a fixed spot on bot ground. How region bots place their camps: [`../architecture/bots.md`](../architecture/bots.md). Bot config ids change when a script recreates a bot — the **internalName** is the stable anchor.
 
 ### 4.0 Bot Overview
 
 ```mermaid
 flowchart LR
-    R["<b>RazCore Extractor ×6</b><br/>passive · bot ground<br/>1× (Bot1) Extractor each<br/>L1-L2 harvest / first-kill targets"]
-    T["<b>RazCore Garrison</b> — Tesla camp<br/>autoAttack · bot ground<br/>Builder + 3× Refinery + 4× Tesla<br/>L5 'Destroy a Refinery'"]
-    W["<b>RazCore Platform</b> — naval<br/>autoAttack · bot ground<br/>Builder + Dockyard + 3× Hydra<br/>+ Factory + 5× Viper<br/>L7 'Sink a Bot Hydra'"]
+    R["<b>RazCore Extractor</b> ×4 camps/cell<br/>region bot · passive<br/>1× (Bot1) Extractor<br/>L2 first kill (Q365)"]
+    T["<b>RazCore Garrison</b> ×4 camps/cell<br/>region bot · autoAttack<br/>Tesla guarding a Refinery<br/>L5 kill a Tesla (Q379)"]
+    W["<b>RazCore Platform</b> ×1/cell<br/>outpost · autoAttack · bot ground<br/>Builder + Dockyard + 3× Hydra<br/>L7 sink a bot Hydra (Q388)"]
     R --> T
-    R --> W
+    T --> W
     style R fill:#d4edda,stroke:#28a745
     style T fill:#f8d7da,stroke:#dc3545
     style W fill:#cce5ff,stroke:#3399ff
 ```
 
-All 8 configs are combat/economy bots — the old localhost **Beginner seed** and empty **Mountain placeholder** were **removed on PROD** (R2 closed, §8).
+### 4.1 RazCore Extractor (region bot, passive)
+- **Display name:** "RazCore Extractor" · **internalNames:** `(Bot1) Extractor cell 1`–`4`
+- **Camps:** 4 per cell, camp centres in the strip **y 40–55** (x cell·315 + 25 … + 290), clearance none, no moving on
+- **Camp:** realm radius 20; 1× (Bot1) Extractor (22) within 14 m of the centre, re-pop 20 s — it comes back out of the attackers' weapon reach if there is room, so units left at a camp do not shoot every respawn
+- **Behavior:** passive (`autoAttack=false`), **no enragement** (the Tesla / 4-Badger rage states were removed 2026-12-02: they never went off, and would have for good once a realm reached a base, see [`bots.md`](../architecture/bots.md) §3)
+- **Role:** the L2 quest Q365 "Destroy 1 Extractor" (counts the item type, any camp)
 
-### 4.1 RazCore Extractor (×6, passive)
-- **Display name:** "RazCore Extractor" · **internalNames:** `(Bot1) Extractor 1`–`6`
-- **Composition (each):** 1× (Bot1) Extractor (22), rePop 20000 s
-- **Behavior:** passive (`autoAttack=false`), no pursuit
-- **Bot ground:** 1 patch each, heights staggered 0.8–2.0 to sit on the terrain
-- **Positions** (Extractor 1→6): (80, 224) · (72, 184) · (80, 112) · (89, 58) · (136, 54) · (173, 57)
-- **Role:** the L1–L2 intro/harvest targets; the L2 "First Kill" quest (kill ×1) is satisfied by destroying one
+### 4.2 RazCore Garrison (region bot, autoAttack)
+- **Display name:** "RazCore Garrison" · **internalNames:** `(Bot1) Garrison cell 1`–`4`
+- **Camps:** 4 per cell at the south edge of the band, camp centres **y 5–9**, clearance 10 m, **moves on**
+- **Camp:** realm radius 10; 1× (Bot1) Refinery (24) at the centre and 1× (Bot1) Tesla (5) **5 m north of it**, between the Refinery and the players — both fixed, re-pop 20 s, no builder. The Tesla reaches 15 m, a Viper 10 m: from the north and the sides the Tesla is in the way, south is the map edge (y 0)
+- **Moving on:** a camp whose Tesla and Refinery are both destroyed is set up anew elsewhere after 20 s, at least 10 m from anybody's items — replaces the old "Camping" rage state (4 Badgers, 175 times a week on PROD)
+- **Role:** the L5 quest Q379 "Destroy 1 Tesla" (counts the item type) — one Tesla per fight, as the anchor of §2.1 wants (2 Vipers beat 1 Tesla)
 
-### 4.2 RazCore Garrison — Tesla camp (autoAttack)
-- **Display name:** "RazCore Garrison" · **internalName:** `(Bot1) Garrison`
-- **Composition:** 1× (Bot1) Builder (13) + 3× (Bot1) Refinery (24) + 4× (Bot1) Tesla (5)
-- **Behavior:** `autoAttack=true`; static Tesla defense, Builder rebuilds losses
-- **Bot ground:** ~25 tiles (height 0.55) · **Position:** ~(160, 128), Teslas at the four corners (144–176, 110–133)
-- **Role:** the defended mid encounter; the L5 quest "Destroy a Refinery" targets a Refinery (24) here
+### 4.3 RazCore Platform — naval outpost (autoAttack)
+- **Display name:** "RazCore Platform" · **internalNames:** `(Bot1) Water 1`–`4`, one per cell
+- **Realm:** ~40 × 46 m on the water north of the cell (cell 1: x 143–183, y 206–252), on bot ground
+- **Normal state:** 1× (Bot1) Builder (13) + 1× (Bot1) Dockyard (9) + 3× (Bot1) Hydra (10, re-pop 5 s)
+- **Rage "Camping"** after 5 kills: + 3× (Bot2) Marlin + 3× (Bot2) Badger (~100 times a week on PROD) — calms down when no intruder is left in the realm
+- **Role:** the L7 quest Q388 "Destroy 1 Hydra" (bot Hydra, item 10)
 
-### 4.3 RazCore Platform — naval bot (autoAttack)
-- **Display name:** "RazCore Platform" · **internalName:** `(Bot1) Water`
-- **Composition:** 1× (Bot1) Builder (13) + 1× (Bot1) Dockyard (9) + 3× (Bot1) Hydra (10) + 1× (Bot1) Factory (15) + 5× (Bot1) Viper (16)
-- **Behavior:** `autoAttack=true`; spread-placed fleet on the water
-- **Bot ground:** ~33 tiles (height 0.4) · **Position:** ~(402, 282)
-- **Role:** the naval encounter; the L7 quest "Sink a Bot Hydra" targets a Hydra (10) here
-
-**Note:** the original aspirational four-tier design (Raider Patrol → Camp → Outpost → Fortress with a Badger boss) was **not** built — there is no Badger boss and no escalating Viper tiers. The live RazCore set above is the Phase-1 bot reality. No enragement states are configured.
+**Note:** the original four-tier design (Raider Patrol → Camp → Outpost → Fortress with a Badger boss) was **not** built.
 
 ---
 
 ## 5. Quests
 
-**20 live quests** (server-game-engine 3), consolidated into one table (§5.1) ordered by level. This reflects the **actual production/localhost config** read 2026-06-02 — the leaner live arc, XP-only, with no `BASE_KILLED` bot-base quests. Each level's quest XP sums exactly to its `xp2LevelUp` (§5.1). The original aspirational 19-quest design (Razarion rewards, named bot-base objectives) was never built.
+**25 live quests** on server-game-engine 3 (read from PROD 2026-12-02), one table (§5.1) ordered by level. Rewards are XP, three quests also pay Razarion. Each level's quest XP sums exactly to its `xp2LevelUp`. Quests carry no `internalName`; the names below are descriptive, the number is the quest id (as in the recorder and the admin tools).
 
 ### 5.0 Quest & Level Flow
 
@@ -306,37 +330,37 @@ All 8 configs are combat/economy bots — the old localhost **Beginner seed** an
 flowchart TB
     subgraph L1["L1 · Starter Base"]
         direction LR
-        Q1[Q1 Build Factory] --> Q2[Q2 Build Harvester]
+        Q358[358 Factory] --> Q359[359 Harvester]
     end
     subgraph L2["L2 · First Combat"]
         direction LR
-        Q3[Q3 Harvest 5] --> Q4[Q4 Build Viper] --> Q5[Q5 First Kill]
+        Q363[363 Harvest] --> Q364[364 Viper] --> Q365[365 Kill Extractor]
     end
     subgraph L3["L3 · Expansion"]
         direction LR
-        Q6[Q6 Build Radar] --> Q7[Q7 Build Powerplant]
+        Q362[362 Powerplant] --> Q361[361 Radar]
     end
     subgraph L4["L4 · Grow"]
         direction LR
-        Q8[Q8 Harvest 10] --> Q9[Q9 Three Vipers]
+        Q366[366 Harvest] --> Q369[369 Three Vipers]
     end
     subgraph L5["L5 · Raid"]
-        Q10[Q10 Destroy Refinery]
+        Q379[379 Kill a Tesla]
     end
     subgraph L6["L6 · Go Naval"]
-        Q11[Q11 Dock on Water]
+        Q386[386 Dockyard on the water]
     end
     subgraph L7["L7 · Naval Combat"]
         direction LR
-        Q12[Q12 Build Hydra] --> Q13[Q13 Sink Bot Hydra]
+        Q387[387 Hydra] --> Q388[388 Sink a bot Hydra]
     end
     subgraph L8["L8 · Ferry Across"]
         direction LR
-        Q14[Q14 Build Transporter] --> Q15[Q15 Ferry Builder]
+        Q389[389 Transporter] --> Q485[485 Load Builder] --> Q486[486 Sail over] --> Q392[392 Builder ashore]
     end
     subgraph L9["L9 · Move to Phase 2"]
         direction LR
-        Q16[Q16 Sell Factory] --> Q17[Q17 Move Factory] --> Q18[Q18 Move Radar+PP] --> Q19[Q19 Move Army] --> Q20[Q20 Sell Dockyard]
+        Q488[488 Clear the island] --> Q395[395 Factory] --> Q489[489 Harvester] --> Q396[396 Radar+PP] --> Q490[490 Harvest] --> Q400[400 Six Vipers]
     end
     L1 --> L2 --> L3 --> L4 --> L5 --> L6 --> L7 --> L8 --> L9
     style L1 fill:#d4edda
@@ -352,77 +376,81 @@ flowchart TB
 
 ### 5.1 All Quests (live, L1–L9)
 
-The actual production/localhost quest arc (server-game-engine 3, read 2026-06-02), one table ordered by level. All rewards are **XP only** (no Razarion, no Crystals); live quests carry no `internalName`, so the names below are descriptive. Item IDs in parentheses. Level→group map: L1=272/grp6, L2=265/grp9, L3=270/grp8, L4=271/grp13, L5=273/grp17, L6=274/grp20, L7=275/grp21, L8=276/grp24, L9=277/grp25.
+Level ids: L1=272, L2=265, L3=270, L4=271, L5=273, L6=274, L7=275, L8=276, L9=277. Item ids in parentheses.
 
-| # | Quest | Lvl | Trigger | Target | XP |
+| Quest | Name | Lvl | Trigger | Target | Reward |
 |---|---|---|---|---|---|
-| Q1 | Build a Factory | L1 | SYNC_ITEM_CREATED | Factory (4) ×1 | 5 |
-| Q2 | Build a Harvester | L1 | SYNC_ITEM_CREATED | Harvester (2) ×1 | 5 |
-| Q3 | First Harvest | L2 | HARVEST | 5 Razarion | 5 |
-| Q4 | Build a Viper | L2 | SYNC_ITEM_CREATED | Viper (3) ×1 | 10 |
-| Q5 | First Kill | L2 | SYNC_ITEM_KILLED | ×1 (any) | 15 |
-| Q6 | Build a Radar | L3 | SYNC_ITEM_CREATED | Radar (6) ×1 | 20 |
-| Q7 | Build a Powerplant | L3 | SYNC_ITEM_CREATED | Powerplant (7) ×1 | 20 |
-| Q8 | Harvest 10 | L4 | HARVEST | 10 Razarion | 20 |
-| Q9 | Three Vipers | L4 | SYNC_ITEM_CREATED | Viper (3) ×3 | 20 |
-| Q10 | Destroy a Refinery | L5 | SYNC_ITEM_KILLED | (Bot1) Refinery (24) ×1 | 40 |
-| Q11 | Dock on the Water | L6 | SYNC_ITEM_POSITION | Dockyard (11) ×1 in a water polygon | 40 |
-| Q12 | Build a Hydra | L7 | SYNC_ITEM_CREATED | Hydra (12) ×1 | 20 |
-| Q13 | Sink a Bot Hydra | L7 | SYNC_ITEM_KILLED | (Bot1) Hydra (10) ×1 | 20 |
-| Q14 | Build a Transporter | L8 | SYNC_ITEM_CREATED | Transporter (18) ×1 | 20 |
-| Q15 | Ferry the Builder | L8 | SYNC_ITEM_POSITION | Builder (1) ×1 across the water (large polygon) | 40 |
-| Q16 | Sell the Factory | L9 | SELL | Factory (4) ×1 | 10 |
-| Q17 | Move the Factory | L9 | SYNC_ITEM_POSITION | Factory (4) ×1 → Beginner region (122) | 20 |
-| Q18 | Move Radar & Powerplant | L9 | SYNC_ITEM_POSITION | Radar (6) ×1 + Powerplant (7) ×1 → Beginner region (122) | 20 |
-| Q19 | Move the Army | L9 | SYNC_ITEM_POSITION | Harvester (2) ×1 + Viper (3) ×6 → Beginner region (122) | 20 |
-| Q20 | Sell the Dockyard | L9 | SELL | Dockyard (11) ×1 | 10 |
+| 358 | Build a Factory | L1 | SYNC_ITEM_CREATED | Factory (4) ×1 | 5 XP |
+| 359 | Build a Harvester | L1 | SYNC_ITEM_CREATED | Harvester (2) ×1 | 5 XP |
+| 363 | First harvest | L2 | HARVEST | 1 Razarion | 5 XP + 50 Razarion |
+| 364 | Build a Viper | L2 | SYNC_ITEM_CREATED | Viper (3) ×1 | 10 XP |
+| 365 | Destroy an Extractor | L2 | SYNC_ITEM_KILLED | (Bot1) Extractor (22) ×1 — an Extractor camp (§4.1) | 15 XP |
+| 362 | Build a Powerplant | L3 | SYNC_ITEM_CREATED | Powerplant (7) ×1 | 20 XP |
+| 361 | Build a Radar | L3 | SYNC_ITEM_CREATED | Radar (6) ×1 | 20 XP |
+| 366 | Harvest | L4 | HARVEST | 1 Razarion | 20 XP + 50 Razarion |
+| 369 | Three Vipers | L4 | SYNC_ITEM_CREATED | Viper (3) ×3 | 20 XP |
+| 379 | Destroy a Tesla | L5 | SYNC_ITEM_KILLED | (Bot1) Tesla (5) ×1 — a Garrison camp (§4.2) | 40 XP |
+| 386 | Dock on the water | L6 | SYNC_ITEM_POSITION | Dockyard (11) ×1 in a water polygon | 40 XP |
+| 387 | Build a Hydra | L7 | SYNC_ITEM_CREATED | Hydra (12) ×1 | 20 XP |
+| 388 | Sink a bot Hydra | L7 | SYNC_ITEM_KILLED | (Bot1) Hydra (10) ×1 — the Platform (§4.3) | 20 XP |
+| 389 | Build a Transporter | L8 | SYNC_ITEM_CREATED | Transporter (18) ×1 | 20 XP |
+| 485 | Load the Builder | L8 | SYNC_ITEM_LOADED | Builder (1) ×1 into the Transporter | 10 XP |
+| 486 | Sail over | L8 | LOADED_CONTAINER_POSITION | loaded Transporter (18) ×1 at a place | 10 XP |
+| 392 | Builder ashore | L8 | SYNC_ITEM_POSITION | Builder (1) ×1 across the water | 20 XP |
+| 488 | Clear the island | L9 | REGION_CLEARED | nothing of the player left on the island (it is sold) | 20 XP + 50 Razarion |
+| 395 | Factory in Phase 2 | L9 | SYNC_ITEM_POSITION | Factory (4) ×1 in the landing region (122) | 15 XP |
+| 489 | Build a Harvester | L9 | SYNC_ITEM_CREATED | Harvester (2) ×1 | 10 XP |
+| 396 | Radar & Powerplant | L9 | SYNC_ITEM_POSITION | Radar (6) ×1 + Powerplant (7) ×1 in the landing region | 15 XP |
+| 490 | Harvest | L9 | HARVEST | 1 Razarion | 10 XP |
+| 400 | Six Vipers | L9 | SYNC_ITEM_POSITION | Viper (3) ×6 in the landing region | 10 XP |
 
-**XP per level (sum):** L1 10 · L2 30 · L3 40 · L4 40 · L5 40 · L6 40 · L7 40 · L8 60 · L9 80 — **each level's quest XP sums exactly to its `xp2LevelUp`** (§3), so completing a level's quests levels the player up. (This is why the Harvest-10 + 3-Vipers group sits at L4: it splits the old L3 block so L3 and L4 each total 40.)
+**XP per level (sum):** L1 10 · L2 30 · L3 40 · L4 40 · L5 40 · L6 40 · L7 40 · L8 60 · L9 80 — each equals the level's `xp2LevelUp`.
 
-**Note:** Q16–Q20 (L9) are the **phase transition**: sell the old base, ferry/reposition the economy (Factory, Radar, Powerplant, 1 Harvester + 6 Vipers) into the Phase-2 **Beginner start region 122**, and sell the Dockyard. This is already live (groups 24–25) and matches the intended Phase-1→2 handoff.
+**Note:** L8–L9 are the **phase transition**: ferry a Builder across the water, clear (sell) the old island base — Q488 pays 50 Razarion so the Factory and the Harvester can be rebuilt — and rebuild the economy in the Phase-2 landing region (start region 122 "Phase 2 region 1").
 
 ---
 
 ## 6. Map Layout (Phase 1)
 
-**Region:** the Phase-1 terrain zone in the bottom-left (exact 7-corner boundary in [`progression.md`](progression.md) §2). Quest conditions and bot spawn bounds use their own polygons (§7.5).
+**Region:** start region **121 "Phase 1"**, x 0–1260, y 0–200 — the **noob band**: four identical **cells** of 315 m side by side (cell *n* covers x (n−1)·315 … n·315), land from y 0 (map edge) to ~y 160, water north of it. New players are spread over the cells, so a cell holds a few players at a time.
+
+**One cell, south to north** (cell 1; the others are the same, shifted by 315 m):
+
+| y | What |
+|---|---|
+| 0 | map edge |
+| 5–9 (realms up to 19) | **Garrison camps** ×4 — Tesla before a Refinery (§4.2) |
+| 40–55 (realms 20–75) | **Extractor camps** ×4 (§4.1) |
+| 77–100 | **Razarion field** — resource region "Phase 1 cell *n*", 8 nodes |
+| 120 | **spawn spots** (10 per cell, radius 12) |
+| ~160 | shore |
+| 206–252 | **RazCore Platform** on the water (§4.3), x 143–183 in cell 1 |
+| north | the lake, then Phase 2 |
 
 ```mermaid
 flowchart TB
-    subgraph Phase1["Phase 1 — Noob Island (terrain-bounded, see progression.md §2)"]
-        subgraph Water["Water (toward Phase 2)"]
-            W["RazCore Platform — naval bot<br/>~(402,282) · L7 target"]
-            B["Beginner start region 122<br/>(Phase-2 reposition target)"]
-        end
-        subgraph Mid["Mid-Island"]
-            T["RazCore Garrison — Tesla camp<br/>~(160,128) · L5 target"]
-        end
-        subgraph Core["Core (player start area)"]
-            S["Start zones (region 121)"]
-            R["RazCore Extractor ×6<br/>(72-173, 54-224) · L1-L2 targets"]
-        end
-    end
-    Core -.distance.-> Mid -.distance.-> Water
-
-    style Phase1 fill:#f8f9fa
-    style Water fill:#cce5ff
-    style Mid fill:#f8d7da
-    style Core fill:#d4edda
+    W["Water — RazCore Platform (outpost, L7)<br/>y 206-252"]
+    S["Spawn spots y 120 — the player's base"]
+    F["Razarion field y 77-100"]
+    E["Extractor camps ×4, y 40-55 (L2)"]
+    G["Garrison camps ×4, y 5-9 (L5)"]
+    W --- S --- F --- E --- G
+    style W fill:#cce5ff
+    style S fill:#d4edda
+    style F fill:#fff3cd
+    style E fill:#d4edda
+    style G fill:#f8d7da
 ```
 
-Difficulty rises with distance: the six passive RazCore Extractor outposts cluster around the start zones (L1–L2 targets), the autoAttack RazCore Garrison sits mid-island (L5 target), and the RazCore Platform is out on the water (L7 target). Reaching the water and clearing it leads into building the Transporter (Q14) and the phase transition (Q15–Q20). Each bot stands on a visible bot-ground patch.
+Difficulty rises with distance from the base: the passive Extractors first (~65 m south of the spawn spots), the Garrison Teslas behind them at the map edge (~110 m), the Platform out on the water. The camp layout is random within the strips and changes with every planet restart; region-bot realms are kept apart, so the Extractors and Garrisons never share ground.
 
-**Start zones:** Several small spawn areas so new players don't overlap. Current Live position is kept (see `update_start_regions`).
-
-**Resource nodes:** Razarion fields within walking range of every start zone. Plentiful supply.
-
-**Waterline:** Forms the Phase 1/2 boundary. Transporter crosses it.
+**Waterline:** forms the Phase 1/2 boundary. The Transporter crosses it (L8).
 
 ---
 
 ## 7. Production Audit (historical, 2026-05-31)
 
-> **Superseded.** This section captured the gap between the old aspirational plan and live production on 2026-05-31. **For L1–L9 that gap is now closed** — §2 (units), §3 (levels), §5 (quests), and §4/§7.4 (bots) all document the live config directly. The old player-unit / level-limit / XP-curve audit tables were removed (their content is now the live spec in §2/§3). What remains here is **bot unit reference data** for the one open balance item.
+> **Superseded.** This section captured the gap between the old aspirational plan and live production on 2026-05-31. **For L1–L9 that gap is now closed** — §2 (units), §3 (levels), §5 (quests), and §4 (bots) document the live config directly. The old player-unit / level-limit / XP-curve audit tables were removed (their content is now the live spec in §2/§3). What remains here is **bot unit reference data** for the one open balance item.
 
 ### 7.1 Bot unit values (reference for the HP balance pass)
 
@@ -449,54 +477,9 @@ The (Bot1) unit values currently in production. **Every unit a live bot actually
 
 The live level `itemTypeLimitation` and `xp2LevelUp` values are the spec and are documented in **§3** (with level IDs). The old "plan target" comparison columns were dropped. (L10 / id 279 remains a terminal cap with `xp2LevelUp` = 999999999.)
 
-### 7.4 Bots — live PROD (2026-06-03)
+### 7.4 Bots / 7.5 Quests — history
 
-Live PROD bot set as of **2026-06-03** — 8 configs of the **RazCore** faction, all on bot ground (`groundBoxEnabled`). IDs regenerate on restart; anchor by **internalName**. (Full detail in §4.)
-
-| internalName | display name | autoAttack | bot ground | Composition (baseItemTypeId) | Place / role |
-|---|---|---|---|---|---|
-| (Bot1) Extractor 1 | RazCore Extractor | no | 1 patch (h1.0) | 1× (Bot1) Extractor (22), rePop 20000 s | ~(80, 224) — harvest/intro target |
-| (Bot1) Extractor 2 | RazCore Extractor | no | 1 patch (h1.35) | 1× (Bot1) Extractor (22) | ~(72, 184) |
-| (Bot1) Extractor 3 | RazCore Extractor | no | 1 patch (h0.8) | 1× (Bot1) Extractor (22) | ~(80, 112) |
-| (Bot1) Extractor 4 | RazCore Extractor | no | 1 patch (h2.0) | 1× (Bot1) Extractor (22) | ~(89, 58) |
-| (Bot1) Extractor 5 | RazCore Extractor | no | 1 patch (h2.0) | 1× (Bot1) Extractor (22) | ~(136, 54) |
-| (Bot1) Extractor 6 | RazCore Extractor | no | 1 patch (h2.0) | 1× (Bot1) Extractor (22) | ~(173, 57) |
-| (Bot1) Garrison | RazCore Garrison | **yes** | ~25 tiles (h0.55) | 1× Builder (13) + 3× Refinery (24) + 4× Tesla (5) | ~(160, 128) — Tesla camp (L5 target) |
-| (Bot1) Water | RazCore Platform | **yes** | ~33 tiles (h0.4) | 1× Builder (13) + 1× Dockyard (9) + 3× Hydra (10) + 1× Factory (15) + 5× (Bot1) Viper (16), spread-placed | ~(402, 282) — naval bot (L7 target) |
-
-**Notes:**
-- **Six** single-Extractor "RazCore Extractor" outposts, all passive, each on a bot-ground patch (heights 0.8–2.0). These are the L1–L2 harvest / first-kill targets.
-- The old localhost **Beginner seed** and empty **Mountain placeholder** configs were **deleted on PROD** — the set is now 8 (was 10).
-- **No Badger boss** and no escalating Viper tiers — the old four-tier Patrol/Camp/Outpost/Fortress design was not built. **No enragement states** configured.
-- The Garrison and Platform run `autoAttack=true` (the six Extractors do not) and anchor the L5 / L7 combat quests.
-- Bot building names were cleaned up: id 22 **Extractor** (was "Refinery"), id 24 **Refinery** (was "Refinery 2"). The L5 quest "Destroy a Refinery" targets id 24.
-
-### 7.5 Quests — production reality (9 groups on SGE 3)
-
-All rewards are **XP only** (`razarion`=0, `crystal`=0) and quests have no `internalName`. Grouped by
-`minimalLevelId` (= level id):
-
-| Group (min level) | Quests (trigger → target) |
-|---|---|
-| 6 (L1 / 272) | create Factory (4) ×1 · create Harvester (2) ×1 — xp 5 each |
-| 9 (L2 / 265) | HARVEST 5 · create Viper (3) ×1 · SYNC_ITEM_KILLED ×1 |
-| 8 (L3 / 270) | create Radar (6) ×1 · create Powerplant (7) ×1 — xp 20 each |
-| 13 (L4 / 271) | HARVEST 10 · create Viper (3) ×3 — xp 20 each |
-| 17 (L5 / 273) | kill (Bot1) Refinery (24) ×1 — xp 40 |
-| 20 (L6 / 274) | place Dockyard (11) ×1 inside a water polygon (SYNC_ITEM_POSITION) |
-| 21 (L7 / 275) | create Hydra (12) ×1 · kill (Bot1) Hydra (10) ×1 |
-| 24 (L8 / 276) | create Transporter (18) ×1 · move Builder (1) ×1 across the water (SYNC_ITEM_POSITION, large polygon) |
-| 25 (L9 / 277) | SELL Factory (4) ×1 · reposition Factory, then Radar+Powerplant, then 1× Harvester + 6× Viper into Beginner start region 122 · SELL Dockyard (11) ×1 |
-
-**Key points:**
-- The **phase-1 → phase-2 transition is already implemented**: group 24 ferries a Builder across the water and
-  group 25 rebuilds the economy inside Beginner start region 122 and sells the old base — now documented as the
-  live arc in **§5.1 (Q15–Q20)**.
-- **§5.1 now mirrors this exact production arc** (20 quests, **XP-only**). The original aspirational design — a
-  named 19-quest arc with Razarion rewards, `BASE_KILLED` bot-base quests, and "Fortress Breaker / Island
-  Champion" objectives — was never built (no fortress/boss bots exist, §7.4) and has been dropped from §5.
-- Start regions: **121 "Noob"** (Phase-1 start) and **122 "Beginner"** (Phase-2 seed). Resource regions: 156
-  "Noob" (10× Harvester-resource), 157 "Noob2" (15×), 158 "Beginner" (100×). No box regions.
+The June 2026 bot set (6 Extractor outposts at fixed spots, one Garrison with Builder + 3 Refineries + 4 Teslas, one Platform) and the 20-quest arc of that time were replaced by the noob band (four cells) and later by region bots (2026-12-02). The live state is in **§4** (bots) and **§5** (quests); the older versions are in the git history of this file.
 
 ---
 
@@ -505,12 +488,12 @@ All rewards are **XP only** (`razarion`=0, `crystal`=0) and quests have no `inte
 **Rough edges in the final live config (to watch in playtest):**
 
 - ~~**R1 — Bot combat-unit HP off the low tier.**~~ **Mostly resolved (2026-06-02):** the deployed (Bot1) Viper was lowered **HP 80 → 10** (§7.1), so the Platform's 5× Viper + 3× Hydra is now a fair L7 fight (DPS still 10 each — they hit hard but die fast). Remaining: the **undeployed** Harvester/Powerplant/Radar/Badger still carry old high HP — harmless unless a future bot uses them.
-- ~~**R2 — Empty "Mountain" bot.**~~ **Resolved (2026-06-03):** the empty Mountain placeholder (and the old "Beginner seed" bot) were **deleted on PROD**; the live set is the 8 RazCore configs in §4 / §7.4.
+- ~~**R2 — Empty "Mountain" bot.**~~ **Resolved (2026-06-03):** the empty Mountain placeholder (and the old "Beginner seed" bot) were **deleted on PROD**.
 
 **Open questions:**
 
-1. ~~**Existing Live bots / 4-tier plan?**~~ **Resolved (bot pass synced to PROD 2026-06-03, §4 / §7.4):** the live set is **6 passive RazCore Extractor outposts + the RazCore Garrison Tesla camp + the RazCore Platform naval bot**, all on bot ground (8 configs). The four-tier Patrol/Camp/Outpost/Fortress design (and the Badger boss) was dropped, and the old Beginner-seed + Mountain configs were deleted on PROD — the simpler live RazCore set is now the spec.
-2. ~~**Existing Live quests:** What quest configs exist today?~~ **Read (§7.5).** 9 groups, XP-only rewards, phase-transition already wired (groups 24–25). Decide whether to add Razarion rewards and the missing bot-base quests, or accept the leaner production arc.
+1. ~~**Existing Live bots / 4-tier plan?**~~ **Resolved:** the four-tier Patrol/Camp/Outpost/Fortress design was dropped; the live RazCore set is in §4 (Extractor and Garrison camps, Platform — per cell).
+2. ~~**Existing Live quests:** What quest configs exist today?~~ **Live arc in §5.**
 3. ~~**Start Razarion:** Plan doc says 200 (for Phase 1), Live is 1200.~~ **Resolved:** `startRazarion` is **100** (see §2/§3). Forces an immediate Factory + Harvester build before any Vipers.
    - **Caveat:** the ~35 s starter-base pacing in §2.2 assumes `Harvester.progress`=2, but live runs progress 1 (§2) — income is half as fast. Reconcile before trusting the pacing tables.
 4. ~~**(Bot1) Tesla in L5-6 outpost:** With 40 DPS and range 15, Tesla is harsh for L5-6 players.~~ **Resolved:** rebalanced to HP 30, dmg 6, DPS 3 (see §2.1) — 1 Viper loses, 2 Vipers win without forced losses.
@@ -524,13 +507,13 @@ All rewards are **XP only** (`razarion`=0, `crystal`=0) and quests have no `inte
 
 ## 9. Status (Final)
 
-**Phase 1 (L1–L9) is complete and playable on PROD (`razarion.com`, 2026-06-03).** This document is the live spec; every section matches the production server:
+**Phase 1 (L1–L9) is complete and playable on PROD (`razarion.com`).** This document is the live spec (§2/§3 last synced 2026-06-03, §4–§6 on 2026-12-02):
 - **Units** — live values (§2); player economy/combat on the low tier; in-game descriptions curated & consistent — Factory "Builds land vehicles" / Dockyard "Builds water vehicles", "RazCore" applied (§2.3 / §7.1).
 - **Levels** — live `itemTypeLimitation` + `xp2LevelUp` for L1–L9 (§3).
-- **Quests** — the 20-quest live arc, each level's XP summing to its `xp2LevelUp`, incl. the Phase-1→2 transition (§5).
-- **Bots** — 8 live RazCore configs on bot ground: 6× RazCore Extractor + RazCore Garrison + RazCore Platform (§4 / §7.4). Beginner-seed + Mountain removed.
+- **Quests** — the 25-quest live arc, each level's XP summing to its `xp2LevelUp`, incl. the Phase-1→2 transition (§5, PROD 2026-12-02).
+- **Bots** — per cell of the band: 4 Extractor camps and 4 Garrison camps (region bots) and 1 Platform (§4, PROD 2026-12-02).
 - **Planet** — `startRazarion` 100, `houseSpace` 16, caps cover the phase (§3).
-- **Map** — bots staggered by distance, start/resource regions live (§6).
+- **Map** — the noob band of four cells, bots staggered by distance from the spawn spots (§6).
 
 **Not blocking "final", but tracked (§8):** R1 (bot combat-unit HP) is mostly resolved — the deployed Viper is now HP 10; only the four undeployed units stay high. R2 (empty Mountain bot) is now resolved (deleted on PROD). Plus the remaining open design questions.
 

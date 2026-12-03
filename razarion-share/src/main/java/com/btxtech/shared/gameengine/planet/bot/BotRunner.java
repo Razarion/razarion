@@ -46,6 +46,10 @@ public class BotRunner {
     private SimpleScheduledFuture botTimerFuture;
     private SimpleScheduledFuture botTickerFuture;
     private Polygon2D groundPolygon; // lazily built cache of the bot's visible ground footprint
+    /**
+     * A camp (BotCampSpawner): called once all items are destroyed, instead of building them anew here.
+     */
+    private Runnable onWiped;
 
     @Inject
     public BotRunner(SimpleExecutorService simpleExecutorService,
@@ -64,6 +68,26 @@ public class BotRunner {
         @Override
         public void run() {
             try {
+                Runnable wiped = null;
+                synchronized (syncObject) {
+                    if (botEnragementState == null) {
+                        return;
+                    }
+                    if (onWiped != null && base != null && !isBaseAlive()) {
+                        // The last item is gone and the base with it. The camp moves on, so this
+                        // runner stops; the spawner starts it again elsewhere.
+                        killBotThread();
+                        botEnragementState = null;
+                        intruderHandler = null;
+                        base = null;
+                        wiped = onWiped;
+                    }
+                }
+                if (wiped != null) {
+                    // Outside the lock: the spawner takes its own.
+                    wiped.run();
+                    return;
+                }
                 synchronized (syncObject) {
                     if (botEnragementState == null) {
                         return;
@@ -104,6 +128,10 @@ public class BotRunner {
         } else {
             startBot();
         }
+    }
+
+    public void setOnWiped(Runnable onWiped) {
+        this.onWiped = onWiped;
     }
 
     public BotConfig getBotConfig() {

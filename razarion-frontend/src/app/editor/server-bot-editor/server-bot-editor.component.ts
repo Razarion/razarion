@@ -43,12 +43,14 @@ import {ToggleButtonModule} from 'primeng/togglebutton';
   templateUrl: './server-bot-editor.component.html'
 })
 export class ServerBotEditorComponent extends EditorPanel implements OnInit, OnDestroy {
+  botTypes = [{label: 'Outpost', value: 'OUTPOST'}, {label: 'Region', value: 'REGION'}];
   serverGameEngineConfigEntity!: ServerGameEngineConfig;
   selectedBot?: BotConfig;
   showGroundEditor = false;
   slopeModeGroundEditor = false;
   intervallPanelValue: string | null = null;
   groundBoxPanelValue: string | null = null;
+  private campCenter: DecimalPosition | null = null;
   enragementPanelValue: number = 0;
 
   constructor(public editorService: EditorService,
@@ -91,6 +93,39 @@ export class ServerBotEditorComponent extends EditorPanel implements OnInit, OnD
     this.intervallPanelValue = this.hasIntervall() ? 'intervall' : null;
   }
 
+  /**
+   * The origin of the realm and item places. A region bot's are relative to the camp centre, the editor
+   * shows its camp in the middle of the camp region. An outpost's are map coordinates.
+   */
+  placeOrigin(): DecimalPosition | null {
+    if (this.selectedBot?.type !== 'REGION') {
+      return null;
+    }
+    const center = this.campRegionCenter();
+    // the same object as long as the region stays, so place-config does not redraw at every change detection
+    if (!this.campCenter || this.campCenter.x !== center.x || this.campCenter.y !== center.y) {
+      this.campCenter = center;
+    }
+    return this.campCenter;
+  }
+
+  private campRegionCenter(): DecimalPosition {
+    const region = this.selectedBot?.campRegion;
+    if (region?.position) {
+      return {x: region.position.x, y: region.position.y};
+    }
+    const corners = region?.polygon2D?.corners;
+    if (corners?.length) {
+      const xs = corners.map(c => c.x);
+      const ys = corners.map(c => c.y);
+      return {
+        x: Math.round((Math.min(...xs) + Math.max(...xs)) / 2),
+        y: Math.round((Math.min(...ys) + Math.max(...ys)) / 2)
+      };
+    }
+    return {x: 0, y: 0};
+  }
+
   hasIntervall(): boolean {
     const b = this.selectedBot;
     return !!b && (b.minInactiveMs != null || b.maxInactiveMs != null
@@ -117,6 +152,11 @@ export class ServerBotEditorComponent extends EditorPanel implements OnInit, OnD
       noBoxDrop: false,
       groundBoxPositions: [],
       botGroundSlopeBoxes: [],
+      campRegion: null,
+      campCount: null,
+      type: null,
+      campClearance: null,
+      campMoveOn: false,
     }
     this.serverGameEngineConfigEntity!.botConfigs.push(this.selectedBot)
     this.onBotSelected();

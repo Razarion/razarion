@@ -73,32 +73,8 @@ public class Scene {
         if (sceneConfig.getIntroText() != null && !sceneConfig.getIntroText().trim().isEmpty()) {
             screenCover.showStoryCover(sceneConfig.getIntroText());
         }
-        if (sceneConfig.getBotConfigs() != null) {
-            gameEngineControl.startBots(sceneConfig.getBotConfigs());
-        }
         if (sceneConfig.getResourceItemTypePositions() != null) {
             gameEngineControl.createResources(sceneConfig.getResourceItemTypePositions());
-        }
-        if (sceneConfig.getBotMoveCommandConfigs() != null) {
-            gameEngineControl.executeBotCommands(sceneConfig.getBotMoveCommandConfigs());
-        }
-        if (sceneConfig.getBotHarvestCommandConfigs() != null) {
-            gameEngineControl.executeBotCommands(sceneConfig.getBotHarvestCommandConfigs());
-        }
-        if (sceneConfig.getBotAttackCommandConfigs() != null) {
-            gameEngineControl.executeBotCommands(sceneConfig.getBotAttackCommandConfigs());
-        }
-        if (sceneConfig.getBotKillOtherBotCommandConfigs() != null) {
-            gameEngineControl.executeBotCommands(sceneConfig.getBotKillOtherBotCommandConfigs());
-        }
-        if (sceneConfig.getBotKillHumanCommandConfigs() != null) {
-            gameEngineControl.executeBotCommands(sceneConfig.getBotKillHumanCommandConfigs());
-        }
-        if (sceneConfig.getBotRemoveOwnItemCommandConfigs() != null) {
-            gameEngineControl.executeBotCommands(sceneConfig.getBotRemoveOwnItemCommandConfigs());
-        }
-        if (sceneConfig.getKillBotCommandConfigs() != null) {
-            gameEngineControl.executeBotCommands(sceneConfig.getKillBotCommandConfigs());
         }
         if (sceneConfig.getStartPointPlacerConfig() != null) {
             sceneConfig.getStartPointPlacerConfig().baseItemCount(1);

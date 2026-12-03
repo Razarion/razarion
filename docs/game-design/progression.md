@@ -28,6 +28,8 @@ All four phases over the live planet minimap (5120 × 5120 m, origin bottom-left
 
 ### Phase Coordinates
 
+> **Phase 1 today (2026-12-02): the noob band.** Since the band rework (Oct/Nov 2026) Phase 1 is start region **121 "Phase 1"**, x 0–1260, y 0–200: four identical 315 m cells side by side, land up to ~y 160, water north of it — see [`phase-1-plan.md`](phase-1-plan.md) §6. The 7-corner terrain polygon below describes the island of June 2026 and is kept for the history of the phase boundaries; it is not re-verified against the current terrain.
+
 | Phase | Region (game coords, origin bottom-left, Y up) | Area |
 |-------|------------------------------------------------|------|
 | 1 — Noob Island | **terrain polygon**, 7 corners (see "Phase 1 boundary" below) | ~0.43 km² |
@@ -46,7 +48,7 @@ All four phases over the live planet minimap (5120 × 5120 m, origin bottom-left
 Read from the live planet minimap (`PlanetEntity.miniMapImage`, planet 117, served at `GET /rest/image/minimap/117`). Saved here: [`assets/planet1-minimap.png`](assets/planet1-minimap.png) — 1000×1000 px over the 5120 m planet → **5.12 m/px**. The actual Phase-1 zone is walled in by terrain, not a clean rectangle:
 
 - **North:** the mountain massif (x ≈ 0–520, south edge y ≈ 790–840) walls Phase 1 off.
-- **East:** the Phase-1 lake's far shore — ~810 m at the bottom (y≈0), narrowing to a **waist ~630 m at y≈350**, then curving back in toward the mountain. The naval bot (RazCore Platform, ~(402, 282)) sits in this lake.
+- **East:** the Phase-1 lake's far shore — ~810 m at the bottom (y≈0), narrowing to a **waist ~630 m at y≈350**, then curving back in toward the mountain. (June 2026: the naval bot RazCore Platform sat in this lake at ~(402, 282); today there is one Platform per cell of the band, phase-1-plan §4.3.)
 - **West / South:** the planet edges (x = 0, y = 0).
 
 **Terrain-derived Phase-1 boundary (game coords, origin bottom-left, Y up):**
@@ -86,7 +88,7 @@ Players transition between phases by reaching a required level. The transition i
 
 > **Full spec → [`phase-1-plan.md`](phase-1-plan.md)** (the live localhost config: units, economy, levels, bots, quests, map). Phase 1 is built and playable.
 
-A safe, isolated tutorial area where new players learn the game over **9 levels (L1–L9)**. Bots are mostly passive (two are aggressive within their realm), resources are abundant, and quests guide the player through every basic mechanic — harvest, build, fight — and finally ferry a Builder across the water to Phase 2. All unit/level/quest/bot/map detail lives in the plan doc; this overview only places Phase 1 in the overall arc (see §2 and the difficulty curve in §10).
+A safe, isolated tutorial area where new players learn the game over **9 levels (L1–L9)**. Bots are mostly passive (the Extractor camps; the Garrison camps and the Platform fight within their realm), resources are abundant, and quests guide the player through every basic mechanic — harvest, build, fight — and finally ferry a Builder across the water to Phase 2. All unit/level/quest/bot/map detail lives in the plan doc; this overview only places Phase 1 in the overall arc (see §2 and the difficulty curve in §10).
 
 ---
 

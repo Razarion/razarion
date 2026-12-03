@@ -23,6 +23,15 @@
             <b>Configuration</b>
           </div>
         </p-divider>
+            <div class="grid grid-cols-12 gap-4">
+              <span class="col-span-3" title="Outpost: one bot at a fixed place, realm and item places are map coordinates. Region: camps spread over a region, realm and item places relative to the camp centre (0/0).">Type</span>
+              <div class="col-span-9">
+                @if (selectedBot) {
+                  <p-select [options]="botTypes" optionLabel="label" optionValue="value" [ngModel]="selectedBot.type ?? 'OUTPOST'"
+                            (ngModelChange)="selectedBot.type = $event"></p-select>
+                }
+              </div>
+            </div>
         <div class="grid grid-cols-12 gap-4">
           <span class="col-span-3">Id</span>
           <div class="col-span-9">
@@ -58,7 +67,7 @@
               <div class="col-span-9">
                 <div class="flex flex-row gap-1 items-start">
                   @if (selectedBot) {
-                    <place-config [(placeConfig)]="selectedBot!.realm" [heightOverride]="selectedBot!.groundBoxHeight"></place-config>
+                    <place-config [(placeConfig)]="selectedBot!.realm" [heightOverride]="selectedBot!.groundBoxHeight" [origin]="placeOrigin()"></place-config>
                   }
                   <p-button type="button"
                     label="From Ground"
@@ -86,6 +95,41 @@
                 }
               </div>
             </div>
+            @if (selectedBot.type === 'REGION') {
+              <div class="text-sm p-2 rounded bg-yellow-100 text-yellow-900">
+                Region bot: Realm and item places are relative to the camp centre (0/0), e.g. realm position 0/0 radius 24, a Tesla at -14/0.
+                On the map they are shown with a camp in the middle of the camp region; the camp region itself is in map coordinates.
+              </div>
+              <div class="grid grid-cols-12 gap-4">
+                <span class="col-span-3" title="How many camps">Camp count</span>
+                <div class="col-span-9">
+                  <p-inputNumber [ngModel]="selectedBot!.campCount"
+                                 (ngModelChange)="selectedBot!.campCount = $event"
+                                 [min]="0" [showButtons]="true"></p-inputNumber>
+                </div>
+              </div>
+              <div class="grid grid-cols-12 gap-4">
+                <span class="col-span-3" title="Where the camps are spread, in map coordinates">Camp region</span>
+                <div class="col-span-9">
+                  <place-config [(placeConfig)]="selectedBot!.campRegion"></place-config>
+                </div>
+              </div>
+              <div class="grid grid-cols-12 gap-4">
+                <span class="col-span-3" title="A camp is placed where no item of anybody stands within its realm and this many metres around it. Empty: items do not matter.">Clearance [m]</span>
+                <div class="col-span-9">
+                  <p-inputNumber [ngModel]="selectedBot!.campClearance"
+                                 (ngModelChange)="selectedBot!.campClearance = $event"
+                                 [min]="0" [showButtons]="true"></p-inputNumber>
+                </div>
+              </div>
+              <div class="grid grid-cols-12 gap-4">
+                <span class="col-span-3" title="A camp whose items are all destroyed is set up anew elsewhere after the longest re-pop time of its items. Off: the items come back where it stands.">Move on</span>
+                <div class="col-span-9">
+                  <p-checkbox [(ngModel)]="selectedBot!.campMoveOn" [binary]="true"></p-checkbox>
+                </div>
+              </div>
+            }
+            @if (selectedBot.type !== 'REGION') {
             <p-accordion [(value)]="groundBoxPanelValue">
               <p-accordion-panel value="groundBox">
                 <p-accordion-header>
@@ -158,6 +202,7 @@
                 </p-accordion-content>
               </p-accordion-panel>
             </p-accordion>
+            }
             <p-accordion [(value)]="intervallPanelValue">
               <p-accordion-panel value="intervall">
                 <p-accordion-header>
@@ -309,10 +354,10 @@
                                                   <p-checkbox [(ngModel)]="botItem.placeNearCenter" [binary]="true"></p-checkbox>
                                                 </td>
                                                 <td class="p-1">
-                                                  <place-config [(placeConfig)]="botItem.place"></place-config>
+                                                  <place-config [(placeConfig)]="botItem.place" [origin]="placeOrigin()"></place-config>
                                                 </td>
                                                 <td class="p-1">
-                                                  <place-config [(placeConfig)]="botItem.spreadPlace"></place-config>
+                                                  <place-config [(placeConfig)]="botItem.spreadPlace" [origin]="placeOrigin()"></place-config>
                                                 </td>
                                                 <td class="p-1">
                                                   <div class="flex flex-row gap-1">

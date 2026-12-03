@@ -23,9 +23,6 @@ public class GameEngineControlPackage {
         CONNECTION_LOST,
         INITIAL_SLAVE_SYNCHRONIZED,
         INITIAL_SLAVE_SYNCHRONIZED_NO_BASE, // Marshaller can not handle null value
-        // Bot
-        START_BOTS,
-        EXECUTE_BOT_COMMANDS,
         // Commands
         COMMAND_ATTACK,
         COMMAND_FINALIZE_BUILD,

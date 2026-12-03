@@ -50,4 +50,14 @@ public class BotEnragementStateConfig {
         setEnrageUpKills(enrageUpKills);
         return this;
     }
+
+    /**
+     * See {@link BotConfig#movedBy}
+     */
+    public BotEnragementStateConfig movedBy(com.btxtech.shared.datatypes.DecimalPosition delta) {
+        return new BotEnragementStateConfig()
+                .name(name)
+                .enrageUpKills(enrageUpKills)
+                .botItems(botItems != null ? botItems.stream().map(item -> item.movedBy(delta)).collect(java.util.stream.Collectors.toList()) : null);
+    }
 }

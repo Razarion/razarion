@@ -20,6 +20,7 @@ import com.btxtech.shared.gameengine.planet.SyncService;
 import com.btxtech.shared.gameengine.planet.bot.BotEnragementState;
 import com.btxtech.shared.gameengine.planet.bot.BotItemContainer;
 import com.btxtech.shared.gameengine.planet.bot.BotRunner;
+import com.btxtech.shared.gameengine.planet.bot.BotCampSpawner;
 import com.btxtech.shared.gameengine.planet.bot.BotService;
 import com.btxtech.shared.gameengine.planet.bot.BotSyncBaseItem;
 import com.btxtech.shared.gameengine.planet.bot.IntruderHandler;
@@ -123,8 +124,17 @@ public class GameEngineConfiguration {
     }
 
     @Bean
-    public BotService botService(jakarta.inject.Provider<BotRunner> botRunnerInstance) {
-        return new BotService(botRunnerInstance::get);
+    public BotService botService(jakarta.inject.Provider<BotRunner> botRunnerInstance,
+                                 jakarta.inject.Provider<BotCampSpawner> botCampSpawner) {
+        return new BotService(botRunnerInstance::get, botCampSpawner::get);
+    }
+
+    @Bean
+    public BotCampSpawner botCampSpawner(jakarta.inject.Provider<BotService> botService,
+                                         jakarta.inject.Provider<SyncItemContainerServiceImpl> syncItemContainerService,
+                                         ItemTypeService itemTypeService,
+                                         SimpleExecutorService simpleExecutorService) {
+        return new BotCampSpawner(botService::get, syncItemContainerService::get, itemTypeService, simpleExecutorService);
     }
 
     @Bean

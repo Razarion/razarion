@@ -2,7 +2,6 @@ package com.btxtech.uiservice.control;
 
 import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.datatypes.Index;
-import com.btxtech.shared.dto.AbstractBotCommandConfig;
 import com.btxtech.shared.dto.BoxItemPosition;
 import com.btxtech.shared.dto.ColdGameUiContext;
 import com.btxtech.shared.dto.ResourceItemPosition;
@@ -12,7 +11,6 @@ import com.btxtech.shared.gameengine.datatypes.BoxContent;
 import com.btxtech.shared.gameengine.datatypes.GameEngineMode;
 import com.btxtech.shared.gameengine.datatypes.config.PlanetConfig;
 import com.btxtech.shared.gameengine.datatypes.config.QuestConfig;
-import com.btxtech.shared.gameengine.datatypes.config.bot.BotConfig;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BaseItemType;
 import com.btxtech.shared.gameengine.datatypes.packets.QuestProgressInfo;
 import com.btxtech.shared.gameengine.datatypes.workerdto.IntIntMap;
@@ -164,14 +162,6 @@ import java.util.logging.Logger;
         this.terrainUiService.setPlanetConfig(planetConfig);
         this.deferredStartup = deferredStartup;
         sendToWorker(GameEngineControlPackage.Command.INITIALIZE_WARM, planetConfig, userUiService.getUserContext(), gameEngineMode, boot.get().getGameSessionUuid());
-    }
-
-    void startBots(List<BotConfig> botConfigs) {
-        sendToWorker(GameEngineControlPackage.Command.START_BOTS, botConfigs);
-    }
-
-    void executeBotCommands(List<? extends AbstractBotCommandConfig> botCommandConfigs) {
-        sendToWorker(GameEngineControlPackage.Command.EXECUTE_BOT_COMMANDS, botCommandConfigs);
     }
 
     void createResources(List<ResourceItemPosition> resourceItemTypePositions) {

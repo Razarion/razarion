@@ -59,30 +59,32 @@ export class PolygonVisualization {
             if (this.placeConfigComponent.placeConfig?.polygon2D?.corners && this.placeConfigComponent.placeConfig.polygon2D.corners.length > 2) {
               if (this.vertexAddMode) {
                 let polygon = PlaceConfigComponent.toVertex2Array(this.placeConfigComponent.placeConfig.polygon2D.corners);
-                PolygonVisualization.addPointToPolygon(new Vector2(pickingInfo.pickedPoint!.x, pickingInfo.pickedPoint!.z), polygon);
+                PolygonVisualization.addPointToPolygon(new Vector2(pickingInfo.pickedPoint!.x - this.placeConfigComponent.originX, pickingInfo.pickedPoint!.z - this.placeConfigComponent.originY), polygon);
                 this.placeConfigComponent.placeConfig.polygon2D.corners = PlaceConfigComponent.toArray2Vertex(polygon);
                 if (this.polygonMarker) {
                   this.polygonMarker.dispose();
                 }
               }
             } else {
+              const px = pickingInfo.pickedPoint!.x - this.placeConfigComponent.originX;
+              const pz = pickingInfo.pickedPoint!.z - this.placeConfigComponent.originY;
               this.placeConfigComponent.placeConfig!.polygon2D = { corners: [], lines: [] };
               this.placeConfigComponent.placeConfig!.polygon2D!.corners = [
                 {
-                  x: pickingInfo.pickedPoint!.x - PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH,
-                  y: pickingInfo.pickedPoint!.z - PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH
+                  x: px - PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH,
+                  y: pz - PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH
                 },
                 {
-                  x: pickingInfo.pickedPoint!.x + PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH,
-                  y: pickingInfo.pickedPoint!.z - PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH
+                  x: px + PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH,
+                  y: pz - PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH
                 },
                 {
-                  x: pickingInfo.pickedPoint!.x + PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH,
-                  y: pickingInfo.pickedPoint!.z + PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH
+                  x: px + PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH,
+                  y: pz + PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH
                 },
                 {
-                  x: pickingInfo.pickedPoint!.x - PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH,
-                  y: pickingInfo.pickedPoint!.z + PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH
+                  x: px - PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH,
+                  y: pz + PlaceConfigComponent.NEW_POLYGON_HALF_LENGTH
                 }
               ];
             }
@@ -142,7 +144,8 @@ export class PolygonVisualization {
   }
 
   private setupPolygonMesh() {
-    let polygon = PlaceConfigComponent.toVertex2Array(this.placeConfigComponent.placeConfig!.polygon2D!.corners);
+    let polygon = PlaceConfigComponent.toVertex2Array(this.placeConfigComponent.placeConfig!.polygon2D!.corners)
+      .map(v => new Vector2(v.x + this.placeConfigComponent.originX, v.y + this.placeConfigComponent.originY));
     // Must be called before dispose because it triggers an observable call due to matrix change
     let height = this.placeConfigComponent.heightOverride != null
       ? this.placeConfigComponent.heightOverride
@@ -173,7 +176,7 @@ export class PolygonVisualization {
     for (let i = 0; i < this.placeConfigComponent.placeConfig!.polygon2D!.corners.length; i++) {
       this.draggableCorners.push(new DraggableCorner(this.renderService, this.placeConfigComponent!.placeConfig!.polygon2D!.corners!, i, () => {
         this.setupPolygonMesh();
-      }, this.placeConfigComponent.heightOverride));
+      }, this.placeConfigComponent.heightOverride, this.placeConfigComponent.originX, this.placeConfigComponent.originY));
     }
   }
 
@@ -193,7 +196,7 @@ class DraggableCorner {
   private readonly planeDragGizmo;
   public readonly box;
 
-  constructor(renderService: BabylonRenderServiceAccessImpl, corners: DecimalPosition[], public readonly index: number, onChange: () => any, heightOverride: number | null = null) {
+  constructor(renderService: BabylonRenderServiceAccessImpl, corners: DecimalPosition[], public readonly index: number, onChange: () => any, heightOverride: number | null = null, originX: number = 0, originY: number = 0) {
     if (!DraggableCorner.cornerDiscMaterial) {
       DraggableCorner.cornerDiscMaterial = new SimpleMaterial(`Location marker disc`, renderService.getScene());
       DraggableCorner.cornerDiscMaterial.diffuseColor.r = 1;
@@ -203,9 +206,9 @@ class DraggableCorner {
     }
     this.box = MeshBuilder.CreateBox("Polygon editor corner", { size: 0.1 });
     this.box.material = DraggableCorner.cornerDiscMaterial;
-    this.box.position.x = corners[index].x;
-    this.box.position.y = heightOverride != null ? heightOverride : LocationVisualization.getHeightFromTerrain(corners[0].x, corners[0].y, renderService);
-    this.box.position.z = corners[index].y;
+    this.box.position.x = originX + corners[index].x;
+    this.box.position.y = heightOverride != null ? heightOverride : LocationVisualization.getHeightFromTerrain(originX + corners[0].x, originY + corners[0].y, renderService);
+    this.box.position.z = originY + corners[index].y;
 
     this.planeDragGizmo = new PlaneDragGizmo(new Vector3(0, 1, 0), new Color3(1, 0, 0));
     this.planeDragGizmo.attachedMesh = this.box;
@@ -216,8 +219,8 @@ class DraggableCorner {
 
 
     this.box.onAfterWorldMatrixUpdateObservable.add(() => {
-      corners[index].x = this.box.position.x;
-      corners[index].y = this.box.position.z;
+      corners[index].x = this.box.position.x - originX;
+      corners[index].y = this.box.position.z - originY;
       onChange();
     });
   }

@@ -6,7 +6,11 @@ import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
 import com.btxtech.shared.gameengine.datatypes.config.bot.BotConfig;
 import com.btxtech.shared.gameengine.datatypes.config.bot.BotEnragementStateConfig;
 import com.btxtech.shared.gameengine.planet.terrain.BotGroundSlopeBox;
+import com.btxtech.shared.gameengine.datatypes.config.bot.BotType;
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
@@ -47,6 +51,16 @@ public class BotConfigEntity extends BaseEntity {
     @OneToMany(orphanRemoval = true, cascade = CascadeType.ALL)
     @JoinColumn(name = "botConfig", nullable = false)
     private List<BotGroundSlopeBoxEntity> botGroundSlopeBoxEntities;
+    @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
+    private PlaceConfigEntity campRegion;
+    private Integer campCount;
+    // Null for the bots from before the type: an outpost. Length set, or Hibernate guesses one (PROD cut enums off).
+    @Enumerated(EnumType.STRING)
+    @Column(length = 16)
+    private BotType type;
+    private Double campClearance;
+    // Boxed: the column comes to a table with rows, a primitive would make it NOT NULL without a default.
+    private Boolean campMoveOn;
 
     public BotConfig toBotConfig() {
         PlaceConfig realm = null;
@@ -85,7 +99,12 @@ public class BotConfigEntity extends BaseEntity {
                 .noBoxDrop(noBoxDrop)
                 .groundBoxHeight(groundBoxHeight)
                 .groundBoxPositions(lazyInitPositions)
-                .botGroundSlopeBoxes(botGroundSlopeBoxes);
+                .botGroundSlopeBoxes(botGroundSlopeBoxes)
+                .campRegion(campRegion != null ? campRegion.toPlaceConfig() : null)
+                .campCount(campCount)
+                .type(type)
+                .campClearance(campClearance)
+                .campMoveOn(campMoveOn != null && campMoveOn);
     }
 
     public BotConfigEntity fromBotConfig(BotConfig botConfig) {
@@ -118,6 +137,16 @@ public class BotConfigEntity extends BaseEntity {
         }
         groundBoxEnabled = botConfig.isGroundBoxEnabled();
         noBoxDrop = botConfig.isNoBoxDrop();
+        if (botConfig.getCampRegion() != null) {
+            campRegion = new PlaceConfigEntity();
+            campRegion.fromPlaceConfig(botConfig.getCampRegion());
+        } else {
+            campRegion = null;
+        }
+        campCount = botConfig.getCampCount();
+        type = botConfig.getType();
+        campClearance = botConfig.getCampClearance();
+        campMoveOn = botConfig.isCampMoveOn();
         groundBoxHeight = botConfig.getGroundBoxHeight();
         if (groundBoxPositions == null) {
             groundBoxPositions = new ArrayList<>();
