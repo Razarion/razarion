@@ -743,6 +743,12 @@ export interface BabylonBaseItem extends BabylonItem {
   getBaseId(): number;
 
   setTurretAngle(turretAngle: number): void;
+
+  /** The unit went into a transporter: shows it and disposes the item. */
+  enterContainer(): void;
+
+  /** The unit, just created and positioned, came out of a transporter. */
+  leaveContainer(): void;
 }
 
 export interface BabylonResourceItem extends BabylonItem {

@@ -204,6 +204,50 @@ public class BaseItemUiServiceTest extends DaggerUiBaseIntegrationTest {
         Assert.assertEquals(2, renderer.getBabylonBaseItemMocks().size());
     }
 
+    @Test
+    public void containerTransferIsShown() {
+        ColdGameUiContext coldGameUiContext = FallbackConfig.coldGameUiControlConfig(null);
+        coldGameUiContext.setUserContext(new UserContext()
+                .userId("00001")
+                .unlockedItemLimit(Collections.emptyMap())
+                .levelId(1));
+        setupUiEnvironment(coldGameUiContext);
+        setupAlarmService();
+        createBase(coldGameUiContext.getUserContext().getUserId(), 21);
+        getTestUiServiceDagger().inputService().onViewFieldChanged(
+                400, 500,
+                700, 500,
+                700, 700,
+                400, 700);
+        BaseItemUiService baseItemUiService = getTestUiServiceDagger().baseItemUiService();
+        BabylonRenderServiceAccessMock renderer = getTestUiServiceDagger().babylonRenderServiceAccessMock();
+        NativeSyncBaseItemTickInfo info = tickInfo(1, 21, BUILDER_ITEM_TYPE_ID, 500, 600);
+        NativeSyncBaseItemTickInfo[] tick = {info};
+
+        baseItemUiService.updateSyncBaseItems(tick);
+        BabylonRenderServiceAccessMock.BabylonBaseItemMock loaded = renderer.getBabylonBaseItemMocks().get(0);
+        Assert.assertFalse(loaded.isLeftContainer()); // Came into view, not out of a transporter
+
+        info.contained = true;
+        baseItemUiService.updateSyncBaseItems(tick);
+        Assert.assertTrue(loaded.isEnteredContainer());
+        Assert.assertEquals(0, renderer.getBabylonBaseItemMocks().size());
+
+        info.contained = false;
+        baseItemUiService.updateSyncBaseItems(tick);
+        Assert.assertTrue(renderer.getBabylonBaseItemMocks().get(0).isLeftContainer());
+
+        // Unloaded out of view, then scrolled into view
+        info.contained = true;
+        baseItemUiService.updateSyncBaseItems(tick);
+        info.contained = false;
+        info.x = 2000;
+        baseItemUiService.updateSyncBaseItems(tick);
+        info.x = 500;
+        baseItemUiService.updateSyncBaseItems(tick);
+        Assert.assertFalse(renderer.getBabylonBaseItemMocks().get(0).isLeftContainer());
+    }
+
     private NativeSyncBaseItemTickInfo tickInfo(int id, int baseId, int itemTypeId, double x, double y) {
         NativeSyncBaseItemTickInfo info = new NativeSyncBaseItemTickInfo();
         info.id = id;

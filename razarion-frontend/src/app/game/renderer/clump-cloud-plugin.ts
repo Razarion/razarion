@@ -5,6 +5,8 @@ import {CLOUD, cloudTime} from "./cloud-shadow";
 
 /** Share of a lit surface's brightness that is sun, as for the asphalt (cloud-shadow-node.ts, SUN_SHARE). */
 const SUN_SHARE = 0.8;
+/** How much of the sun's shadow (units, buildings) falls on the clump's whole light: as dark as on the lawn. */
+const SHADOW_SHARE = 0.65;
 
 /**
  * The drifting cloud shadows on the grass clumps (grass-clumps.ts, earth-clumps.ts). Without them a
@@ -12,6 +14,10 @@ const SUN_SHARE = 0.8;
  * into the lawn, in a cloud's shadow they lit up as bright specks.
  * The same two octaves of noise as the ground's cloudShadeNode and the sprites' cloudSunShade, worked
  * out once per clump at its foot in the vertex shader - a clump is far smaller than a cloud's edge.
+ *
+ * And the shadows of units and buildings: those take away the sun only, but most of a clump's light is the
+ * environment's, which the lawn does not have. A clump in a shadow went 8 % darker, the lawn under it 39 %,
+ * and the bright clumps hid the shadow. So the shadow dims the whole clump; in the sun nothing changes.
  */
 export class ClumpCloudPlugin extends MaterialPluginBase {
   constructor(material: Material) {
@@ -74,6 +80,10 @@ export class ClumpCloudPlugin extends MaterialPluginBase {
         CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
           #ifdef CLUMPCLOUD
             finalColor.rgb *= vClumpCloud;
+            #ifdef SHADOWS
+              // aggShadow is the mean over all lights, and only the sun casts shadows: the others count 1
+              finalColor.rgb *= mix(1.0, clamp(1.0 - (1.0 - aggShadow) * numLights, 0.0, 1.0), ${f(SHADOW_SHARE)});
+            #endif
           #endif
         `,
       };

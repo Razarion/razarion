@@ -30,6 +30,7 @@ import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {Node} from "@babylonjs/core/node";
 import {Sprite} from "@babylonjs/core/Sprites/sprite";
 import {SpriteManager} from "@babylonjs/core/Sprites/spriteManager";
+import {receiveSunShadow} from "./sprite-shadow";
 import {buildGroundMaterial} from "./ground-material";
 import {buildBotGroundTopMaterial} from "./bot-ground-top-material";
 import {buildBotGroundSideMaterial} from "./bot-ground-side-material";
@@ -1571,6 +1572,8 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
       [TerrainZone.BEACH]: new SpriteManager("beachSprites", "sprites_beach_4x4.png", capacity[TerrainZone.BEACH], BabylonTerrainTileImpl.SPRITE_CELL_SIZE, scene),
       [TerrainZone.UNDERWATER]: new SpriteManager("underwaterSprites", "sprites_underwater_4x4.png", capacity[TerrainZone.UNDERWATER], BabylonTerrainTileImpl.SPRITE_CELL_SIZE, scene),
     };
+
+    Object.values(spriteManagers).forEach(manager => receiveSunShadow(manager, scene));
 
     // Track for dispose / active-state toggling. Sprite managers auto-register in
     // scene.spriteManagers on construction; if the tile is currently inactive (was scrolled out

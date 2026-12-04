@@ -26,6 +26,7 @@ import {VectorMergerBlock} from "@babylonjs/core/Materials/Node/Blocks/vectorMer
 import type {NodeMaterialConnectionPoint} from "@babylonjs/core/Materials/Node/nodeMaterialBlockConnectionPoint";
 import {PBRMaterial} from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import {cloudShadeNode, cloudTimeInput} from "./cloud-shadow-node";
+import {sunShadowNode} from "./sun-shadow-node";
 import {terrainLight} from "./terrain-light";
 import {Showcase} from "./showcase";
 
@@ -258,12 +259,21 @@ function buildRockMaterial(scene: Scene, original: Material): NodeMaterial {
   floatInput("gloss power exp", 4).output.connectTo(gloss.power);
 
   const time = cloudTimeInput(scene, mat, "RockTime");
+  // What clouds and the shadows of units, buildings and other rocks leave of the sun
+  let sunShade = cloudShadeNode(worldXZ.xy, time.output);
+  const shadow = sunShadowNode(scene, worldPos.output);
+  if (shadow) {
+    const shaded = new MultiplyBlock("cloud and sun shadow");
+    sunShade.connectTo(shaded.left);
+    shadow.connectTo(shaded.right);
+    sunShade = shaded.output;
+  }
   const lighting = terrainLight({
     worldPosition: worldPos.output, cameraPosition: cameraPosition.output, litNormal: perturbNormal.output,
     normalY: worldNormalSplit.y, diffuse: surface.color,
     specular: color3Input("Specular color mountain", ROCK.SPECULAR[0], ROCK.SPECULAR[1], ROCK.SPECULAR[2]).output,
     glossiness: gloss.output, glossPower: floatInput("Gloss power", 512).output,
-    skyVisibility, cloudShade: cloudShadeNode(worldXZ.xy, time.output),
+    skyVisibility, cloudShade: sunShade,
   });
 
   const fragmentOutput = new FragmentOutputBlock("FragmentOutput");

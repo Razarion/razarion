@@ -372,6 +372,16 @@ public class JsBabylonRenderServiceAccess implements BabylonRenderServiceAccess 
         }
 
         @Override
+        public void enterContainer() {
+            callMethod0(js, "enterContainer");
+        }
+
+        @Override
+        public void leaveContainer() {
+            callMethod0(js, "leaveContainer");
+        }
+
+        @Override
         public void updateUserName(String userName) {
             callMethod1S(js, "updateUserName", userName);
         }

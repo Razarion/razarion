@@ -10,11 +10,14 @@ import {BabylonRenderServiceAccessImpl, RazarionMetadata} from './babylon-render
 import type {Nullable} from '@babylonjs/core/types';
 import {ParticleSystemEntity} from '../../generated/razarion-share';
 import type {Animatable} from '@babylonjs/core/Animations/animatable.core';
+import {WheelRoller} from './wheel-roller';
+import {WheelContact} from './drive-tracks';
 
 export type BuildAnimationPhase = 'intro' | 'loop' | 'outro' | 'progress';
 
 export class RenderObject {
   private model3D!: TransformNode;
+  private wheelRoller: WheelRoller | null = null;
   private effectsActive = true;
   private buildAnimationActive = false;
   private allEffectAnimations: { original: Node, animation: Node }[] = [];
@@ -42,6 +45,19 @@ export class RenderObject {
 
   getModel3D(): TransformNode {
     return this.model3D;
+  }
+
+  /** Turns the wheels, if the model has any, for the metres driven (negative = backwards). */
+  rollWheels(distance: number) {
+    this.getWheelRoller().roll(distance);
+  }
+
+  getRearWheelContacts(): WheelContact[] {
+    return this.getWheelRoller().rearContacts();
+  }
+
+  private getWheelRoller(): WheelRoller {
+    return this.wheelRoller ??= new WheelRoller(this.model3D);
   }
 
   setRotation(rotation3D: Vector3) {

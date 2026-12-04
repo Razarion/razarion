@@ -68,6 +68,8 @@ public class BaseItemUiService {
     static final long CREATE_BUDGET_MILLIS = 8;
     LongSupplier createClock = System::currentTimeMillis;
     private final Set<Integer> outOfViewItemIds = new HashSet<>();
+    /** Units in a transporter, and those just out of it that are not built yet (CREATE_BUDGET_MILLIS). */
+    private final Set<Integer> insideContainerItemIds = new HashSet<>();
     private final ItemTypeService itemTypeService;
     private final Provider<GameUiControl> gameUiControl;
     private final MainCockpitService cockpitService;
@@ -116,6 +118,7 @@ public class BaseItemUiService {
         nativeSyncBaseItemTickInfos = new NativeSyncBaseItemTickInfo[0];
         babylonBaseItems.clear();
         outOfViewItemIds.clear();
+        insideContainerItemIds.clear();
         syncBaseItemSetPositionMonitor = null;
     }
 
@@ -187,6 +190,7 @@ public class BaseItemUiService {
                             && syncBaseItemSetPositionMonitor.isBotIdAllowed(botIdOfBase(nativeSyncBaseItemTickInfo.baseId))) {
                         syncBaseItemSetPositionMonitor.setInvisibleSyncBaseItemTickInfo(position2d, baseItemType, viewFiledCenter);
                     }
+                    insideContainerItemIds.remove(nativeSyncBaseItemTickInfo.id); // Unloaded unseen
                     continue;
                 }
                 // Alive
@@ -212,6 +216,9 @@ public class BaseItemUiService {
                     babylonBaseItems.put(nativeSyncBaseItemTickInfo.id, babylonBaseItem);
                     babylonBaseItem.setPosition(position3d);
                     babylonBaseItem.setAngle(nativeSyncBaseItemTickInfo.angle);
+                    if (insideContainerItemIds.remove(nativeSyncBaseItemTickInfo.id)) {
+                        babylonBaseItem.leaveContainer();
+                    }
                     if (syncBaseItemSetPositionMonitor != null && isMyEnemy(nativeSyncBaseItemTickInfo)
                             && syncBaseItemSetPositionMonitor.isBotIdAllowed(botIdOfBase(nativeSyncBaseItemTickInfo.baseId))) {
                         syncBaseItemSetPositionMonitor.addVisible(babylonBaseItem);
@@ -262,10 +269,14 @@ public class BaseItemUiService {
             if (aliveItemIds.contains(id) && !containedItemIds.contains(id)) {
                 toRemove.removeFromView();
                 outOfViewItemIds.add(id);
+            } else if (containedItemIds.contains(id)) {
+                toRemove.enterContainer();
             } else {
                 toRemove.dispose();
             }
         });
+        insideContainerItemIds.retainAll(aliveItemIds);
+        insideContainerItemIds.addAll(containedItemIds);
         outOfViewItemIds.removeIf(id -> {
             if (babylonBaseItems.containsKey(id)) {
                 return true; // Back in view

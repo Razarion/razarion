@@ -30,4 +30,10 @@ public interface BabylonBaseItem extends BabylonItem {
     int getBaseId();
 
     void setTurretAngle(double turretAngle);
+
+    /** The unit went into a transporter: shows it and disposes the item. */
+    void enterContainer();
+
+    /** The unit, just created and positioned, came out of a transporter. */
+    void leaveContainer();
 }

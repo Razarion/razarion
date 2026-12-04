@@ -395,6 +395,10 @@ export class BabylonItemImpl implements BabylonItem {
     } catch (e) {
       BabylonItemImpl.reportDisposeFailure(this.itemType.getInternalName(), this.id, e);
     }
+    this.disposeRenderObject();
+  }
+
+  protected disposeRenderObject(): void {
     this.renderObject.removeAllShadowCasters(this.rendererService)
     this.rendererService.getScene().removeTransformNode(this.renderObject.getModel3D());
     this.renderObject.dispose();

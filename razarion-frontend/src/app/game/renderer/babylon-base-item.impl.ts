@@ -6,7 +6,6 @@ import {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {ParticleSystem} from "@babylonjs/core/Particles/particleSystem";
-import {UtilityLayerRenderer} from "@babylonjs/core/Rendering/utilityLayerRenderer";
 import {Scene} from "@babylonjs/core/scene";
 import {
   BabylonBaseItem,
@@ -40,8 +39,11 @@ import {BabylonWreckage} from "./babylon-wreckage";
 import {BabylonDamageEffect} from "./babylon-damage-effect";
 import {RenderObject} from "./render-object";
 import {ShipWakeRenderer} from "./ship-wake-renderer";
+import {DriveDust} from "./drive-dust";
+import {DriveTracks, TrackTrail} from "./drive-tracks";
 import {BabylonGroundDecal} from "./babylon-ground-decal";
 import {BowWaveHalo} from "./bow-wave-halo";
+import {ContainerTransfer} from "./container-transfer";
 import {renderBuildLoop, renderDriveLoop, renderServo} from "./procedural-sounds";
 
 // Unit sound levels, relative to the weapon sounds (0.8-1.0).
@@ -63,6 +65,8 @@ const DRIVE_MAX_TICK_DISTANCE = 8;
 const DRIVE_HOLD_MS = 400;
 // Turning on the spot faster than this (radians per second, ~6°/s) runs the engine too.
 const DRIVE_MIN_TURN_RATE = 0.1;
+// A puff of dust every so many metres driven.
+const DUST_SPACING_M = 0.45;
 // Engine pitch while turning on the spot: a slow drive.
 const TURN_ENGINE_PITCH = 0.9;
 import {Subscription} from 'rxjs';
@@ -101,7 +105,6 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
   private buildup: number | null = null;
   private progress: number = 0;
   private idle = false;
-  private readonly utilLayer: UtilityLayerRenderer;
   private position3D: Vector3 | null = null;
   private oldPosition3D: Vector3 | null = null;
   private lastPositionUpdateTime: number | null = null;
@@ -139,6 +142,10 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
   private factoryRallyPointGameX: number | null = null;
   private factoryRallyPointGameZ: number | null = null;
   private wakeRenderer: ShipWakeRenderer | null = null;
+  // Land units only: the dust behind them, and the metres driven since the last puff.
+  private driveDust: DriveDust | null = null;
+  private dustDistance = 0;
+  private trackTrail: TrackTrail | null = null;
   // Bow-wave foam halo for non-movable water units (e.g. dockyards).
   // Movable water units get their halo via ShipWakeRenderer instead. Created
   // lazily on first setPosition so it doesn't briefly flash at world origin.
@@ -146,6 +153,10 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
   // Ground plate for buildings whose type has a ground decal radius (e.g. bot extractors); created lazily in setPosition.
   private groundDecal: BabylonGroundDecal | null = null;
   private nameVisibilitySubscription: Subscription | null = null;
+  /** Set while this unit, just unloaded, is on its way from the transporter to the ground. */
+  private unloading: ContainerTransfer | null = null;
+  /** The transporter that takes the model in once the item is disposed. */
+  private loadingInto: BabylonBaseItemImpl | null = null;
   // Drive sound: on while position updates keep coming faster than DRIVE_MIN_SPEED.
   private driveSoundUntil = 0;
   private driveSoundActive = false;
@@ -178,12 +189,13 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
     this.baseId = baseId;
     this.updateItemCursor();
 
-    this.utilLayer = new UtilityLayerRenderer(rendererService.getScene());
-
     if (baseItemType.getPhysicalAreaConfig().fulfilledMovable()) {
       rendererService.addInterpolationListener(this);
       if (this.isWaterUnit()) {
         this.wakeRenderer = new ShipWakeRenderer(rendererService.getScene());
+      } else {
+        this.driveDust = DriveDust.get(rendererService.getScene());
+        this.trackTrail = new TrackTrail(DriveTracks.get(rendererService.getScene()));
       }
     }
     // BowWaveHalo for non-movable water units is created lazily in setPosition.
@@ -321,7 +333,52 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
 
       setTurretAngle(turretAngle: number): void {
       }
+
+      enterContainer(): void {
+      }
+
+      leaveContainer(): void {
+      }
     }
+  }
+
+  enterContainer(): void {
+    this.loadingInto = this.rendererService.findContainerOf(this);
+    this.dispose();
+  }
+
+  leaveContainer(): void {
+    const transporter = this.rendererService.findContainerOf(this);
+    if (!transporter) {
+      return;
+    }
+    this.unloading = new ContainerTransfer(this.rendererService.getScene(), this.getRenderObject().getModel3D(),
+      transporter.getRenderObject().getModel3D(), this.getRadius(), 'unload', () => {
+        this.unloading = null;
+        this.raiseLandingDust();
+      });
+  }
+
+  private raiseLandingDust(): void {
+    const position = this.getContainer().position;
+    const radius = this.getRadius();
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      this.driveDust?.puff(position.x + Math.sin(angle) * radius, position.y + 0.2, position.z + Math.cos(angle) * radius);
+    }
+  }
+
+  /** The item is gone for the game, but a unit that went into a transporter is still seen going in. */
+  protected override disposeRenderObject(): void {
+    if (!this.loadingInto) {
+      super.disposeRenderObject();
+      return;
+    }
+    const renderObject = this.getRenderObject();
+    renderObject.setActionManager(null);
+    renderObject.getModel3D().getChildMeshes().forEach(mesh => mesh.isPickable = false);
+    new ContainerTransfer(this.rendererService.getScene(), renderObject.getModel3D(),
+      this.loadingInto.getRenderObject().getModel3D(), this.getRadius(), 'load', () => super.disposeRenderObject());
   }
 
   override dispose() {
@@ -386,6 +443,8 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
     this.rendererService.babylonAudioService.releaseLoop(this.soundKey('build'));
     this.rendererService.babylonAudioService.releaseLoop(this.soundKey('harvest'));
     this.driveSoundActive = false;
+    this.unloading?.cancel();
+    this.unloading = null;
     this.wakeRenderer?.dispose();
     this.wakeRenderer = null;
     this.bowHalo?.dispose();
@@ -1328,7 +1387,53 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
       {bufferKey: `drive-${variant}`, render: () => renderDriveLoop(variant)}, DRIVE_LOOP_VOLUME, speedPitch * this.sizePitch());
   }
 
+  /** Turns the wheels and raises dust for the way driven since the last frame. */
+  private showDriving(dust: DriveDust, position: Vector3, dx: number, dz: number): void {
+    if (dx === 0 && dz === 0) {
+      return;
+    }
+    const yaw = this.getContainer().rotation.y;
+    const forwardX = Math.sin(yaw);
+    const forwardZ = Math.cos(yaw);
+    const distance = dx * forwardX + dz * forwardZ;
+    this.getRenderObject().rollWheels(distance);
+    this.trackTrail?.update(this.getRenderObject().getRearWheelContacts());
+
+    if (!this.isDustDue(dust, Math.abs(distance))) {
+      return;
+    }
+    const back = this.baseItemType.getPhysicalAreaConfig().getRadius() * 0.9 * Math.sign(distance);
+    const side = (Math.random() - 0.5) * 0.8;
+    dust.puff(position.x - forwardX * back + forwardZ * side, position.y + 0.2, position.z - forwardZ * back - forwardX * side);
+  }
+
+  /** Turning on the spot raises dust too, all around: the wheels scrape wherever they stand. */
+  private showTurning(dust: DriveDust, yawDelta: number): void {
+    const radius = this.baseItemType.getPhysicalAreaConfig().getRadius();
+    if (yawDelta === 0) {
+      return;
+    }
+    this.trackTrail?.update(this.getRenderObject().getRearWheelContacts());
+    if (!this.isDustDue(dust, Math.abs(yawDelta) * radius)) {
+      return;
+    }
+    const position = this.getContainer().position;
+    const angle = Math.random() * 2 * Math.PI;
+    dust.puff(position.x + Math.sin(angle) * radius * 0.8, position.y + 0.2, position.z + Math.cos(angle) * radius * 0.8);
+  }
+
+  /** Counts the metres the wheels went over the ground; true when the next puff is due. */
+  private isDustDue(dust: DriveDust, metres: number): boolean {
+    this.dustDistance += metres;
+    if (this.dustDistance < (dust.isCrowded() ? 3 * DUST_SPACING_M : DUST_SPACING_M)) {
+      return false;
+    }
+    this.dustDistance = 0;
+    return true;
+  }
+
   interpolate(date: number): void {
+    let driving = false;
     if (this.driveSoundActive && date > this.driveSoundUntil) {
       this.driveSoundActive = false;
       this.rendererService.babylonAudioService.releaseLoop(this.soundKey('drive'));
@@ -1348,7 +1453,17 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
           BabylonBaseItemImpl.tickPacer.recordUnitFrame(false);
         }
       }
-      this.getContainer().position = Vector3.Lerp(this.oldPosition3D, this.position3D, t);
+      const before = this.getContainer().position;
+      const position = Vector3.Lerp(this.oldPosition3D, this.position3D, t);
+      this.getContainer().position = position;
+      if (this.driveDust) {
+        const dx = position.x - before.x;
+        const dz = position.z - before.z;
+        driving = dx * dx + dz * dz > 1e-6;
+        if (!this.unloading) {
+          this.showDriving(this.driveDust, position, dx, dz);
+        }
+      }
     }
 
     if (this.lastRotationUpdateTime !== null && this.rotation3D !== null && this.oldRotation3D !== null) {
@@ -1356,11 +1471,17 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
       if (t > 1) {
         t = 1;
       }
+      const yawBefore = this.getContainer().rotation.y;
       this.getContainer().rotation = new Vector3(
         BabylonBaseItemImpl.interpolateAngleRadians(this.oldRotation3D.x, this.rotation3D.x, t),
         BabylonBaseItemImpl.interpolateAngleRadians(this.oldRotation3D.y, this.rotation3D.y, t),
         BabylonBaseItemImpl.interpolateAngleRadians(this.oldRotation3D.z, this.rotation3D.z, t)
       );
+      if (this.driveDust && !driving && !this.unloading) {
+        // The short way round: the yaw jumps by a full turn at +-180 degrees
+        const yawDelta = this.getContainer().rotation.y - yawBefore;
+        this.showTurning(this.driveDust, Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta)));
+      }
     }
 
     // Wave-bobbing: applied AFTER position/rotation interpolation so the
@@ -1523,6 +1644,9 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
    * no fixing up.
    */
   protected override onRenderObjectReplaced(): void {
+    // It moved the placeholder; the model is put where the unit stands
+    this.unloading?.cancel();
+    this.unloading = null;
     if (this.nameBlock) {
       this.nameBlock.linkWithMesh(this.getContainer());
     }

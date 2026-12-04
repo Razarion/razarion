@@ -361,9 +361,9 @@ export class BabylonModelService {
         } else if (!wind && m.material) {
           // Everything that does not sway is rock: the cliffs' stone and light on it (rock-material.ts),
           // and the cliffs' sun. The sun lights only the meshes on its list (the ground's), so the rocks
-          // had sky light alone - no lit and shaded side - beside a cliff that has one. They cast shadows
-          // but take none: the sun's exponential shadow map is tuned for the ground, and a rock reading its
-          // own depth from it shadowed itself all over.
+          // had sky light alone - no lit and shaded side - beside a cliff that has one. Babylon's
+          // own shadows stay off: the sun's exponential shadow map is tuned for the ground, and a rock reading
+          // its own depth from it shadowed itself all over. The rock material reads it itself (sun-shadow-node.ts).
           const sun = this.renderer?.directionalLight;
           if (sun && !sun.includedOnlyMeshes.includes(m)) {
             sun.includedOnlyMeshes.push(m);

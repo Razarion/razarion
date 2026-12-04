@@ -150,6 +150,8 @@ public class BabylonRenderServiceAccessMock implements BabylonRenderServiceAcces
         private final Diplomacy diplomacy;
         private final Consumer<BabylonBaseItemMock> onDisposeCallback;
         private boolean disposed;
+        private boolean enteredContainer;
+        private boolean leftContainer;
         private boolean select;
         private boolean hover;
         private Vertex position;
@@ -281,6 +283,25 @@ public class BabylonRenderServiceAccessMock implements BabylonRenderServiceAcces
         @Override
         public void onExplode() {
 
+        }
+
+        @Override
+        public void enterContainer() {
+            enteredContainer = true;
+            dispose();
+        }
+
+        @Override
+        public void leaveContainer() {
+            leftContainer = true;
+        }
+
+        public boolean isEnteredContainer() {
+            return enteredContainer;
+        }
+
+        public boolean isLeftContainer() {
+            return leftContainer;
         }
 
         @Override

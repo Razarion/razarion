@@ -110,6 +110,7 @@ import earcut from 'earcut';
 import {ViewField, ViewFieldListener} from './view-field';
 import {isTouchDevice, LONGEST_PROMPT_TEXT, promptAssemblyWidthPx, promptFitsAt} from './prompt-geometry';
 import {CombatTracker} from './combat-tracker';
+import {DriveDust} from './drive-dust';
 import {PlaceConfigComponent} from '../../editor/common/place-config/place-config.component';
 import {buildQuestPlaceVisualizationMaterial} from './quest-place-visualization-material';
 import {CommandTargetKind, CommandTargetMarker} from './command-target-marker';
@@ -2825,6 +2826,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   }
 
   private interpolateItemPositions(date: number) {
+    DriveDust.beginFrame();
     this.interpolationListeners.forEach(interpolationListener => interpolationListener.interpolate(date));
   }
 
@@ -3215,6 +3217,31 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     return this.babylonBaseItems.find(item => {
       return item.getId() === syncBaseItemTypeId;
     }) || null;
+  }
+
+  /** The transporter a unit goes into or comes out of: the nearest one in reach that takes it, null if none is in view. */
+  public findContainerOf(unit: BabylonBaseItemImpl): BabylonBaseItemImpl | null {
+    const position = unit.getPosition();
+    if (!position) {
+      return null;
+    }
+    let nearest: BabylonBaseItemImpl | null = null;
+    let nearestDistance = Infinity;
+    for (const item of this.babylonBaseItems) {
+      const containerType = item.getBaseItemType().getItemContainerType();
+      const itemPosition = item.getPosition();
+      if (!containerType || !itemPosition || item.getBaseId() !== unit.getBaseId()
+        || !containerType.isAbleToContain(unit.getBaseItemType().getId())) {
+        continue;
+      }
+      const distance = Math.hypot(itemPosition.getX() - position.getX(), itemPosition.getY() - position.getY());
+      // The range counts from edge to edge, and the unit may have been drawn a few metres behind
+      if (distance < nearestDistance && distance < containerType.getRange() + item.getRadius() + unit.getRadius() + 5) {
+        nearest = item;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
   }
 
   public getBabylonBaseItemByDiplomacyItemType(diplomacy: Diplomacy, itemTypeId: number): BabylonBaseItemImpl | null {
