@@ -8,12 +8,19 @@ import {UserService} from '../../auth/user.service';
 export type ProgressLinkResult = 'SENT' | 'INVALID_EMAIL' | 'TOO_MANY' | 'REGISTERED' | 'FAILED' | 'NOT_IN_GAME' | 'BUSY';
 
 /**
- * The level that comes with quest 400, the last one of level 9. Offered at level 9 - the first level
+ * The level that comes with quest 404, the last one of level 10. Offered at level 9 - the first level
  * off the noob island - the modal landed in the middle of quests 489/490/396, and 396 went from 85 to
- * 77 % from the day it came (2026-11-17); level 10 follows a finished chain of tasks instead.
+ * 77 % from the day it came (2026-11-17). At level 10 (from 2026-11-29) it came 45 s after the level-up,
+ * in the middle of quest 403 (kill a Spire): of 9 players who did not pass 403 2026-12-02..04, 7 got
+ * the offer there and 6 of them did nothing after it; level 10 was finished within 15 minutes by 12 of
+ * 32. Now it comes once level 10 is done, between two levels.
  */
-export const PROGRESS_OFFER_LEVEL = 10;
+export const PROGRESS_OFFER_LEVEL = 11;
+/** A page that opens on the level or later. */
 const OFFER_DELAY_MILLIS = 45000;
+/** Reaching the level: after the splash ("Quest passed", "Level up" and the next quest, 3 s). */
+const LEVEL_UP_DELAY_MILLIS = 3500;
+const BLOCKED_POLL_MILLIS = 500;
 const OFFERED_STORAGE_KEY = 'raz.progressSaveOffered';
 
 /**
@@ -31,6 +38,8 @@ export class ProgressSaveService {
   facebook = false;
   private offerTimer: ReturnType<typeof setTimeout> | null = null;
   private stateLoaded = false;
+  private lastLevel: number | null = null;
+  private blocked: () => boolean = () => false;
 
   constructor(private httpClient: HttpClient,
               private cockpitDisplayService: CockpitDisplayService,
@@ -77,20 +86,36 @@ export class ProgressSaveService {
     this.httpClient.post('/rest/progress/offered', null, {params: {where}}).subscribe({error: () => undefined});
   }
 
+  /** Whether the level-up splash or another splash covers the middle of the screen right now. */
+  setBlocked(blocked: () => boolean): void {
+    this.blocked = blocked;
+  }
+
   /**
-   * Once per browser, and only once there is something to lose: a while after level 10, so it does
-   * not land on top of the level-up splash.
+   * Once per browser, and only once there is something to lose. Reaching the level - quest 404 passed -
+   * the offer comes as soon as the level-up splash is gone, between two levels, where nothing is half
+   * done. A page that opens on that level or a later one offers it a while after loading.
    */
   onLevel(levelNumber: number): void {
+    const previous = this.lastLevel;
+    this.lastLevel = levelNumber;
     if (levelNumber < PROGRESS_OFFER_LEVEL || this.offerTimer || !this.applies || this.wasOffered()) {
       return;
     }
-    this.offerTimer = setTimeout(() => {
-      if (this.stateLoaded && !this.saved && !this.wasOffered() && !this.cockpitDisplayService.showSaveProgressDialog) {
-        this.markOffered();
-        this.open('LEVEL_' + levelNumber);
-      }
-    }, OFFER_DELAY_MILLIS);
+    const levelUp = previous !== null && levelNumber > previous;
+    this.offerTimer = setTimeout(() => this.offerWhenFree(levelNumber),
+      levelUp ? LEVEL_UP_DELAY_MILLIS : OFFER_DELAY_MILLIS);
+  }
+
+  private offerWhenFree(levelNumber: number): void {
+    if (this.blocked()) {
+      this.offerTimer = setTimeout(() => this.offerWhenFree(levelNumber), BLOCKED_POLL_MILLIS);
+      return;
+    }
+    if (this.stateLoaded && !this.saved && !this.wasOffered() && !this.cockpitDisplayService.showSaveProgressDialog) {
+      this.markOffered();
+      this.open('LEVEL_' + levelNumber);
+    }
   }
 
   /** Reads ?progress= left by the mail link, says how it went, and takes it off the address bar. */

@@ -22,7 +22,7 @@
 - [0. Live state (2026-12-02)](#0-live-state-2026-12-02)
   - [0.1 Quests L10–L20](#01-quests-l10l20)
   - [0.2 Bots](#02-bots)
-  - [0.3 Quest 412 at Spire camps (live 2026-12-02)](#03-quest-412-at-spire-camps-live-2026-12-02)
+  - [0.3 Quest 412 at Uplink camps (live 2026-12-02)](#03-quest-412-at-uplink-camps-live-2026-12-02)
   - [0.4 Level 11 asks for the unlocked Vipers (live 2026-12-02)](#04-level-11-asks-for-the-unlocked-vipers-live-2026-12-02)
   - [0.5 Unlock rhythm and house space (L11–L16, live 2026-12-02)](#05-unlock-rhythm-and-house-space-l11l16-live-2026-12-02)
 - [1. Concept & Pacing](#1-concept--pacing)
@@ -66,7 +66,7 @@ flowchart TB
     end
     subgraph L11["L11 · First Unlock"]
         direction LR
-        Q405[405 Unlock Vipers +3] --> Q419[419 Nine Vipers<br/>from L12] --> Q412[412 Kill 3 at the Spire camps] --> Q413[413 Pick up a box]
+        Q405[405 Unlock Vipers +3] --> Q419[419 Nine Vipers<br/>from L12] --> Q412[412 Kill 3 at the Uplink camps] --> Q413[413 Pick up a box]
     end
     subgraph L12["L12 · Second Round"]
         direction LR
@@ -134,11 +134,11 @@ Level ids: L10=279, L11=280, L12=281, L13=282, L14=283, L15=284, L16=285, L17=28
 | 404 | L10 | BOX_PICKED | 1 box | | 40 | → crystal for L11 | |
 | 405 | L11 | UNLOCKED | 1 unlock | | 30 | Viper +3 (1 crystal) | XP 40 → 30 |
 | 419 | L11 | SYNC_ITEM_CREATED | Viper ×9 (existing ones count) | | 30 | 5 + 9 = 14 / 20 | **moved from L12** (§0.4) |
-| 412 | L11 | SYNC_ITEM_KILLED | any 3 items | (Bot2) Spire camps | 30 | | **Spire camps** (§0.3) |
+| 412 | L11 | SYNC_ITEM_KILLED | any 3 items | (Bot2) Uplink camps | 30 | | **Uplink camps** (§0.3) |
 | 413 | L11 | BOX_PICKED | 1 box | | 30 | → crystal for L12 | XP 40 → 30 |
 | 417 | L12 | UNLOCKED | 1 unlock | | 30 | **Viper +3** (1 crystal), moved from L13 | was the House unlock |
 | new | L12 | SYNC_ITEM_CREATED | Viper ×12 (existing ones count) | | 30 | 5 + 12 = 17 / 20 | **new** |
-| new | L12 | SYNC_ITEM_KILLED | any 6 items | — (the Viper camps are next to the landing) | 60 | | **new** |
+| new | L12 | SYNC_ITEM_KILLED | any 6 items | — any enemy; the kills come from the Uplink camps and Spire outposts next to the landing (the Viper camps were removed 2026-12-04) | 60 | | **new** |
 | 421 | L13 | HARVEST | 5 Razarion | | 20 | | |
 | 423 | L13 | SYNC_ITEM_KILLED | (Bot2) Badger ×1 | (Bot2) Badger | 60 | | now with 12 Vipers |
 | 424 | L13 | BOX_PICKED | 1 box | | 40 | → crystal for L14 | |
@@ -174,8 +174,8 @@ Level ids: L10=279, L11=280, L12=281, L13=282, L14=283, L15=284, L16=285, L17=28
 |---|---|---|---|---|
 | (Bot2) Spire 1 | Spire | 242–282 / 380–420 | Builder, Factory, 2× (Bot1) Viper, 2× (Bot2) Spire | 403 (412 until §0.3 runs) |
 | (Bot2) Spire 2 | Spire | 90–130 / 382–422 | same | 403 (412 until §0.3 runs) |
-| (Bot2) Spire camps — *region bot (§0.3)* | Spire | 6 camps, centres 20–600 / 380–425, realm r24 | per camp: (Bot2) **Uplink**, 2× (Bot1) Tesla | 412 |
-| (Bot2) Viper camps — *region bot (§0.5)* | Viper camp | 4 camps, centres 20–600 / 375–430 (the strip of the Spire camps), realm r20 | per camp: 3× (Bot1) Viper (back after 60 s), clearance 15, moves on | target of the new L12 quest (which counts any kill) |
+| (Bot2) Uplink camps — *region bot (§0.3)* | Uplink (until 2026-12-04 "Spire") | 6 camps, centres 20–600 / 380–425, realm r24 | per camp: (Bot2) **Uplink**, 2× (Bot1) Tesla | 412 |
+| ~~(Bot2) Viper camps~~ — *removed 2026-12-04* (`drop-viper-camps.sql`, §0.5) | — | was 4 camps of 3 (Bot1) Vipers in the strip of the Uplink camps | — | — |
 | (Bot2) Badger | Old Badger | 108–236 / 988–1084 | (Bot2) Badger, 3× (Bot1) Refinery | 423 |
 | (Bot2) Water front | Water front | 410–480 / 1626–1745 | Builder, Factory, 2× Dockyard, 15× (Bot1) Hydra, 3× (Bot2) Badger | 436, 446 |
 | (Bot2) Water back | Water back | 636–684 / 1804–1868 | Builder, 3× (Bot1) Tesla, Factory, 5× (Bot1) Viper | 445, 446 |
@@ -189,11 +189,11 @@ Level ids: L10=279, L11=280, L12=281, L13=282, L14=283, L15=284, L16=285, L17=28
 
 All except the Messenger bot run `autoAttack` and stand on bot ground. How outposts and region bots work: [`../architecture/bots.md`](../architecture/bots.md).
 
-### 0.3 Quest 412 at Spire camps (live 2026-12-02)
+### 0.3 Quest 412 at Uplink camps (live 2026-12-02)
 
 **Problem:** Q412 ("kill 3", L11) is played at the two Spire outposts. Guards that players leave behind shot every Spire respawn at once, and units standing on a Spire's 2 m spot blocked its rebuild (~200 "Can not find free place" a day).
 
-**Change** (`razarion-server/docker/q412-spire-camps.sql`): a **region bot "(Bot2) Spire camps"** with **6 camps** in the lowland north of the river, camp centres **x 20–600, y 380–425** (between the factories of the players at Q412, y 340–370, and the plateau edge).
+**Change** (`razarion-server/docker/q412-spire-camps.sql`): a **region bot "(Bot2) Uplink camps"** with **6 camps** in the lowland north of the river (named "(Bot2) Spire camps" until 2026-12-04; the script file keeps the old name), camp centres **x 20–600, y 380–425** (between the factories of the players at Q412, y 340–370, and the plateau edge).
 - **Camp:** realm radius 24; 1× (Bot2) **Uplink** (25 HP, unarmed, no box drop) at the centre (re-pop 60 s) and one (Bot1) Tesla 8 m west and one 8 m east (re-pop 90 s; 14 m until 2026-12-02, moved closer so the camp reads as one guarded station - `spire-camps-teslas-closer.sql`). Created directly, no builder. Three targets — the three kills of the quest. 16 m apart with a reach of 15 m the Teslas mostly fight together: local fight test at 8 m, 9 Vipers (L11 has nine since Q419) empty a camp in 11 s losing 1, 6 Vipers lose 2.
 - **Why an Uplink and not the Spire:** with the Spire the camps looked like the Spire outposts, counted for Q403 (L10, any Spire) and Q462 (L18), and dropped a crystal box at every kill (dropBoxPossibility 1) - six camps that re-pop and move on would be an endless crystal source. The Uplink is a copy of the Spire with its own name and no drop; its 3D model is the node "Uplink" of the scene GLB (brief: [`../assets/uplink-model-brief.md`](../assets/uplink-model-brief.md)); it replaces the unused cannon turret "Tower1" in the GLB. **Rollout:** upload the GLB (texture resize 512, WebP default quality, Draco - 3.97 MB like the 3.90 MB of before; the modelling output was 30.9 MB uncompressed) and create its MODEL_3D row before q412-spire-camps.sql; after it, region-bot-ground-decals.sql gives the Uplink (and the Refinery of the garrison camps) a ground decal - camps have no bot ground.
 - **Clearance 15 m** (no camp where anybody's items stand) and **move on**: an emptied camp is set up anew elsewhere after 90 s.
@@ -230,8 +230,8 @@ All except the Messenger bot run `autoAttack` and stand on bot ground. How outpo
 
 | Level | Quests (XP) | Unlock (crystals) | House space, full army |
 |---|---|---|---|
-| L11 | 405 unlock (30) → 419 nine Vipers (30) → 412 kill 3 at the Spire camps (30) → 413 box (30) | Viper +3 (1, from box 404) | 5 + 9 = **14 / 20** |
-| L12 | 417 unlock (30) → **new: 12 Vipers** (30) → **new: kill X at a new region bot** (60) | Viper +3, **moved from L13** (1, from box 413) | 5 + 12 = **17 / 20** |
+| L11 | 405 unlock (30) → 419 nine Vipers (30) → 412 kill 3 at the Uplink camps (30) → 413 box (30) | Viper +3 (1, from box 404) | 5 + 9 = **14 / 20** |
+| L12 | 417 unlock (30) → **new: 12 Vipers** (30) → **new: kill 6** (60), at the Uplink camps or Spire outposts | Viper +3, **moved from L13** (1, from box 413) | 5 + 12 = **17 / 20** |
 | L13 | 421 harvest (20) → 423 kill the Badger (60) → 424 box (40) — unchanged | none | 17 / 20 |
 | L14 | **new: 2 unlocks** (20) → 418 House (20) → 435 six Hydras (20) → 436 sink 6 Hydras (40) → 437 harvest (20) | Hydra +3, **House moved from L12** (2) | 5 + 12 + Dockyard + 6 = 24 — **the wall**; with the House **24 / 25** |
 | L15 | 444 Badger → 445 kill 3 Teslas → 446 kill 10 — unchanged | Badger (2) | 25 / 25, full |
@@ -241,8 +241,10 @@ All except the Messenger bot run `autoAttack` and stand on bot ground. How outpo
 
 **What the player learns:** L11 and L12 are the same loop twice (box → crystal → unlock → more Vipers → a fight). In L14 the fleet does not fit any more — the House arrives as the answer, exactly where 72 % drop out today. L16 repeats the wall with the second Badger.
 
-**The new region bot of L12** (to design and fight-test locally, like the Spire camps of §0.3):
-- **Where:** in the strip of the Spire camps north of the landing (camp centres x 20–600, y 375–430), 50–150 m from the bases of L11/L12 players (x 0–400, y 300–400 on PROD); the spawner keeps the realms of both bots apart (10 of 10 camps placed in 6 warm restarts). A first try at y 660–740 behind the hills was 350 m away, and the way led through the Spire camps.
+> **Removed 2026-12-04** (`razarion-server/docker/drop-viper-camps.sql`, then restart bots). From 2026-12-02 to 12-04 the six players who passed quest 492 made 38 of their 41 kills at the Uplink camps and the Spire outposts and none at a Viper camp; the one who attacked a camp lost 4 units and did not finish. The camps stood in the strip of the Spire outposts (x 121 / 273, y ~400) and shot 16 units of 6 of 32 level-10 players on their way to the Spire of quest 403, and their realms took room the Uplink camps needed. Quest 492 counts any enemy item, so it needs no bot of its own. What was built:
+
+**The new region bot of L12** (to design and fight-test locally, like the Uplink camps of §0.3):
+- **Where:** in the strip of the Uplink camps north of the landing (camp centres x 20–600, y 375–430), 50–150 m from the bases of L11/L12 players (x 0–400, y 300–400 on PROD); the spawner keeps the realms of both bots apart (10 of 10 camps placed in 6 warm restarts). A first try at y 660–740 behind the hills was 350 m away, and the way led through the Uplink camps.
 - **What:** 4 camps of 3 (Bot1) Vipers each. A bot Viper has the player's 10 HP and the same damage (5 per second, range 10) - 12 player Vipers against 3 of them is a fight they win if they attack together.
 - **6 kills** = two camps. Camps **move on** when emptied, so nobody can camp them. Local fight test 2026-12-02: 10 Vipers ordered to attack together empty a camp in 8 s losing 1, the second camp costs 2 more. Sent in by the tip's 'go there' step one behind the other, without an attack order, 12 Vipers were lost against one camp - see *Open*.
 
@@ -250,7 +252,7 @@ All except the Messenger bot run `autoAttack` and stand on bot ground. How outpo
 - Planet house space 15 → 20. Phase 1 is not affected: its item limits cap the army at 12 units.
 - Unlocks move: Viper +3 L13 → L12, House L12 → L14, House +1 L17 → L16.
 - New quests: "12 Vipers" (L12), "kill X at the new bot" (L12), "2 unlocks" (L14), and the second House at L16; new XP in L12 and L14 (and L16).
-- The new region bot.
+- The new region bot (removed again 2026-12-04, see above).
 - **Players on the way** through L11–L16 have to be migrated, every in-between state worked through as for 419 (§0.4): XP earned under the old values, quests that move between levels.
 
 **Open:** the attack tip of the new L12 quest leads the group with 'go there' moves into the camp, where moving Vipers do not fire back - the attack order should come before the group enters the realm; whether L12 needs a box quest in front (the crystal of box 413 at the end of L11 should do).

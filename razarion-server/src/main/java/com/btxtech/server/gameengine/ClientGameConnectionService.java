@@ -286,14 +286,22 @@ public class ClientGameConnectionService extends TextWebSocketHandler {
             return;
         }
 
+        // Over a copy: a send that fails closes its socket on this very thread, and the close takes the
+        // connection out of the lists (the lock is reentrant). Iterating the lists themselves then threw
+        // a ConcurrentModificationException past the per-connection catch into the game engine - on PROD
+        // 2026-12-03 into createHumanBaseWithBaseItem, which dropped the new base and left its first unit
+        // without one, and from then on every planet backup failed on that unit. Still sent under the
+        // lock, so that the packets of two threads reach every client in one order as before.
         synchronized (gameConnections) {
-            gameConnections.values().forEach(connections -> connections.forEach(gameConnection -> {
+            List<ClientGameConnection> all = new ArrayList<>();
+            gameConnections.values().forEach(all::addAll);
+            for (ClientGameConnection gameConnection : all) {
                 try {
                     gameConnection.sendToClient(text);
                 } catch (Throwable throwable) {
                     logger.warn(throwable.getMessage(), throwable);
                 }
-            }));
+            }
         }
     }
 

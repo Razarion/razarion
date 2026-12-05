@@ -29,7 +29,7 @@ All camps of a region bot run under the **bot's id**, so a quest that names the 
 | `campClearance` | `null`: other items do not matter. A number: no item of anybody within the realm plus this many metres around a new camp |
 | `campMoveOn` | a camp whose items are all destroyed is set up anew elsewhere after the longest re-pop time of its items (at least 10 s). Off: the items come back where the camp stands |
 | `realm` | relative to 0/0, e.g. position 0/0 radius 20 |
-| item `place` | relative to 0/0, e.g. a Tesla at 0/5 radius 2 |
+| item `place` | relative to 0/0, e.g. a Tesla at 0/7 radius 1 |
 
 Ground boxes are not used by region bots (the editor hides them; `movedBy` switches them off).
 
@@ -52,6 +52,12 @@ in a simulation). A camp without a spot tries again every 30 s.
 
 Every camp logs `BotCampSpawner: camp of <internalName> (<id>) at <x/y>`; `no free spot for a camp of ...`
 means the region is too small for the camps, their realms and the other bots' realms.
+
+**Pitfall:** `itemsFit` checks every item of a camp on its own. Two fixed items whose places, with their
+play (place radius), can come closer than their two radii take each other's spot at random, and one of
+them never appears (`Can not find free place for BaseItemTypeId ...` every 3 s). Keep the distance of the
+place centres at least the sum of both item radii plus both place radii (garrison camps 2026-12-04: Refinery
+3.45 + Tesla 1.1 at 5 m with 2 m of play each failed; 7 m with 1 m each holds).
 
 **Layout rule of thumb:** camp centres + realm radius must stay clear of every other bot realm, also of
 other region bots - the bots start in id order and the first one takes the room. On the noob island the
@@ -78,8 +84,8 @@ four Badgers before level-1 players 175 times.)
   region** (`place-config` input `origin`), the values stay relative. After saving: *Restart bots* or a
   warm planet restart.
 - **SQL scripts** for bigger changes live in `razarion-server/docker/` and are idempotent:
-  `noob-extractor-region-bots.sql`, `noob-garrison-region-bots.sql` (after the extractor one),
-  `q412-spire-camps.sql`, `l11-build-unlocked-vipers.sql`, `phase2-unlock-rhythm.sql`, `region-bot-ground-decals.sql`,
+  `noob-extractor-region-bots.sql`, `noob-garrison-region-bots.sql` (after the extractor one; `garrison-camps-spacing.sql` for a database set up before 2026-12-04),
+  `q412-spire-camps.sql`, `l11-build-unlocked-vipers.sql`, `phase2-unlock-rhythm.sql` (then `drop-viper-camps.sql`), `region-bot-ground-decals.sql`,
   `drop-client-bot-scenes.sql`. Camps have no bot ground: their fixed buildings need a ground decal on
   their type (`BaseItemType.groundDecalRadius`), or they stand on bare terrain. Order on PROD: deploy the server version first
   (Hibernate `ddl-auto=update` adds the columns), then the scripts, then a warm planet restart

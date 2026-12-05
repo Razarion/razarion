@@ -2,7 +2,7 @@
 -- box of an outpost), so a building stands on bare terrain unless its type carries a ground decal
 -- (BaseItemType.groundDecalRadius, drawn by babylon-base-item.impl.ts for items that do not move).
 -- The Tesla (2) and the Extractor (3.5) had one; the Refinery of the garrison camps and the Uplink of the
--- Spire camps (a copy of the Spire, which stands on its outposts' ground box) had none.
+-- Uplink camps (a copy of the Spire, which stands on its outposts' ground box) had none.
 --   Uplink   radius 2.25 -> decal 3.5 (the Extractor's, same footprint)
 --   Refinery radius 3.45 -> decal 4   (also under the Refineries of the Badger outpost, on its ground box)
 -- Static config: reload static (POST /rest/planet-mgmt-controller/reloadStatic) and a warm planet restart;

@@ -298,7 +298,8 @@
 </p-dialog>
 
 <p-dialog header="Tech Tree" appendTo="body" [(visible)]="mainCockpitService.showTechTreeDialog"
-          [style]="{width: '85vw'}" [maximizable]="true">
+          [style]="{width: '85vw'}" [maximizable]="!compactLayout.compact()"
+          [contentStyle]="{display: 'flex', flexDirection: 'column', overflow: 'hidden'}">
   @if (mainCockpitService.showTechTreeDialog) {
     <tech-tree></tech-tree>
   }

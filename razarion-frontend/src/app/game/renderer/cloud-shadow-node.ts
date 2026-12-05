@@ -14,6 +14,7 @@ import {FragmentOutputBlock} from "@babylonjs/core/Materials/Node/Blocks/Fragmen
 import {TransformBlock} from "@babylonjs/core/Materials/Node/Blocks/transformBlock";
 import {LerpBlock} from "@babylonjs/core/Materials/Node/Blocks/lerpBlock";
 import {MultiplyBlock} from "@babylonjs/core/Materials/Node/Blocks/multiplyBlock";
+import {NodeMaterialBlockTargets} from "@babylonjs/core/Materials/Node/Enums/nodeMaterialBlockTargets";
 import {NodeMaterialSystemValues} from "@babylonjs/core/Materials/Node/Enums/nodeMaterialSystemValues";
 import {CLOUD, cloudTime} from "./cloud-shadow";
 
@@ -46,9 +47,10 @@ export function cloudTimeInput(scene: Scene, material: NodeMaterial, name: strin
  * GPU twin of cloudSunShade (cloud-shadow.ts) - ground, bot grounds and asphalt must all show the same
  * cloud. Computed, not sampled: the ground's fragment shader already uses 15 of the 16 texture units a
  * WebGL2 GPU guarantees. Its strength input (strengthName) is what showcase.ts switches.
+ * perVertex: the noise is worked out at the vertices, where they are a metre or so apart (the ground).
  */
 export function cloudShadeNode(worldXZ: NodeMaterialConnectionPoint, time: NodeMaterialConnectionPoint,
-                               strengthName = "cloud shadow strength"): NodeMaterialConnectionPoint {
+                               strengthName = "cloud shadow strength", perVertex = false): NodeMaterialConnectionPoint {
   const cloudDrift = new ScaleBlock("cloud drift");
   time.connectTo(cloudDrift.input);
   floatInput("cloud speed", CLOUD.SPEED).output.connectTo(cloudDrift.factor);
@@ -74,6 +76,9 @@ export function cloudShadeNode(worldXZ: NodeMaterialConnectionPoint, time: NodeM
   floatInput("cloud fine scale", CLOUD.FINE_SCALE).output.connectTo(cloudSeedFine.factor);
   const cloudNoise2 = new SimplexPerlin3DBlock("cloud noise 2");
   cloudSeedFine.output.connectTo(cloudNoise2.seed);
+  if (perVertex) {
+    cloudNoise1.target = cloudNoise2.target = NodeMaterialBlockTargets.Vertex;
+  }
   const cloudNoise2Weighted = new ScaleBlock("cloud noise 2 weighted");
   cloudNoise2.output.connectTo(cloudNoise2Weighted.input);
   floatInput("cloud fine weight", CLOUD.FINE_WEIGHT).output.connectTo(cloudNoise2Weighted.factor);

@@ -31,7 +31,7 @@ import {Node} from "@babylonjs/core/node";
 import {Sprite} from "@babylonjs/core/Sprites/sprite";
 import {SpriteManager} from "@babylonjs/core/Sprites/spriteManager";
 import {receiveSunShadow} from "./sprite-shadow";
-import {buildGroundMaterial} from "./ground-material";
+import {buildGroundMaterial, inlandGroundMaterial} from "./ground-material";
 import {buildBotGroundTopMaterial} from "./bot-ground-top-material";
 import {buildBotGroundSideMaterial} from "./bot-ground-side-material";
 import {BotGroundFootprint, botGroundMarkingsTextures, GRAVEL_FULL, GRAVEL_REACH} from "./bot-ground-markings";
@@ -56,6 +56,7 @@ import {cloudSunShade, cloudTime} from "./cloud-shadow";
 enum MaterialIndex {
   GROUND = 0,
   ASPHALT = 1,
+  INLAND = 2,
 }
 
 enum TerrainZone {
@@ -447,6 +448,8 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
     const multiMaterial = new MultiMaterial(`Ground ${groundConfig.getInternalName()}`, this.rendererService.getScene());
     multiMaterial.subMaterials[MaterialIndex.GROUND] = this.groundMaterial;
     multiMaterial.subMaterials[MaterialIndex.ASPHALT] = asphaltMaterial;
+    multiMaterial.subMaterials[MaterialIndex.INLAND] = groundUtilityTexture
+      ? inlandGroundMaterial(this.rendererService.getScene(), this.groundMesh, groundUtilityTexture) : this.groundMaterial;
 
     // Dispose placeholder material and assign the real one
     if (this.groundMesh.material instanceof StandardMaterial) {
@@ -1065,8 +1068,11 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
     if (mesh.groundIndexCount > 0) {
       this.materialSubmeshes.push({materialIndex: MaterialIndex.GROUND, indexStart: 0, indexCount: mesh.groundIndexCount});
     }
+    if (mesh.inlandIndexCount > 0) {
+      this.materialSubmeshes.push({materialIndex: MaterialIndex.INLAND, indexStart: mesh.groundIndexCount, indexCount: mesh.inlandIndexCount});
+    }
     if (mesh.asphaltIndexCount > 0) {
-      this.materialSubmeshes.push({materialIndex: MaterialIndex.ASPHALT, indexStart: mesh.groundIndexCount, indexCount: mesh.asphaltIndexCount});
+      this.materialSubmeshes.push({materialIndex: MaterialIndex.ASPHALT, indexStart: mesh.groundIndexCount + mesh.inlandIndexCount, indexCount: mesh.asphaltIndexCount});
     }
     this.meshApplied = true;
   }

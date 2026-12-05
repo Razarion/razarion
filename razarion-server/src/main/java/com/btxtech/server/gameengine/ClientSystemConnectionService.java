@@ -277,14 +277,18 @@ public class ClientSystemConnectionService extends TextWebSocketHandler {
             return;
         }
 
+        // Over a copy: a send that fails can close its socket on this thread, which takes the
+        // connection out of the lists (see ClientGameConnectionService.sendToClients).
         synchronized (systemConnections) {
-            systemConnections.values().forEach(connections -> connections.forEach(connection -> {
+            List<ClientSystemConnection> all = new ArrayList<>();
+            systemConnections.values().forEach(all::addAll);
+            for (ClientSystemConnection connection : all) {
                 try {
                     connection.sendToClient(text);
                 } catch (Throwable throwable) {
                     logger.warn(throwable.getMessage(), throwable);
                 }
-            }));
+            }
         }
     }
 

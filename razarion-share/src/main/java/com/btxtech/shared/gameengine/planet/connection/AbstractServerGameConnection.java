@@ -188,7 +188,7 @@ public abstract class AbstractServerGameConnection {
             try {
                 handleMessage(text);
             } catch (Throwable t) {
-                logger.log(Level.SEVERE, "[EarlyConnect] held message failed: " + text.substring(0, Math.min(80, text.length())), t);
+                logger.log(Level.SEVERE, "[EarlyConnect] held message failed: " + t + " in " + text.substring(0, Math.min(80, text.length())), t);
             }
         }
         return true;

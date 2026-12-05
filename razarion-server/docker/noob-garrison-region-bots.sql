@@ -1,7 +1,7 @@
 -- The four (Bot1) Garrison bots of the noob island become four region bots (BotType.REGION), one per
 -- cell of the band with four camps each, at the south edge of the band below the extractor camps.
 --
--- A camp: a (Bot1) Refinery at the camp centre and a (Bot1) Tesla 5 m north of it, between the
+-- A camp: a (Bot1) Refinery at the camp centre and a (Bot1) Tesla 7 m north of it (5 m until 2026-12-04, garrison-camps-spacing.sql), between the
 -- refinery and the players (spawn spots y 120). Both are fixed; the Tesla reaches 15 m, a viper 10 m, so
 -- from the north and the sides the refinery is in reach of the Tesla first, and south of it is the edge
 -- of the map (y 0). Created directly, re-pop 20 s, no builder. Realm radius 10 m.
@@ -57,11 +57,11 @@ BEGIN
 
             INSERT INTO BOT_CONFIG_ENRAGEMENT_STATE_CONFIG (enrageUpKills, botConfig, internalName) VALUES (NULL, bot, 'Normal');
             SET state = LAST_INSERT_ID();
-            INSERT INTO PLACE_CONFIG (x, y, radius) VALUES (0, 0, 2);
+            INSERT INTO PLACE_CONFIG (x, y, radius) VALUES (0, 0, 1);
             INSERT INTO BOT_CONFIG_BOT_ITEM (angle, count, createDirectly, moveRealmIfIdle, noRebuild, noSpawn, rePopTime,
                                              baseItemTypeEntity_id, place_id, botEnragementStateConfig, internalName, placeNearCenter)
             VALUES (0, 1, 1, 0, 0, 0, 20000, refinery, LAST_INSERT_ID(), state, 'Refinery', 1);
-            INSERT INTO PLACE_CONFIG (x, y, radius) VALUES (0, 5, 2);
+            INSERT INTO PLACE_CONFIG (x, y, radius) VALUES (0, 7, 1);
             INSERT INTO BOT_CONFIG_BOT_ITEM (angle, count, createDirectly, moveRealmIfIdle, noRebuild, noSpawn, rePopTime,
                                              baseItemTypeEntity_id, place_id, botEnragementStateConfig, internalName, placeNearCenter)
             VALUES (0, 1, 1, 0, 0, 0, 20000, tesla, LAST_INSERT_ID(), state, 'Tesla', 1);

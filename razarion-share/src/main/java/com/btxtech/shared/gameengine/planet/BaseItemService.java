@@ -298,13 +298,28 @@ public class BaseItemService {
         } catch (Exception e) {
             if (playerBase != null) {
                 // If something went wrong with the base create.
-                // Prevent user from having a base without any units.
-                deleteBaseSlave(playerBase.getBaseId());
+                // Prevent user from having a base without any units - and a unit without a base: the
+                // start unit is in the base and on the planet once spawnSyncBaseItem got that far, and
+                // dropping only the base left it there (PROD 2026-12-03, every backup failed on it).
+                // Removing the last item removes the base as well.
+                removeBaseAfterFailedCreate(playerBase);
             }
             logger.log(Level.WARNING, e.getMessage(), e);
             throw e;
         }
         return playerBase;
+    }
+
+    private void removeBaseAfterFailedCreate(PlayerBaseFull playerBase) {
+        try {
+            if (playerBase.getItems().isEmpty()) {
+                deleteBaseSlave(playerBase.getBaseId());
+            } else {
+                new ArrayList<>(playerBase.getItems()).forEach(this::removeSyncItem);
+            }
+        } catch (Exception e) {
+            logger.log(Level.WARNING, "Removing base " + playerBase.getBaseId() + " after a failed create failed", e);
+        }
     }
 
     /**
@@ -507,7 +522,22 @@ public class BaseItemService {
             pendingReceivedTickInfos.add(tickInfo);
             return;
         }
-        tickInfo.getSyncBaseItemInfos().forEach(this::onSlaveSyncBaseItemChanged);
+        applyTickInfo(tickInfo, 0, 0);
+    }
+
+    /**
+     * Each item by itself: one that cannot be applied must not take the rest of the message with it.
+     */
+    private void applyTickInfo(TickInfo tickInfo, double serverTick, long workerTick) {
+        tickInfo.getSyncBaseItemInfos().forEach(info -> {
+            try {
+                onSlaveSyncBaseItemChanged(info, serverTick, workerTick);
+            } catch (Throwable t) {
+                // The reason in the message: only the message reaches the server's log, not the throwable
+                logger.log(Level.SEVERE, "onSlaveSyncBaseItemChanged failed for syncBaseItemInfo id="
+                        + (info != null ? info.getId() : "null") + " reason=" + t, t);
+            }
+        });
     }
 
     public void onSlaveSyncBaseItemChanged(SyncBaseItemInfo syncBaseItemInfo) {
@@ -717,6 +747,9 @@ public class BaseItemService {
     }
 
     private void killContaining(SyncBaseItem target, SyncBaseItem actor) {
+        // It was not shot itself. Left with its health, a unit with an order would be ticked and sent to
+        // the clients for good (PROD 2026-11-30..12-02: one builder, errors in about 420 sessions).
+        target.clearHealth();
         gameLogicService.onSyncBaseItemKilledMaster(target, actor);
         PlayerBaseFull base = (PlayerBaseFull) target.getBase();
         base.removeItem(target);
@@ -1046,7 +1079,16 @@ public class BaseItemService {
     }
 
     private boolean isSaveNeeded(int playerBaseId) {
-        PlayerBase playerBase = getPlayerBase4BaseId(playerBaseId);
+        PlayerBase playerBase;
+        synchronized (bases) {
+            playerBase = bases.get(playerBaseId);
+        }
+        if (playerBase == null) {
+            // A unit whose base is gone cannot be restored anyway. Throwing here failed the whole
+            // backup - the one on shutdown as well, so a deploy went back to the last good backup.
+            logger.warning("Backup: skipping an item of base " + playerBaseId + ", which does not exist");
+            return false;
+        }
         return isSaveNeeded(playerBase);
     }
 
@@ -1142,14 +1184,7 @@ public class BaseItemService {
 //        }
         while (!pendingReceivedTickInfos.isEmpty() && pendingReceivedTickInfos.peek().getTickCount() <= tickCount) {
             TickInfo tickInfo = pendingReceivedTickInfos.remove();
-            tickInfo.getSyncBaseItemInfos().forEach(info -> {
-                try {
-                    onSlaveSyncBaseItemChanged(info, tickInfo.getTickCount(), tickCount);
-                } catch (Throwable t) {
-                    logger.log(Level.SEVERE, "onSlaveSyncBaseItemChanged failed for syncBaseItemInfo id="
-                            + (info != null ? info.getId() : "null"), t);
-                }
-            });
+            applyTickInfo(tickInfo, tickInfo.getTickCount(), tickCount);
         }
     }
 

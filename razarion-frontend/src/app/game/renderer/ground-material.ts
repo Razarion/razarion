@@ -5,6 +5,7 @@ import {DotBlock} from "@babylonjs/core/Materials/Node/Blocks/dotBlock";
 import {DerivativeBlock} from "@babylonjs/core/Materials/Node/Blocks/Fragment/derivativeBlock";
 import {InputBlock} from "@babylonjs/core/Materials/Node/Blocks/Input/inputBlock";
 import {NodeMaterialBlockConnectionPointTypes} from "@babylonjs/core/Materials/Node/Enums/nodeMaterialBlockConnectionPointTypes";
+import {NodeMaterialBlockTargets} from "@babylonjs/core/Materials/Node/Enums/nodeMaterialBlockTargets";
 import {NodeMaterialSystemValues} from "@babylonjs/core/Materials/Node/Enums/nodeMaterialSystemValues";
 import {TransformBlock} from "@babylonjs/core/Materials/Node/Blocks/transformBlock";
 import {VertexOutputBlock} from "@babylonjs/core/Materials/Node/Blocks/Vertex/vertexOutputBlock";
@@ -33,6 +34,7 @@ import {Showcase} from "./showcase";
 import {GROUND, SHORE} from "./ground-rules";
 import {rockSurface} from "./rock-material";
 import {terrainLight} from "./terrain-light";
+import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import type {NodeMaterialConnectionPoint} from "@babylonjs/core/Materials/Node/nodeMaterialBlockConnectionPoint";
 
 const TEX_PATH = "renderer/textures/";
@@ -49,8 +51,11 @@ function color3Input(name: string, r: number, g: number, b_: number): InputBlock
   return b;
 }
 
-/** Simplex noise over world XZ (roughly -1..1); scale = 1 / feature size in metres, z picks an independent field. */
-function worldNoise(worldXZ: VectorMergerBlock, name: string, scale: number, z: number): NodeMaterialConnectionPoint {
+/**
+ * Simplex noise over world XZ (roughly -1..1); scale = 1 / feature size in metres, z picks an independent field.
+ * perVertex: worked out at the ground's vertices, a metre apart, and not for every pixel - for features of 10 m and more.
+ */
+function worldNoise(worldXZ: VectorMergerBlock, name: string, scale: number, z: number, perVertex = false): NodeMaterialConnectionPoint {
   const scaled = new ScaleBlock(name + " uv");
   worldXZ.xy.connectTo(scaled.input);
   floatInput(name + " scale", scale).output.connectTo(scaled.factor);
@@ -61,6 +66,9 @@ function worldNoise(worldXZ: VectorMergerBlock, name: string, scale: number, z: 
   split.y.connectTo(seed.y);
   floatInput(name + " z", z).output.connectTo(seed.z);
   const noise = new SimplexPerlin3DBlock(name);
+  if (perVertex) {
+    noise.target = NodeMaterialBlockTargets.Vertex;
+  }
   seed.xyz.connectTo(noise.seed);
   return noise.output;
 }
@@ -115,8 +123,11 @@ function tinted(name: string, color: NodeMaterialConnectionPoint, r: number, g: 
  * compilation - so a follow-up build() meant to pick up a late texture is refused outright
  * ("Build is already in progress") and the material keeps a sampler that was never wired.
  * The tile then renders a flat colour instead of ground.
+ *
+ * inland: without rock, beach, sea floor and foam, for the quads that have none of it (isInland) - see
+ * inlandGroundMaterial. Everything else is the same graph, so the two meet without a seam.
  */
-export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture | null): NodeMaterial {
+export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture | null, inland = false): NodeMaterial {
   const mat = new NodeMaterial("Ground", scene);
 
   // ========== Vertex attributes ==========
@@ -183,8 +194,8 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
 
   // Noise over world XZ at ~40 m and ~10 m: places the ground materials (below) and bends the ground
   // texture coordinates, so the 16 m repeat of the grass and earth textures does not line up in a grid
-  const noiseMacro = worldNoise(worldXZ, "ground noise macro", GROUND.MACRO_SCALE, GROUND.MACRO_Z);
-  const noisePatch = worldNoise(worldXZ, "ground noise patch", GROUND.PATCH_SCALE, GROUND.PATCH_Z);
+  const noiseMacro = worldNoise(worldXZ, "ground noise macro", GROUND.MACRO_SCALE, GROUND.MACRO_Z, true);
+  const noisePatch = worldNoise(worldXZ, "ground noise patch", GROUND.PATCH_SCALE, GROUND.PATCH_Z, true);
   const uvWarpVector = new VectorMergerBlock("ground uv warp vector");
   noiseMacro.connectTo(uvWarpVector.x);
   noisePatch.connectTo(uvWarpVector.y);
@@ -205,9 +216,12 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   uvSplatterScale.output.connectTo(uvSplatter.factor);
 
   // ========== GroundUtility texture ==========
-  const groundUtility = new TextureBlock("GroundUtility");
+  const groundUtility = new TextureBlock("GroundUtility", inland);
   uv.output.connectTo(groundUtility.uv);
-  groundUtility.texture = groundUtilityTexture;
+  // Not null: Babylon then asks every material for that texture, and a ShaderMaterial throws
+  if (groundUtilityTexture) {
+    groundUtility.texture = groundUtilityTexture;
+  }
 
   // Mountain factor with noise for organic edge
   const mountainBlendRaw = new ScaleBlock("Scale mountain blend");
@@ -482,6 +496,7 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   relief.setAsAttribute("uv3");
   const reliefSplit = new VectorSplitterBlock("Split relief");
   relief.output.connectTo(reliefSplit.xyIn);
+  const all = floatInput("inland", 1).output;
   const landMask = new MultiplyBlock("land mask");
   beachStep.output.connectTo(landMask.left);
   underwaterStep.output.connectTo(landMask.right);
@@ -507,18 +522,16 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
 
   const hollowAmount = new MultiplyBlock("hollow amount");
   hollowStep.output.connectTo(hollowAmount.left);
-  soilMask.output.connectTo(hollowAmount.right);
+  (inland ? all : soilMask.output).connectTo(hollowAmount.right);
   const hollowTint = new MultiplyBlock("hollow tint");
-  diffuseFinal.output.connectTo(hollowTint.left);
   color3Input("hollow color", 0.80, 0.79, 0.75).output.connectTo(hollowTint.right);
   const diffuseHollow = new LerpBlock("Lerp diffuse hollow");
-  diffuseFinal.output.connectTo(diffuseHollow.left);
   hollowTint.output.connectTo(diffuseHollow.right);
   hollowAmount.output.connectTo(diffuseHollow.gradient);
 
   const crestAmount = new MultiplyBlock("crest amount");
   crestStep.output.connectTo(crestAmount.left);
-  soilMask.output.connectTo(crestAmount.right);
+  (inland ? all : soilMask.output).connectTo(crestAmount.right);
   const crestTint = new MultiplyBlock("crest tint");
   diffuseHollow.output.connectTo(crestTint.left);
   color3Input("crest color", 1.18, 1.10, 0.86).output.connectTo(crestTint.right);
@@ -594,6 +607,9 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
     [noisePatch, GROUND.STONY_PATCH], [noiseFine, GROUND.STONY_FINE], [slopeStep.output, GROUND.STONY_SLOPE]], GROUND.STONY_BIAS);
   const [groundMaterials, gravelShare] = overlayByHeight("ground gravel", withEarth, tinted("gravel", gravelColor.output, 1.05, 1.02, 0.98), gravelWeight, gravelTexture.r, 0.6);
   groundMaterials.connectTo(diffuseMountainLerp.left);
+  const surface = inland ? groundMaterials : diffuseFinal.output;
+  surface.connectTo(hollowTint.left);
+  surface.connectTo(diffuseHollow.left);
 
   // Grass share for the normal map and bump strength: 1 = grass normals, 0 = earth normals
   const notEarth = new OneMinusBlock("not earth");
@@ -622,10 +638,10 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   // Not on the beach strip along the water, though
   const growthAbove = new MultiplyBlock("growth above water");
   groundUtility.b.connectTo(growthAbove.left);
-  underwaterStep.output.connectTo(growthAbove.right);
+  (inland ? all : underwaterStep.output).connectTo(growthAbove.right);
   const growth = new MultiplyBlock("growth");
   growthAbove.output.connectTo(growth.left);
-  shoreSand.output.connectTo(growth.right);
+  (inland ? all : shoreSand.output).connectTo(growth.right);
   const growthGrass = new MultiplyBlock("growth grass");
   groundUpperDiffuse.rgb.connectTo(growthGrass.left);
   color3Input("growth color", 0.82, 0.92, 0.72).output.connectTo(growthGrass.right);
@@ -659,7 +675,7 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   color3Input("path color", 0.92, 0.8, 0.64).output.connectTo(pathEarth.right);
   const pathAmountRaw = new MultiplyBlock("path amount raw");
   groundUtility.g.connectTo(pathAmountRaw.left);
-  landMask.output.connectTo(pathAmountRaw.right);
+  (inland ? all : landMask.output).connectTo(pathAmountRaw.right);
   const pathAmount = new ScaleBlock("path amount");
   pathAmountRaw.output.connectTo(pathAmount.input);
   floatInput("path strength", 1).output.connectTo(pathAmount.factor);
@@ -732,7 +748,7 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   normMountainLerp.output.connectTo(normBeachLand.right);
   beachStep.output.connectTo(normBeachLand.gradient);
 
-  const normFinal = normBeachLand;
+  const normFinal = inland ? normWithSplatter : normBeachLand;
 
   // ========== UV for PerturbNormal ==========
   // Lerp(Lerp(uvMountain, uvGroundUnder, mountainBlend), uvBeach, beachStep)
@@ -809,15 +825,17 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   // ground's light only, slopes count three times as steep, so light and shade draw the hills.
   // Not on rock: a cliff is steep already, and the boulders beside it are not exaggerated either.
   const reliefNormalScale = new LerpBlock("relief normal exaggeration on soil");
-  floatInput("relief normal exaggeration", 3).output.connectTo(reliefNormalScale.left);
+  const reliefExaggeration = floatInput("relief normal exaggeration", 3);
+  reliefExaggeration.output.connectTo(reliefNormalScale.left);
   floatInput("relief normal exaggeration rock", 1).output.connectTo(reliefNormalScale.right);
   mountainBlend.output.connectTo(reliefNormalScale.gradient);
   const normalXScaled = new ScaleBlock("normal x exaggerated");
   worldNormalSplit.x.connectTo(normalXScaled.input);
-  reliefNormalScale.output.connectTo(normalXScaled.factor);
+  const normalScale = (inland ? reliefExaggeration : reliefNormalScale).output;
+  normalScale.connectTo(normalXScaled.factor);
   const normalZScaled = new ScaleBlock("normal z exaggerated");
   worldNormalSplit.z.connectTo(normalZScaled.input);
-  reliefNormalScale.output.connectTo(normalZScaled.factor);
+  normalScale.connectTo(normalZScaled.factor);
   const exaggeratedNormalRaw = new VectorMergerBlock("exaggerated normal");
   normalXScaled.output.connectTo(exaggeratedNormalRaw.x);
   worldNormalSplit.y.connectTo(exaggeratedNormalRaw.y);
@@ -826,9 +844,9 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   const exaggeratedNormal = new NormalizeBlock("exaggerated normal normalized");
   exaggeratedNormalRaw.xyzw.connectTo(exaggeratedNormal.input);
   exaggeratedNormal.output.connectTo(perturbNormal.worldNormal);
-  uvFinal.output.connectTo(perturbNormal.uv);
+  (inland ? uvBeach : uvFinal).output.connectTo(perturbNormal.uv);
   normFinal.output.connectTo(perturbNormal.normalMapColor);
-  strengthWithWetSand.output.connectTo(perturbNormal.strength);
+  (inland ? strengthGroundLerp : strengthWithWetSand).output.connectTo(perturbNormal.strength);
 
   // ========== Glossiness ==========
   const glossGround = floatInput("glossiness ground", 0.45);
@@ -840,7 +858,7 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
 
   const glossPowerExp = floatInput("gloss power exp", 4);
   const glossPow = new PowBlock("Pow");
-  glossLerp.output.connectTo(glossPow.value);
+  (inland ? glossGround : glossLerp).output.connectTo(glossPow.value);
   glossPowerExp.output.connectTo(glossPow.power);
 
   const glossPower = floatInput("Gloss power", 512);
@@ -859,7 +877,7 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   // ========== Cloud shadows ==========
   // Where a cloud passes it takes the sun away (cloud-shadow-node.ts). Only the sun: sky light and
   // foam stay as they are.
-  const cloudShade = cloudShadeNode(worldXZ.xy, foamTime.output);
+  const cloudShade = cloudShadeNode(worldXZ.xy, foamTime.output, undefined, true);
 
   // ========== Lighting ==========
   // Shared with the rock models (terrain-light.ts). The relief's sky visibility holds the sun back a
@@ -867,7 +885,7 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   // 40% of the sun and nothing else.
   const lighting = terrainLight({
     worldPosition: worldPos.output, cameraPosition: cameraPosition.output, litNormal: perturbNormal.output,
-    normalY: worldNormalSplit.y, diffuse: diffusePath.output, specular: specLerp.output,
+    normalY: worldNormalSplit.y, diffuse: diffusePath.output, specular: (inland ? specGround : specLerp).output,
     glossiness: glossPow.output, glossPower: glossPower.output, skyVisibility: reliefSplit.x, cloudShade,
   });
 
@@ -957,7 +975,7 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
 
   // ========== Fragment output ==========
   const fragmentOutput = new FragmentOutputBlock("FragmentOutput");
-  finalColor.output.connectTo(fragmentOutput.rgb);
+  (inland ? lighting : finalColor.output).connectTo(fragmentOutput.rgb);
 
   // ========== Build ==========
   mat.addOutputNode(vertexOutput);
@@ -965,5 +983,32 @@ export function buildGroundMaterial(scene: Scene, groundUtilityTexture: Texture 
   mat.build();
   Showcase.applyToGround(mat);
 
+  if (inland) {
+    mat.onBindObservable.add(mesh => {
+      const utility = groundUtilities.get(mesh);
+      if (utility) {
+        mat.getEffect()?.setTexture(groundUtility.samplerName, utility);
+      }
+    });
+  }
   return mat;
+}
+
+const inlandMaterials = new WeakMap<Scene, NodeMaterial>();
+const groundUtilities = new WeakMap<AbstractMesh, Texture>();
+
+/**
+ * The ground of the quads without rock and shore (isInland), most of what a player sees. The full graph reads
+ * 19 textures and works all of it out for every pixel of a lawn too: on a Pixel 7 the ground took twice as
+ * long as this (2026-12-04). One material for all tiles - building one takes such a phone 12 ms - so a tile's
+ * GroundUtility texture is bound per ground mesh.
+ */
+export function inlandGroundMaterial(scene: Scene, groundMesh: AbstractMesh, groundUtilityTexture: Texture): NodeMaterial {
+  groundUtilities.set(groundMesh, groundUtilityTexture);
+  let material = inlandMaterials.get(scene);
+  if (!material) {
+    material = buildGroundMaterial(scene, null, true);
+    inlandMaterials.set(scene, material);
+  }
+  return material;
 }

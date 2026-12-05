@@ -305,7 +305,7 @@ flowchart LR
 ### 4.2 RazCore Garrison (region bot, autoAttack)
 - **Display name:** "RazCore Garrison" · **internalNames:** `(Bot1) Garrison cell 1`–`4`
 - **Camps:** 4 per cell at the south edge of the band, camp centres **y 5–9**, clearance 10 m, **moves on**
-- **Camp:** realm radius 10; 1× (Bot1) Refinery (24) at the centre and 1× (Bot1) Tesla (5) **5 m north of it**, between the Refinery and the players — both fixed, re-pop 20 s, no builder. The Tesla reaches 15 m, a Viper 10 m: from the north and the sides the Tesla is in the way, south is the map edge (y 0)
+- **Camp:** realm radius 10; 1× (Bot1) Refinery (24) at the centre and 1× (Bot1) Tesla (5) **7 m north of it** (5 m until 2026-12-04, when the two could take each other's place - `garrison-camps-spacing.sql`), between the Refinery and the players — both fixed, 1 m of play, re-pop 20 s, no builder. The Tesla reaches 15 m, a Viper 10 m: from the north and the sides the Tesla is in the way, south is the map edge (y 0)
 - **Moving on:** a camp whose Tesla and Refinery are both destroyed is set up anew elsewhere after 20 s, at least 10 m from anybody's items — replaces the old "Camping" rage state (4 Badgers, 175 times a week on PROD)
 - **Role:** the L5 quest Q379 "Destroy 1 Tesla" (counts the item type) — one Tesla per fight, as the anchor of §2.1 wants (2 Vipers beat 1 Tesla)
 

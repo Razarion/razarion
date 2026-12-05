@@ -100,9 +100,10 @@ export interface TileMesh {
   positions: Float32Array;
   normals: Float32Array;
   uvs: Float32Array;
-  /** Ground triangles first, asphalt after - groundIndexCount and asphaltIndexCount of them */
+  /** Ground triangles first, then inland ground (separateInland), then asphalt - that many indices of each */
   indices: Uint32Array;
   groundIndexCount: number;
+  inlandIndexCount: number;
   asphaltIndexCount: number;
   /** The material of every quad, row-major (GROUND_MATERIAL / ASPHALT_MATERIAL) */
   quadMaterials: Uint8Array;
@@ -154,10 +155,56 @@ export function computeTileMesh(heights: ArrayLike<number>, size: number, x0: nu
     uvs: new Float32Array(uvs),
     indices: new Uint32Array(indices),
     groundIndexCount: groundIndices.length,
+    inlandIndexCount: 0,
     asphaltIndexCount: asphaltIndices.length,
     quadMaterials,
     waterUv2: new Float32Array(waterUv2),
   };
+}
+
+/** Above this the ground is never sand by its height, whatever the splatter texture says (min. 0.149 red) */
+const INLAND_HEIGHT = 0.38;
+/** Further than this from the water (m) there is no beach strip: ground-rules.ts SHORE with the noise at its worst */
+const INLAND_SHORE_DISTANCE = 4.5;
+
+/**
+ * Whether the ground shader draws neither rock nor beach nor water on a quad, so inlandGroundMaterial can.
+ * Rock comes from the blocked cells of the ground type texture, which is filtered: no neighbour may be one
+ * either - across the tile's edge the ones of the opposite side, as the texture repeats.
+ */
+export function isInland(heights: ArrayLike<number>, shoreDistance: ArrayLike<number>, size: number, x: number, y: number): boolean {
+  const nodes = size + 1;
+  const bL = x + y * nodes;
+  for (const node of [bL, bL + 1, bL + nodes, bL + nodes + 1]) {
+    if (heights[node] < INLAND_HEIGHT || shoreDistance[node * 2] < INLAND_SHORE_DISTANCE) {
+      return false;
+    }
+  }
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const b = (x + dx + size) % size + (y + dy + size) % size * nodes, t = b + nodes;
+      if (terrainKind(heights[b], heights[b + 1], heights[t + 1], heights[t]) === TerrainKind.BLOCKED) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Puts the inland triangles behind the rest of the ground, for a sub mesh of their own. */
+export function separateInland(mesh: TileMesh, heights: ArrayLike<number>, shoreDistance: ArrayLike<number>, size: number): void {
+  const ground: number[] = [], inland: number[] = [];
+  for (let i = 0; i < mesh.groundIndexCount; i += 6) {
+    const bL = mesh.indices[i];
+    const target = isInland(heights, shoreDistance, size, bL % (size + 1), Math.floor(bL / (size + 1))) ? inland : ground;
+    for (let k = i; k < i + 6; k++) {
+      target.push(mesh.indices[k]);
+    }
+  }
+  mesh.indices.set(ground);
+  mesh.indices.set(inland, ground.length);
+  mesh.groundIndexCount = ground.length;
+  mesh.inlandIndexCount = inland.length;
 }
 
 function insideBox(boxes: ArrayLike<number>, x: number, y: number): boolean {
@@ -203,6 +250,9 @@ export function computeTileGround(input: TileGroundInput, paths: GroundPath[]): 
   const vegetationMask = createVegetationMask(input.x0, input.y0, input.size, input.anchors);
   const pixels = groundTypePixels(input.heights, input.size, pathMask, vegetationMask);
   const mesh = input.withMesh ? computeTileMesh(input.heights, input.size, input.x0, input.y0, input.decalBoxes ?? []) : undefined;
+  if (mesh) {
+    separateInland(mesh, heights, uv2, input.size);
+  }
   return {uv2, pathMask, vegetationMask, pixels, mesh};
 }
 

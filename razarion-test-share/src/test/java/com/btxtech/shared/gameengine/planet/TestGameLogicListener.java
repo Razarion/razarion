@@ -25,6 +25,21 @@ public class TestGameLogicListener implements GameLogicListener {
     private final List<BoxPickedEntry> boxPicked = new ArrayList<>();
     private final MapList<String, QuestProgressInfo> questProgresses = new MapList<>();
     private final TestWebSocket testWebSocket = new TestWebSocket();
+    private RuntimeException throwOnSpawnSyncItemStart;
+
+    /** The next spawn announcement throws this, as the server's send to the clients once did. */
+    public void setThrowOnSpawnSyncItemStart(RuntimeException throwOnSpawnSyncItemStart) {
+        this.throwOnSpawnSyncItemStart = throwOnSpawnSyncItemStart;
+    }
+
+    @Override
+    public void onSpawnSyncItemStart(SyncBaseItem syncBaseItem) {
+        RuntimeException e = throwOnSpawnSyncItemStart;
+        throwOnSpawnSyncItemStart = null;
+        if (e != null) {
+            throw e;
+        }
+    }
 
     public void clearAll() {
         energyStateChangedEntries.clear();

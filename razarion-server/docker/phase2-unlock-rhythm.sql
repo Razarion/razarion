@@ -18,12 +18,14 @@
 -- unlocked the House earlier.
 --
 -- New region bot "(Bot2) Viper camps": 4 camps of 3 (Bot1) Vipers in the lowland north of the landing, the
--- strip of the Spire camps (camp centres x 20-600, y 375-430; the spawner keeps the realms of both apart -
+-- strip of the Uplink camps (camp centres x 20-600, y 375-430; the spawner keeps the realms of both apart -
 -- 10 of 10 camps placed in 6 warm restarts), realm 20, clearance 15, moving on when emptied (Vipers back
 -- after 60 s). The bases of L11/L12 players stand at x 0-400, y 300-400 (PROD 2026-12-02), so the camps are
--- 50-150 m away; first placed at y 660-740 behind the hills, 350 m off, the way led through the Spire camps.
+-- 50-150 m away; first placed at y 660-740 behind the hills, 350 m off, the way led through the Uplink camps.
 -- A bot Viper has the player's 10 HP and damage (5 a second, range 10). Kill 6 = two camps. Local fight test 2026-12-02:
 -- 10 Vipers ordered to attack together empty a camp in 8 s losing 1, the next one losing 2 more.
+-- REMOVED 2026-12-04 by drop-viper-camps.sql (run it after this script): no player killed there for quest
+-- 492, the Uplink camps and Spire outposts gave the kills, and the camps shot level-10 players on their way.
 --
 -- Players on the way (levels 11 and up):
 --   - quests that left a level they have not finished are taken off their completed list so they come
@@ -94,7 +96,7 @@ BEGIN
         INSERT INTO BOT_CONFIG (actionDelay, autoAttack, internalName, name, npc, realm_id, groundBoxEnabled, noBoxDrop, auxiliaryId,
                                 type, campRegion_id, campCount, campClearance, campMoveOn)
         SELECT actionDelay, 1, '(Bot2) Viper camps', 'Viper camp', npc, realm, 0, 0, 0, 'REGION', region, 4, 15, 1
-        FROM BOT_CONFIG WHERE internalName = '(Bot2) Spire camps';
+        FROM BOT_CONFIG WHERE internalName IN ('(Bot2) Uplink camps', '(Bot2) Spire camps');
         SET bot = LAST_INSERT_ID();
         INSERT INTO SERVER_GAME_ENGINE_BOT_CONFIG (serverGameEngineId, botConfigId) VALUES (3, bot);
         INSERT INTO BOT_CONFIG_ENRAGEMENT_STATE_CONFIG (enrageUpKills, botConfig, internalName) VALUES (NULL, bot, 'Normal');

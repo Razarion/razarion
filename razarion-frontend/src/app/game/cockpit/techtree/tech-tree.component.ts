@@ -1,5 +1,5 @@
 import {HttpClient} from '@angular/common/http';
-import {Component, OnInit} from '@angular/core';
+import {afterNextRender, Component, ElementRef, Injector, OnInit, ViewChild} from '@angular/core';
 import {MessageService} from 'primeng/api';
 import {TooltipModule} from 'primeng/tooltip';
 import {TypescriptGenerator} from 'src/app/backend/typescript-generator';
@@ -45,11 +45,13 @@ export class TechTreeComponent implements OnInit {
   rows: TechTreeRow[] = [];
   loading = true;
   loadFailed = false;
+  @ViewChild('scroll') private scroll?: ElementRef<HTMLElement>;
   private techTreeControllerClient: TechTreeControllerClient;
 
   constructor(httpClient: HttpClient,
               private gwtAngularService: GwtAngularService,
               private messageService: MessageService,
+              private injector: Injector,
               public cockpitDisplayService: CockpitDisplayService) {
     this.techTreeControllerClient = new TechTreeControllerClient(TypescriptGenerator.generateHttpClientAdapter(httpClient));
   }
@@ -58,6 +60,7 @@ export class TechTreeComponent implements OnInit {
     this.techTreeControllerClient.readLevels().then(levels => {
       this.buildMatrix(levels);
       this.loading = false;
+      afterNextRender(() => this.scrollToCurrentLevel(), {injector: this.injector});
     }).catch((reason: any) => {
       this.loading = false;
       this.loadFailed = true;
@@ -140,6 +143,19 @@ export class TechTreeComponent implements OnInit {
       return firstA !== firstB ? firstA - firstB : a.name.localeCompare(b.name);
     });
     this.rows = rows;
+  }
+
+  /**
+   * Opens the table at the player's level, with the level before it still in view. Measured with
+   * offsets, not client rects: the dialog is still scaling up when this runs.
+   */
+  private scrollToCurrentLevel(): void {
+    const scroll = this.scroll?.nativeElement;
+    const current = scroll?.querySelector<HTMLElement>('.tt-level.tt-current');
+    const corner = scroll?.querySelector<HTMLElement>('.tt-corner');
+    if (scroll && current && corner) {
+      scroll.scrollLeft = current.offsetLeft - corner.offsetWidth - current.offsetWidth;
+    }
   }
 
   isCurrentLevel(level: LevelConfig): boolean {

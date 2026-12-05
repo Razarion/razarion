@@ -1,4 +1,4 @@
--- Quest 412 (level 11, three kills) is played at six Spire camps of a region bot (BotType.REGION,
+-- Quest 412 (level 11, three kills) is played at six Uplink camps of a region bot (BotType.REGION,
 -- BotCampSpawner) spread over the lowland north of the river, instead of at the two outposts 1607 and
 -- 1663. The outposts stay as they are (quest 403, kill one Spire, counts any Spire and goes on there).
 --
@@ -28,12 +28,14 @@
 -- Camp region: x 20-600, y 380-425 (camp centres), the strip between the factories (y 340-370 at quest
 -- 412, 64 bases 2026-11-01..29) and the plateau edge.
 --
+-- The bot was called "(Bot2) Spire camps" until 2026-12-04; a run under that name is replaced as well.
+--
 -- Needs the server version with BotType (columns type/campRegion_id/campCount/campClearance/campMoveOn
 -- come from Hibernate ddl-auto=update): deploy first, then this, then a warm planet restart. Idempotent.
 
 -- ---------------------------------------------------------------- remove a previous run
 CREATE TEMPORARY TABLE q412_gone AS
-SELECT id, realm_id, campRegion_id FROM BOT_CONFIG WHERE internalName = '(Bot2) Spire camps' AND type = 'REGION';
+SELECT id, realm_id, campRegion_id FROM BOT_CONFIG WHERE internalName IN ('(Bot2) Uplink camps', '(Bot2) Spire camps') AND type = 'REGION';
 CREATE TEMPORARY TABLE q412_gone_places AS
 SELECT i.place_id AS id FROM BOT_CONFIG_BOT_ITEM i
     JOIN BOT_CONFIG_ENRAGEMENT_STATE_CONFIG e ON e.id = i.botEnragementStateConfig
@@ -53,7 +55,8 @@ DROP TEMPORARY TABLE q412_gone_places;
 DROP TEMPORARY TABLE q412_gone;
 
 -- ---------------------------------------------------------------- the region bot
-SELECT actionDelay, autoAttack, name, npc INTO @actionDelay, @autoAttack, @name, @npc FROM BOT_CONFIG WHERE id = 1607;
+-- Shown to the players as "Uplink" (until 2026-12-04 as "Spire", the outposts' name).
+SELECT actionDelay, autoAttack, 'Uplink', npc INTO @actionDelay, @autoAttack, @name, @npc FROM BOT_CONFIG WHERE id = 1607;
 SET @spire = (SELECT id FROM BASE_ITEM_TYPE WHERE internalName = '(Bot2) Spire');
 -- the Uplink: a copy of the Spire with its own name and no box drop (once; a later run keeps it)
 SET @cols = (SELECT GROUP_CONCAT(CONCAT('`', COLUMN_NAME, '`') ORDER BY ORDINAL_POSITION) FROM information_schema.COLUMNS
@@ -80,7 +83,7 @@ VALUES (@region, 20, 380, 0), (@region, 600, 380, 1), (@region, 600, 425, 2), (@
 
 INSERT INTO BOT_CONFIG (actionDelay, autoAttack, internalName, name, npc, realm_id, groundBoxEnabled, noBoxDrop, auxiliaryId,
                         type, campRegion_id, campCount, campClearance, campMoveOn)
-VALUES (@actionDelay, @autoAttack, '(Bot2) Spire camps', @name, @npc, @realm, 0, 0, 0,
+VALUES (@actionDelay, @autoAttack, '(Bot2) Uplink camps', @name, @npc, @realm, 0, 0, 0,
         'REGION', @region, 6, 15, 1);
 SET @bot = LAST_INSERT_ID();
 INSERT INTO BOT_CONFIG_ENRAGEMENT_STATE_CONFIG (enrageUpKills, botConfig, internalName) VALUES (0, @bot, '');
@@ -109,12 +112,12 @@ SELECT b.id, b.internalName, b.name, b.type, b.campCount, b.campClearance, b.cam
        (SELECT GROUP_CONCAT(CONCAT(p.x, '/', p.y) ORDER BY p.orderColumn) FROM PLACE_CONFIG_POSITION_POLYGON p WHERE p.OWNER_ID = b.campRegion_id) AS campRegion,
        (SELECT GROUP_CONCAT(q.comparisonConfig) FROM QUEST_COMPARISON_BOT q WHERE q.botConfig = b.id) AS quests
 FROM BOT_CONFIG b JOIN PLACE_CONFIG r ON r.id = b.realm_id
-WHERE b.internalName = '(Bot2) Spire camps';
+WHERE b.internalName = '(Bot2) Uplink camps';
 SELECT i.internalName, t.internalName AS type, i.count, i.rePopTime, p.x, p.y, p.radius
 FROM BOT_CONFIG_BOT_ITEM i
     JOIN BOT_CONFIG_ENRAGEMENT_STATE_CONFIG e ON e.id = i.botEnragementStateConfig
     JOIN BOT_CONFIG b ON b.id = e.botConfig
     JOIN BASE_ITEM_TYPE t ON t.id = i.baseItemTypeEntity_id
     JOIN PLACE_CONFIG p ON p.id = i.place_id
-WHERE b.internalName = '(Bot2) Spire camps' ORDER BY i.id;
+WHERE b.internalName = '(Bot2) Uplink camps' ORDER BY i.id;
 SELECT * FROM QUEST_COMPARISON_BOT WHERE comparisonConfig = 417;
