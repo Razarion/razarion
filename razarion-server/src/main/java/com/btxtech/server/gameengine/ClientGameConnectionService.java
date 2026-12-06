@@ -1,13 +1,10 @@
 package com.btxtech.server.gameengine;
 
-import com.btxtech.server.AuthHandshakeInterceptor;
-import com.btxtech.server.model.Roles;
 import com.btxtech.server.model.tracking.PageRequest;
 import com.btxtech.server.service.tracking.MetaConversionService;
 import com.btxtech.server.service.tracking.PageRequestService;
 import com.btxtech.server.service.tracking.RedditConversionService;
 import com.btxtech.server.service.tracking.XConversionService;
-import com.btxtech.server.user.UserService;
 import com.btxtech.shared.gameengine.datatypes.PlayerBase;
 import com.btxtech.shared.gameengine.datatypes.PlayerBaseFull;
 import com.btxtech.shared.datatypes.DecimalPosition;
@@ -25,15 +22,9 @@ import com.btxtech.shared.system.ConnectionMarshaller;
 import jakarta.inject.Provider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.convert.converter.Converter;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
-import org.springframework.web.socket.CloseStatus;
-import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor;
 
 import java.util.ArrayList;
@@ -45,8 +36,7 @@ import java.util.Map;
 import static com.btxtech.server.gameengine.ClientGameConnection.MAPPER;
 
 @Service
-public class ClientGameConnectionService extends TextWebSocketHandler {
-    private static final String CLIENT_GAME_CONNECTION = "ClientGameConnection";
+public class ClientGameConnectionService {
     private final Logger logger = LoggerFactory.getLogger(ClientGameConnectionService.class);
     /**
      * Every open game connection of a user, oldest first. A list, not one per user: a second tab of
@@ -69,43 +59,27 @@ public class ClientGameConnectionService extends TextWebSocketHandler {
         }
     };
     private final Provider<ClientGameConnection> provider;
-    private final Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter;
-    private final UserService userService;
     private final PageRequestService pageRequestService;
     private final RedditConversionService redditConversionService;
     private final XConversionService xConversionService;
     private final MetaConversionService metaConversionService;
 
     public ClientGameConnectionService(Provider<ClientGameConnection> provider,
-                                       Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter,
-                                       UserService userService,
                                        PageRequestService pageRequestService,
                                        RedditConversionService redditConversionService,
                                        XConversionService xConversionService,
                                        MetaConversionService metaConversionService) {
         this.provider = provider;
-        this.jwtAuthenticationConverter = jwtAuthenticationConverter;
-        this.userService = userService;
         this.pageRequestService = pageRequestService;
         this.redditConversionService = redditConversionService;
         this.xConversionService = xConversionService;
         this.metaConversionService = metaConversionService;
     }
 
-    @Override
-    public void afterConnectionEstablished(WebSocketSession wsSession) {
-        Authentication auth = WebSocketUtils.getJwtFromWsSession(wsSession, jwtAuthenticationConverter);
-        var httpSessionId = (String) wsSession.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME);
-        var anonymousToken = (String) wsSession.getAttributes().get(AuthHandshakeInterceptor.ANONYMOUS_TOKEN);
-        String userId = userService.getOrCreateUserId(auth, httpSessionId, anonymousToken);
-        var clientGameConnection = open(ClientConnectionService.decorate(wsSession), userId, isRecorder(auth), null);
-        wsSession.getAttributes().put(CLIENT_GAME_CONNECTION, clientGameConnection);
-    }
-
     /**
      * The user takes part in the game on this session: from here on it is sent the world - right
-     * away, whole - and every change to it. Its own session (/gameconnection), or the one it shares
-     * with the system packets after GAME_JOIN (ClientConnectionService).
+     * away, whole - and every change to it. On the page's one connection after GAME_JOIN
+     * (ClientConnectionService).
      */
     ClientGameConnection open(WebSocketSession wsSession, String userId, boolean recorder, String gameSessionUuid) {
         var clientGameConnection = provider.get();
@@ -123,7 +97,7 @@ public class ClientGameConnectionService extends TextWebSocketHandler {
         return clientGameConnection;
     }
 
-    /** True the first time a game session joins; always true without one (/gameconnection, a page loaded before). */
+    /** True the first time a game session joins; always true without one (a worker that had none yet). */
     private boolean firstJoin(String gameSessionUuid) {
         if (gameSessionUuid == null || gameSessionUuid.isEmpty()) {
             return true;
@@ -160,31 +134,10 @@ public class ClientGameConnectionService extends TextWebSocketHandler {
         // TODO connectionTrackingPersistence.onGameConnectionOpened(clientSystemConnection.getSession().getHttpSessionId(), clientSystemConnection.getSession());
     }
 
-    private static boolean isRecorder(Authentication auth) {
-        return auth != null && auth.getAuthorities().stream()
-                .anyMatch(authority -> Roles.RECORDER.equals(authority.getAuthority()));
-    }
-
-    @Override
-    public void handleMessage(WebSocketSession session, WebSocketMessage<?> message) {
-        var clientGameConnection = (ClientGameConnection) session.getAttributes().get(CLIENT_GAME_CONNECTION);
-        clientGameConnection.handleMessage(message);
-    }
-
-    @Override
-    public void handleTransportError(WebSocketSession session, Throwable exception) {
-        WebSocketUtils.logTransportError(logger, session, exception);
-    }
-
-    @Override
-    public void afterConnectionClosed(WebSocketSession wsSession, CloseStatus closeStatus) {
-        close((ClientGameConnection) wsSession.getAttributes().get(CLIENT_GAME_CONNECTION), "closed");
-    }
-
     /** The user no longer takes part in the game on this connection; idempotent. */
     void close(ClientGameConnection clientGameConnection, String reason) {
         if (clientGameConnection == null) {
-            // afterConnectionEstablished() failed before it registered anything
+            // Never joined, or ClientConnectionService.afterConnectionEstablished() failed before it registered anything
             return;
         }
         boolean last;

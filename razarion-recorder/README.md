@@ -6,7 +6,8 @@ moments (leaving the noob island first), and a replay of what players did.
 
 ## What it does
 
-- **One game connection** to `/gameconnection` with its own account. The server sends every client
+- **One game connection**: `/connection` with its own account, joined with `!GAME_JOIN`. The
+  server gives it no system half, so it is in no online or presence list. The server sends every client
   the whole planet - all bases, all units, all shots, no filter - so this is everything there is
   to see. The account never has a base and gives no orders; the server ignores anything it sends
   (`ClientGameConnection.readOnly`).
@@ -87,10 +88,10 @@ screen; pressed again for the same base it jumps there in the same tab. The clie
 on its `/game/replay` route (ReplayService in the frontend), served through the recorder's proxy at
 http://127.0.0.1:4713 (`lib/replay-server.mjs`):
 
-- `/gameconnection` is answered from the tape: the world at that moment (keyframe plus the tape up
-  to it), then the tape as it happened. The client is told the followed base is its own, so it
+- `/connection` is answered from the tape once the page joins (`!GAME_JOIN`): the world at that
+  moment (keyframe plus the tape up to it), then the tape as it happened. The client is told the followed base is its own, so it
   opens on it and draws it the way its player saw it.
-- `/systemconnection` is accepted and stays silent. REST goes to the game server with the recorder's
+- Of the system packets only the heartbeat is answered (`!PONG`). REST goes to the game server with the recorder's
   token, the tracking calls and every write but the context load are answered by the proxy.
 - `/replay/status` tells the client which base and where its units or its fight are; the director's
   follow camera frames that. The renderer alone only knows what is in its view field.

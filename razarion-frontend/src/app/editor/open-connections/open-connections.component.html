@@ -32,9 +32,6 @@
             <span title="System open, game not - a client still starting up, on HOLD, or one that never got there">
                 {{systemOnlyCount}} without game connection
             </span>
-            <span title="Game open, system not - only an older page with two sockets can be like this">
-                {{gameOnlyCount}} without system connection
-            </span>
             <span class="inline-flex items-center gap-2" style="margin-left:auto">
                 <p-toggleswitch [(ngModel)]="autoRefresh" (ngModelChange)="onAutoRefreshChange()"
                                 title="Reload every 5 seconds"></p-toggleswitch>
@@ -74,10 +71,10 @@
                 Game
                 <p-sortIcon field="game"></p-sortIcon>
             </th>
-            <th style="white-space: nowrap" pSortableColumn="sockets"
-                title="1: the one connection (/connection), system and game halves on one socket - 2: an older page with a socket for each">
-                Socket
-                <p-sortIcon field="sockets"></p-sortIcon>
+            <th style="white-space: nowrap" pSortableColumn="client"
+                title="page: a game page on /connection - recorder: the recorder, game only">
+                Client
+                <p-sortIcon field="client"></p-sortIcon>
             </th>
             <th style="white-space: nowrap" pSortableColumn="openedMillis" title="Since the first of the two sockets opened">
                 Connected
@@ -130,9 +127,8 @@
                     <i class="pi pi-minus" style="opacity:0.4" title="not open"></i>
                 }
             </td>
-            <td style="white-space: nowrap" [title]="row.socketTitle"
-                [style.opacity]="row.sockets === 2 ? 0.7 : 1">
-                {{row.socketText}}
+            <td style="white-space: nowrap" [style.opacity]="row.client === 'recorder' ? 0.7 : 1">
+                {{row.client}}
             </td>
             <td style="white-space: nowrap" [title]="row.openedTitle">
                 {{row.openedText}}

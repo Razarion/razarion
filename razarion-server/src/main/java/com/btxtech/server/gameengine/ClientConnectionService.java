@@ -1,6 +1,7 @@
 package com.btxtech.server.gameengine;
 
 import com.btxtech.server.AuthHandshakeInterceptor;
+import com.btxtech.server.model.Roles;
 import com.btxtech.server.user.UserService;
 import com.btxtech.shared.system.ConnectionMarshaller;
 import com.btxtech.shared.system.SystemConnectionPacket;
@@ -36,12 +37,18 @@ import java.io.IOException;
  * <p>
  * Behind it the two connections are what they were: a ClientSystemConnection for the whole life of
  * the socket and a ClientGameConnection while the worker takes part, both on the same session.
- * /systemconnection and /gameconnection stay for pages loaded before this, and for the recorder.
+ * <p>
+ * The recorder joins the game here too, but gets no system half: it is no player, and with one it
+ * would stand in everybody's online and presence lists and be sent quests. The two old endpoints,
+ * /systemconnection and /gameconnection, were kept for pages loaded before 2026-11-29 and for the
+ * recorder, and taken out on 2026-12-06: no page had been on them since the deploys after that.
  */
 @Service
 public class ClientConnectionService extends TextWebSocketHandler {
     private static final String SYSTEM = "ClientConnection.system";
     private static final String GAME = "ClientConnection.game";
+    /** The user id of the recorder's session, in place of a system half. */
+    private static final String RECORDER = "ClientConnection.recorder";
     /**
      * How long one send may take before the session is given up, and how much may queue behind it.
      * The world a game connection starts with is some 340 kB (PROD 22.11.2026).
@@ -111,25 +118,38 @@ public class ClientConnectionService extends TextWebSocketHandler {
         String userId = userService.getOrCreateUserId(auth, httpSessionId, anonymousToken);
         WebSocketSession wsSession = decorate(rawSession);
         // The same attributes on both: the decorator hands out the raw session's.
-        rawSession.getAttributes().put(SYSTEM, clientSystemConnectionService.open(wsSession, userId, true));
         rawSession.getAttributes().put(GAME + ".session", wsSession);
+        if (isRecorder(auth)) {
+            rawSession.getAttributes().put(RECORDER, userId);
+            return;
+        }
+        rawSession.getAttributes().put(SYSTEM, clientSystemConnectionService.open(wsSession, userId));
+    }
+
+    static boolean isRecorder(Authentication auth) {
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(authority -> Roles.RECORDER.equals(authority.getAuthority()));
     }
 
     @Override
     public void handleMessage(WebSocketSession rawSession, WebSocketMessage<?> message) {
         var system = (ClientSystemConnection) rawSession.getAttributes().get(SYSTEM);
-        if (system == null) {
+        var recorderUserId = (String) rawSession.getAttributes().get(RECORDER);
+        if (system == null && recorderUserId == null) {
             return;
         }
+        String userId = system != null ? system.getUserId() : recorderUserId;
         String text = message.getPayload().toString();
-        system.touch();
+        if (system != null) {
+            system.touch();
+        }
         if (!ConnectionMarshaller.isSystem(text)) {
             var game = (ClientGameConnection) rawSession.getAttributes().get(GAME);
             if (game != null) {
                 game.handleText(text);
             } else {
                 // In flight while the worker left, or before it joined.
-                logger.debug("Game packet without GAME_JOIN from {}: {}", system.getUserId(), text.substring(0, Math.min(40, text.length())));
+                logger.debug("Game packet without GAME_JOIN from {}: {}", userId, text.substring(0, Math.min(40, text.length())));
             }
             return;
         }
@@ -138,18 +158,20 @@ public class ClientConnectionService extends TextWebSocketHandler {
         try {
             packet = ConnectionMarshaller.deMarshallPackage(systemText, SystemConnectionPacket.class);
         } catch (Throwable t) {
-            logger.warn("message: {} from {}", text, system.getUserId(), t);
+            logger.warn("message: {} from {}", text, userId, t);
             return;
         }
         switch (packet) {
             case GAME_JOIN:
-                join(rawSession, system, systemText);
+                join(rawSession, userId, recorderUserId != null, systemText);
                 break;
             case GAME_LEAVE:
                 leave(rawSession, "left");
                 break;
             default:
-                system.handleText(systemText);
+                if (system != null) {
+                    system.handleText(systemText);
+                }
         }
     }
 
@@ -157,7 +179,7 @@ public class ClientConnectionService extends TextWebSocketHandler {
      * Again after a reconnect of the socket, and after a warm restart, when the engine starts over:
      * every time the world goes out whole, as it did with every new game connection.
      */
-    private void join(WebSocketSession rawSession, ClientSystemConnection system, String systemText) {
+    private void join(WebSocketSession rawSession, String userId, boolean recorder, String systemText) {
         String gameSessionUuid = null;
         try {
             gameSessionUuid = MAPPER.readValue(ConnectionMarshaller.deMarshallPayload(systemText), String.class);
@@ -166,11 +188,11 @@ public class ClientConnectionService extends TextWebSocketHandler {
                 gameSessionUuid = null;
             }
         } catch (Throwable t) {
-            logger.warn("GAME_JOIN without a readable game session uuid from {}: {}", system.getUserId(), systemText);
+            logger.warn("GAME_JOIN without a readable game session uuid from {}: {}", userId, systemText);
         }
         leave(rawSession, "replaced by a new GAME_JOIN");
         var wsSession = (WebSocketSession) rawSession.getAttributes().get(GAME + ".session");
-        rawSession.getAttributes().put(GAME, clientGameConnectionService.open(wsSession, system.getUserId(), false, gameSessionUuid));
+        rawSession.getAttributes().put(GAME, clientGameConnectionService.open(wsSession, userId, recorder, gameSessionUuid));
     }
 
     private void leave(WebSocketSession rawSession, String reason) {

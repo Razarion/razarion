@@ -170,9 +170,11 @@ Since 2026-11-29 a game page holds one WebSocket, `/connection`. The page holds 
 - **Joining the game:** the worker joins with `GAME_JOIN` (with the game session uuid) and leaves with `GAME_LEAVE`. The server sends the world (`INITIAL_SLAVE_SYNC_INFO`) and the game packets only between the two. A HOLD or a warm restart stops the engine, but the connection stays up.
 - **After a reconnect** the page joins again by itself, and the world comes whole again.
 
-On the server, `ClientConnectionService` keeps the two halves on one session: a `ClientSystemConnection` (shared) and, while the worker has joined, a `ClientGameConnection`. Sends go through a `ConcurrentWebSocketSessionDecorator`.
+On the server, `ClientConnectionService` keeps the two halves on one session: a `ClientSystemConnection` and, while the worker has joined, a `ClientGameConnection`. Sends go through a `ConcurrentWebSocketSessionDecorator`.
 
-Before this, each page held two sockets, and they died independently. A player could play on with no system connection (no level-up, offline for everybody else), or show as online with no game. `/systemconnection` and `/gameconnection` remain for pages loaded before the change and for the recorder.
+Before this, each page held two sockets, and they died independently. A player could play on with no system connection (no level-up, offline for everybody else), or show as online with no game. `/systemconnection` and `/gameconnection` stayed for pages loaded before the change and for the recorder until 2026-12-06, when they were removed.
+
+The recorder joins on `/connection` too (`GAME_JOIN` with an empty uuid). It gets a game half only, read-only, and no system half: it is no player and stays out of the online and presence lists.
 
 ## Key Files
 

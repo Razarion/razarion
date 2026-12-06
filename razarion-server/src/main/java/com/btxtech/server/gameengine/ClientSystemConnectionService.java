@@ -1,6 +1,5 @@
 package com.btxtech.server.gameengine;
 
-import com.btxtech.server.AuthHandshakeInterceptor;
 import com.btxtech.server.service.engine.ServerLevelQuestService;
 import com.btxtech.server.user.UserService;
 import com.btxtech.shared.datatypes.ChatMessage;
@@ -19,17 +18,10 @@ import jakarta.inject.Provider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.convert.converter.Converter;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
-import org.springframework.web.socket.CloseStatus;
-import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
-import org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -40,8 +32,7 @@ import java.util.TreeMap;
 import static com.btxtech.server.gameengine.ClientGameConnection.MAPPER;
 
 @Service
-public class ClientSystemConnectionService extends TextWebSocketHandler {
-    private static final String CLIENT_SYSTEM_CONNECTION = "ClientSystemConnection";
+public class ClientSystemConnectionService {
     static final long SILENT_LIMIT_MS = 3 * 60_000;
     private final Logger logger = LoggerFactory.getLogger(ClientSystemConnectionService.class);
     private final ObjectMapper mapper = new ObjectMapper();
@@ -53,42 +44,25 @@ public class ClientSystemConnectionService extends TextWebSocketHandler {
      */
     private final Map<String, List<ClientSystemConnection>> systemConnections = new TreeMap<>();
     private final Provider<ClientSystemConnection> provider;
-    private final Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter;
     private final UserService userService;
     // ObjectProvider breaks the cycle: the announcement service sends through this service.
     private final ObjectProvider<ServerRestartAnnouncementService> serverRestartAnnouncementService;
     private final ObjectProvider<ServerLevelQuestService> serverLevelQuestService;
 
     public ClientSystemConnectionService(Provider<ClientSystemConnection> provider,
-                                         Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter,
                                          UserService userService,
                                          ObjectProvider<ServerRestartAnnouncementService> serverRestartAnnouncementService,
                                          ObjectProvider<ServerLevelQuestService> serverLevelQuestService) {
         this.provider = provider;
-        this.jwtAuthenticationConverter = jwtAuthenticationConverter;
         this.userService = userService;
         this.serverRestartAnnouncementService = serverRestartAnnouncementService;
         this.serverLevelQuestService = serverLevelQuestService;
     }
 
-    @Override
-    public void afterConnectionEstablished(WebSocketSession wsSession) {
-        Authentication auth = WebSocketUtils.getJwtFromWsSession(wsSession, jwtAuthenticationConverter);
-        var httpSessionId = (String) wsSession.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME);
-        var anonymousToken = (String) wsSession.getAttributes().get(AuthHandshakeInterceptor.ANONYMOUS_TOKEN);
-        String userId = userService.getOrCreateUserId(auth, httpSessionId, anonymousToken);
-        // One send at a time, whoever sends: see ClientConnectionService#decorate
-        open(ClientConnectionService.decorate(wsSession), userId, false);
-    }
-
-    /**
-     * Registers a system connection of the user on this session: its own (/systemconnection) or the
-     * one the game shares (shared, ClientConnectionService).
-     */
-    ClientSystemConnection open(WebSocketSession wsSession, String userId, boolean shared) {
+    /** Registers the system half of a page's connection (ClientConnectionService). */
+    ClientSystemConnection open(WebSocketSession wsSession, String userId) {
         var clientSystemConnection = provider.get();
-        clientSystemConnection.init(wsSession, userId, shared);
-        wsSession.getAttributes().put(CLIENT_SYSTEM_CONNECTION, clientSystemConnection);
+        clientSystemConnection.init(wsSession, userId);
 
         synchronized (systemConnections) {
             systemConnections.computeIfAbsent(userId, id -> new ArrayList<>()).add(clientSystemConnection);
@@ -107,25 +81,8 @@ public class ClientSystemConnectionService extends TextWebSocketHandler {
         return clientSystemConnection;
     }
 
-    /** The shared connection closed; idempotent like every drop. */
+    /** The page's connection closed; idempotent like every drop. */
     void close(ClientSystemConnection clientSystemConnection) {
-        drop(clientSystemConnection, "closed");
-    }
-
-    @Override
-    public void handleMessage(WebSocketSession session, WebSocketMessage<?> message) {
-        var clientSystemConnection = (ClientSystemConnection) session.getAttributes().get(CLIENT_SYSTEM_CONNECTION);
-        clientSystemConnection.handleMessage(message);
-    }
-
-    @Override
-    public void handleTransportError(WebSocketSession session, Throwable exception) {
-        WebSocketUtils.logTransportError(logger, session, exception);
-    }
-
-    @Override
-    public void afterConnectionClosed(WebSocketSession wsSession, CloseStatus closeStatus) {
-        var clientSystemConnection = (ClientSystemConnection) wsSession.getAttributes().get(CLIENT_SYSTEM_CONNECTION);
         drop(clientSystemConnection, "closed");
     }
 
@@ -153,7 +110,7 @@ public class ClientSystemConnectionService extends TextWebSocketHandler {
         }
         for (ClientSystemConnection connection : silent) {
             // Dropped first, not left to the close event: a socket this dead may never deliver one,
-            // and when it does - Tomcat calls afterConnectionClosed() from inside close() - it
+            // and when it does - Tomcat calls ClientConnectionService.afterConnectionClosed() from inside close() - it
             // finds the connection gone and the log keeps the reason.
             drop(connection, "silent for " + connection.millisSilent(now) / 1000 + " s, closed");
             connection.closeSilent();
@@ -163,7 +120,7 @@ public class ClientSystemConnectionService extends TextWebSocketHandler {
     /** Takes the connection out; idempotent, the close event of a connection dropped as silent may follow. */
     private void drop(ClientSystemConnection clientSystemConnection, String reason) {
         if (clientSystemConnection == null) {
-            // afterConnectionEstablished() failed before it registered anything (1011)
+            // ClientConnectionService.afterConnectionEstablished() failed before it registered anything (1011), or the recorder
             return;
         }
         boolean last;

@@ -42,13 +42,7 @@ public class OpenConnectionInfo {
      * whose handshake carried no such header, which no browser omits but a script can.
      */
     private String userAgent;
-    /**
-     * True when the system connection is the one socket a page holds (/connection), false when it
-     * is a socket of its own (/systemconnection, a page loaded before 2026-11-29). Null without a
-     * system connection.
-     */
-    private Boolean sharedConnection;
-    /** The recorder's read-only game connection - on /gameconnection by design, not an old page. */
+    /** The recorder's read-only game connection, without a system half by design. */
     private boolean recorder;
 
     public boolean isRecorder() {
@@ -57,15 +51,6 @@ public class OpenConnectionInfo {
 
     public OpenConnectionInfo recorder(boolean recorder) {
         this.recorder = recorder;
-        return this;
-    }
-
-    public Boolean getSharedConnection() {
-        return sharedConnection;
-    }
-
-    public OpenConnectionInfo sharedConnection(Boolean sharedConnection) {
-        this.sharedConnection = sharedConnection;
         return this;
     }
 

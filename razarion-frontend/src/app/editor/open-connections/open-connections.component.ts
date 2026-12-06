@@ -24,10 +24,8 @@ interface ConnectionRow {
   name: string;
   system: boolean;
   game: boolean;
-  /** How many sockets: 1 for the one connection of a newer page, 2 for an older page, 3 the recorder; 0 unknown. */
-  sockets: number;
-  socketText: string;
-  socketTitle: string;
+  /** A game page, or the recorder - which joins the game without a system half. */
+  client: 'page' | 'recorder';
   /** Null when this player has no base - normal while starting up, telling after a while. */
   baseId: number | null;
   baseText: string;
@@ -90,7 +88,6 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
 
   rows: ConnectionRow[] = [];
   systemOnlyCount = 0;
-  gameOnlyCount = 0;
   loading = false;
   /**
    * On by default: this panel is watched rather than read once, and a table that quietly went stale
@@ -202,8 +199,6 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
         const now = Date.now();
         this.rows = infos.map(info => OpenConnectionsComponent.toRow(info, now));
         this.systemOnlyCount = this.rows.filter(row => row.system && !row.game).length;
-        // Not the recorder: it has no system half by design
-        this.gameOnlyCount = this.rows.filter(row => row.game && !row.system && row.sockets !== 3).length;
         this.loading = false;
       })
       .catch((reason: any) => {
@@ -243,7 +238,7 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
       name: info.name ? info.name : '',
       system: info.systemConnectionOpened !== null && info.systemConnectionOpened !== undefined,
       game: info.gameConnectionOpened !== null && info.gameConnectionOpened !== undefined,
-      ...OpenConnectionsComponent.sockets(info),
+      client: info.recorder ? 'recorder' : 'page',
       baseId: hasBase ? info.baseId : null,
       baseText: hasBase ? `${info.baseName} (${info.itemCount})` : 'none',
       baseTitle: hasBase
@@ -265,25 +260,6 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
         ? 'No order, build or sale since the game connection opened'
         : 'Last order, build or sale ' + new Date(lastAction).toLocaleString()) + ' - ' + socketText,
     };
-  }
-
-  /**
-   * One socket (/connection, the page holds both halves) or two (/systemconnection and
-   * /gameconnection, a page loaded before 2026-11-29). A game half alone is an old page as well: on
-   * the one socket the game half goes with the system half.
-   */
-  private static sockets(info: OpenConnectionInfo): { sockets: number, socketText: string, socketTitle: string } {
-    if (info.recorder) {
-      // Its own game connection on /gameconnection, read-only, without a system half - by design.
-      return {sockets: 3, socketText: 'recorder', socketTitle: 'The recorder: a read-only game connection on /gameconnection, no system half'};
-    }
-    if (info.sharedConnection === true) {
-      return {sockets: 1, socketText: '1', socketTitle: 'One socket (/connection): system and game share it'};
-    }
-    if (info.sharedConnection === false || (info.gameConnectionOpened !== null && info.gameConnectionOpened !== undefined)) {
-      return {sockets: 2, socketText: '2 (old client)', socketTitle: 'Two sockets (/systemconnection, /gameconnection): a page loaded before the one connection'};
-    }
-    return {sockets: 0, socketText: '—', socketTitle: ''};
   }
 
   /**

@@ -9,7 +9,6 @@ import jakarta.inject.Provider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
 
 import com.btxtech.shared.gameengine.datatypes.PlayerBase;
@@ -68,18 +67,18 @@ class ConnectionReplacementTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<ServerRestartAnnouncementService> announcements = mock(ObjectProvider.class);
         when(announcements.getObject()).thenReturn(mock(ServerRestartAnnouncementService.class));
-        ClientSystemConnectionService service = new ClientSystemConnectionService(provider, null, userService, announcements, mock(ObjectProvider.class));
+        ClientSystemConnectionService service = new ClientSystemConnectionService(provider, userService, announcements, mock(ObjectProvider.class));
         WebSocketSession oldSession = session();
         WebSocketSession newSession = session();
 
-        service.afterConnectionEstablished(oldSession);
-        service.afterConnectionEstablished(newSession);
-        service.afterConnectionClosed(oldSession, CloseStatus.GOING_AWAY);
+        service.open(oldSession, USER);
+        service.open(newSession, USER);
+        service.close(oldConnection);
 
         assertSame(newConnection, service.getOpenConnections().get(USER), "the reload's connection stays the user's");
         verify(userService, never()).onClientSystemConnectionClosed(USER);
 
-        service.afterConnectionClosed(newSession, CloseStatus.GOING_AWAY);
+        service.close(newConnection);
 
         assertTrue(service.getOpenConnections().isEmpty());
         verify(userService, times(1)).onClientSystemConnectionClosed(USER);
@@ -98,20 +97,20 @@ class ConnectionReplacementTest {
         when(alive.getUserId()).thenReturn("other");
         when(silent.millisSilent(org.mockito.ArgumentMatchers.anyLong())).thenReturn(ClientSystemConnectionService.SILENT_LIMIT_MS + 1);
         when(alive.millisSilent(org.mockito.ArgumentMatchers.anyLong())).thenReturn(20_000L);
-        when(userService.getOrCreateUserId(any(), any(), any())).thenReturn(USER, "other");
         @SuppressWarnings("unchecked")
         Provider<ClientSystemConnection> provider = mock(Provider.class);
         when(provider.get()).thenReturn(silent, alive);
         @SuppressWarnings("unchecked")
         ObjectProvider<ServerRestartAnnouncementService> announcements = mock(ObjectProvider.class);
         when(announcements.getObject()).thenReturn(mock(ServerRestartAnnouncementService.class));
-        ClientSystemConnectionService service = new ClientSystemConnectionService(provider, null, userService, announcements, mock(ObjectProvider.class));
+        ClientSystemConnectionService service = new ClientSystemConnectionService(provider, userService, announcements, mock(ObjectProvider.class));
         WebSocketSession silentSession = session();
-        service.afterConnectionEstablished(silentSession);
-        service.afterConnectionEstablished(session());
+        service.open(silentSession, USER);
+        service.open(session(), "other");
 
         service.closeSilentConnections();
-        service.afterConnectionClosed(silentSession, new CloseStatus(ClientSystemConnection.CLOSE_SILENT));
+        // The socket's close event, should it come after all
+        service.close(silent);
 
         verify(silent).closeSilent();
         verify(alive, never()).closeSilent();
@@ -130,19 +129,19 @@ class ConnectionReplacementTest {
         Provider<ClientGameConnection> provider = mock(Provider.class);
         when(provider.get()).thenReturn(oldConnection, newConnection);
         RedditConversionService reddit = mock(RedditConversionService.class);
-        ClientGameConnectionService service = new ClientGameConnectionService(provider, null, userService,
+        ClientGameConnectionService service = new ClientGameConnectionService(provider,
                 mock(PageRequestService.class), reddit, mock(XConversionService.class), mock(MetaConversionService.class));
         WebSocketSession oldSession = session();
         WebSocketSession newSession = session();
 
-        service.afterConnectionEstablished(oldSession);
-        service.afterConnectionEstablished(newSession);
-        service.afterConnectionClosed(oldSession, CloseStatus.GOING_AWAY);
+        service.open(oldSession, USER, false, "uuid-1");
+        service.open(newSession, USER, false, "uuid-2");
+        service.close(oldConnection, "closed");
 
         assertSame(newConnection, service.getOpenConnections().get(USER), "the reload's connection stays the user's");
         verify(reddit, never()).unregisterUser(USER);
 
-        service.afterConnectionClosed(newSession, CloseStatus.GOING_AWAY);
+        service.close(newConnection, "closed");
 
         assertTrue(service.getOpenConnections().isEmpty());
         verify(reddit, times(1)).unregisterUser(USER);
@@ -160,11 +159,11 @@ class ConnectionReplacementTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<ServerRestartAnnouncementService> announcements = mock(ObjectProvider.class);
         when(announcements.getObject()).thenReturn(mock(ServerRestartAnnouncementService.class));
-        ClientSystemConnectionService service = new ClientSystemConnectionService(provider, null, userService, announcements, mock(ObjectProvider.class));
+        ClientSystemConnectionService service = new ClientSystemConnectionService(provider, userService, announcements, mock(ObjectProvider.class));
         WebSocketSession firstSession = session();
         WebSocketSession secondSession = session();
-        service.afterConnectionEstablished(firstSession);
-        service.afterConnectionEstablished(secondSession);
+        service.open(firstSession, USER);
+        service.open(secondSession, USER);
 
         service.onXpChanged(USER, 12);
 
@@ -172,14 +171,14 @@ class ConnectionReplacementTest {
         verify(second).sendToClient(anyString());
 
         // The newer tab goes first: the older one is still served, and nothing is stamped yet.
-        service.afterConnectionClosed(secondSession, CloseStatus.GOING_AWAY);
+        service.close(second);
         assertSame(first, service.getOpenConnections().get(USER));
         verify(userService, never()).onClientSystemConnectionClosed(USER);
         service.onXpChanged(USER, 13);
         verify(first, times(2)).sendToClient(anyString());
         verify(second, times(1)).sendToClient(anyString());
 
-        service.afterConnectionClosed(firstSession, CloseStatus.GOING_AWAY);
+        service.close(first);
         assertTrue(service.getOpenConnections().isEmpty());
         verify(userService, times(1)).onClientSystemConnectionClosed(USER);
     }
@@ -193,10 +192,10 @@ class ConnectionReplacementTest {
         @SuppressWarnings("unchecked")
         Provider<ClientGameConnection> provider = mock(Provider.class);
         when(provider.get()).thenReturn(first, second);
-        ClientGameConnectionService service = new ClientGameConnectionService(provider, null, userService,
+        ClientGameConnectionService service = new ClientGameConnectionService(provider,
                 mock(PageRequestService.class), mock(RedditConversionService.class), mock(XConversionService.class), mock(MetaConversionService.class));
-        service.afterConnectionEstablished(session());
-        service.afterConnectionEstablished(session());
+        service.open(session(), USER, false, "uuid-1");
+        service.open(session(), USER, false, "uuid-2");
         PlayerBase base = mock(PlayerBase.class);
         when(base.getUserId()).thenReturn(USER);
         when(base.getBaseId()).thenReturn(7);

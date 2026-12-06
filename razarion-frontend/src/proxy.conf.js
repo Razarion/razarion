@@ -23,8 +23,6 @@ const PROXY_CONFIG = [
       "/editor",
       "/gz",
       "/connection",
-      "/systemconnection",
-      "/gameconnection",
       // The boot splash and the loading cover paint these. They live in the server's homepage
       // folder, not in the frontend's public/, so without these entries the dev server answers
       // index.html with 200 and both screens come up without a background.

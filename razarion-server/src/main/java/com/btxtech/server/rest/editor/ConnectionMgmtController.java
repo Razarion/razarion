@@ -74,8 +74,7 @@ public class ConnectionMgmtController {
                 info.systemConnectionOpened(systemConnection.getTime())
                         .systemLastMessageSent(systemConnection.getLastMessageSent())
                         .systemLastMessageReceived(systemConnection.getLastMessageReceived())
-                        .userAgent(systemConnection.getUserAgent())
-                        .sharedConnection(systemConnection.isShared());
+                        .userAgent(systemConnection.getUserAgent());
             }
             ClientGameConnection gameConnection = gameConnections.get(userId);
             if (gameConnection != null) {

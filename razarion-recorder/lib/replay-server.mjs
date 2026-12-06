@@ -324,12 +324,11 @@ export function sessionKey(token) {
 
 /**
  * The game client, served from the game server through this proxy, with the game connection
- * answered from the tape. The client's worker connects to /gameconnection on the page's own host,
- * so nothing in the client has to know it is watching a replay.
+ * answered from the tape. The page connects to /connection on its own host, so nothing in the
+ * client has to know it is watching a replay.
  *
- * - /gameconnection: the current ReplaySession
- * - /systemconnection: accepted and left silent - quests and chat are the watcher's, and the
- *   watcher is nobody
+ * - /connection: the current ReplaySession from GAME_JOIN on; of the system packets only the
+ *   heartbeat is answered - quests and chat are the watcher's, and the watcher is nobody
  * - REST: forwarded with the recorder's token, so the server sees its read-only account and never
  *   makes an anonymous player of the watcher; the tracking calls are answered here and go nowhere
  * - /game: forwarded without its query, which is what the server would count as a visit
@@ -343,7 +342,6 @@ export function startReplayProxy({ port, target, auth, getSession, log }) {
   const targetUrl = new URL(target);
   const send = targetUrl.protocol === 'https:' ? httpsRequest : httpRequest;
   const games = new WebSocketServer({ noServer: true });
-  const silent = new WebSocketServer({ noServer: true });
 
   const server = createServer((req, res) => {
     forward(req, res).catch((error) => {
@@ -394,19 +392,10 @@ export function startReplayProxy({ port, target, auth, getSession, log }) {
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
-    if (path === '/gameconnection') {
-      games.handleUpgrade(req, socket, head, (ws) => {
-        const session = getSession(sessionKey(url.searchParams.get('token')));
-        if (!session) {
-          log('replay: a client connected but no replay is set up');
-          ws.close(4000, 'no replay set up - start one from the recorder');
-          return;
-        }
-        session.attach(ws);
-      });
-    } else if (path === '/connection') {
-      // The one connection of a newer client: the system packets ("!" in front) are answered as on
-      // /systemconnection below, the game packets go to the replay once the worker has joined.
+    if (path === '/connection') {
+      // The system packets ("!" in front) get no answer but the heartbeat's - the client reconnects
+      // a connection whose ping goes unanswered - the game packets go to the replay once the
+      // worker has joined.
       games.handleUpgrade(req, socket, head, (ws) => ws.on('message', (data) => {
         const text = String(data);
         if (text.startsWith('!PING#')) {
@@ -422,14 +411,6 @@ export function startReplayProxy({ port, target, auth, getSession, log }) {
           } else {
             session.attach(ws);
           }
-        }
-      }));
-    } else if (path === '/systemconnection') {
-      // Silent but for the heartbeat: the client reconnects a system connection whose ping goes
-      // unanswered (TeaVMWebSocketWrapper#enableHeartbeat).
-      silent.handleUpgrade(req, socket, head, (ws) => ws.on('message', (data) => {
-        if (String(data).startsWith('PING#')) {
-          ws.send('PONG#null');
         }
       }));
     } else {

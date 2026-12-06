@@ -15,8 +15,6 @@ public class CommonUrl {
     public static final String TEAVM_WORKER_PATH = "/teavm-worker";
     public static final String TEAVM_WORKER_SCRIPT = TEAVM_WORKER_PATH + "/worker-bootstrap.js";
     // Web socket
-    public static final String GAME_CONNECTION_WEB_SOCKET_ENDPOINT = "/gameconnection";
-    public static final String SYSTEM_CONNECTION_WEB_SOCKET_ENDPOINT = "/systemconnection";
     // The one connection a game page holds: the system packets prefixed with ConnectionMarshaller
     // #SYSTEM_PREFIX, the game packets as they are. The two above stay for pages loaded before it.
     public static final String CONNECTION_WEB_SOCKET_ENDPOINT = "/connection";

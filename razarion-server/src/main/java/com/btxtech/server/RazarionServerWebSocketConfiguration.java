@@ -1,8 +1,6 @@
 package com.btxtech.server;
 
 import com.btxtech.server.gameengine.ClientConnectionService;
-import com.btxtech.server.gameengine.ClientGameConnectionService;
-import com.btxtech.server.gameengine.ClientSystemConnectionService;
 import com.btxtech.shared.CommonUrl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,34 +20,19 @@ public class RazarionServerWebSocketConfiguration implements WebSocketConfigurer
     private static final int MAX_TEXT_MESSAGE_BUFFER_SIZE = 1024 * 1024;
     private static final int MAX_BINARY_MESSAGE_BUFFER_SIZE = 1024 * 1024;
 
-    private final ClientSystemConnectionService clientSystemConnectionService;
-    private final ClientGameConnectionService clientGameConnectionService;
     private final ClientConnectionService clientConnectionService;
     private final JwtDecoder jwtDecoder;
 
-    public RazarionServerWebSocketConfiguration(ClientSystemConnectionService clientSystemConnectionService,
-                                                ClientGameConnectionService clientGameConnectionService,
-                                                ClientConnectionService clientConnectionService,
+    public RazarionServerWebSocketConfiguration(ClientConnectionService clientConnectionService,
                                                 JwtDecoder jwtDecoder) {
-        this.clientSystemConnectionService = clientSystemConnectionService;
-        this.clientGameConnectionService = clientGameConnectionService;
         this.clientConnectionService = clientConnectionService;
         this.jwtDecoder = jwtDecoder;
     }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        // The one connection of a game page; the two below for pages loaded before it, and the recorder
+        // The one connection of a game page, and of the recorder (ClientConnectionService)
         registry.addHandler(clientConnectionService, CommonUrl.CONNECTION_WEB_SOCKET_ENDPOINT)
-                .addInterceptors(new HttpSessionHandshakeInterceptor(), new AuthHandshakeInterceptor(jwtDecoder))
-                .setAllowedOrigins("*");
-
-        registry.addHandler(clientGameConnectionService, "/gameconnection")
-                .addInterceptors(new HttpSessionHandshakeInterceptor(), new AuthHandshakeInterceptor(jwtDecoder))
-                .setAllowedOrigins("*");
-
-
-        registry.addHandler(clientSystemConnectionService, "/systemconnection")
                 .addInterceptors(new HttpSessionHandshakeInterceptor(), new AuthHandshakeInterceptor(jwtDecoder))
                 .setAllowedOrigins("*");
     }

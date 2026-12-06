@@ -25,9 +25,19 @@ export function packetPayload(text) {
 export const USER_AGENT = 'RazarionRecorder/1.0';
 const SOCKET_OPTIONS = { headers: { 'User-Agent': USER_AGENT } };
 
+/**
+ * The one connection of a game page (ClientConnectionService), since 2026-12-06 the only one: the
+ * old /gameconnection sent the world on connect, here it comes after GAME_JOIN. The server gives the
+ * recorder no system half - it stays out of the online and presence lists - so nothing with the
+ * system prefix should arrive; whatever does is skipped.
+ */
 function gameUrl(baseUrl, token) {
-  return `${baseUrl.replace(/^http/, 'ws')}/gameconnection?token=${encodeURIComponent(token)}`;
+  return `${baseUrl.replace(/^http/, 'ws')}/connection?token=${encodeURIComponent(token)}`;
 }
+
+/** No game session uuid: the recorder is no page load, and nothing goes to the ad networks for it. */
+const GAME_JOIN = '!GAME_JOIN#""';
+const SYSTEM_PREFIX = '!';
 
 /**
  * The game connection, as a player's browser holds it, except that nothing is ever sent: the
@@ -86,6 +96,7 @@ export class GameStream extends EventEmitter {
       this.connectedSince = Date.now();
       this.retryMs = RETRY_MIN_MS;
       this.setState('connected');
+      socket.send(GAME_JOIN);
       ping = setInterval(() => {
         if (!alive) return socket.terminate();
         alive = false;
@@ -98,6 +109,7 @@ export class GameStream extends EventEmitter {
       const t = Date.now();
       this.lastMessageAt = t;
       const text = data.toString('utf8');
+      if (text.startsWith(SYSTEM_PREFIX)) return;
       this.emit('packet', { t, segment: this.segment, name: packetName(text), text });
     });
     socket.on('unexpected-response', (req, res) => {
@@ -129,12 +141,13 @@ export class GameStream extends EventEmitter {
  * A second connection that is opened only to be sent the world and closed again. The server sends
  * the whole planet on every connect and otherwise only what changed, so this is the one way to get
  * a picture of everything mid-stream. One user may hold several connections; closing this one
- * leaves the live stream alone (ClientGameConnectionService.afterConnectionClosed).
+ * leaves the live stream alone (ClientGameConnectionService.close).
  */
 export async function takeKeyframe(baseUrl, auth) {
   const token = await auth.token();
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(gameUrl(baseUrl, token), SOCKET_OPTIONS);
+    socket.on('open', () => socket.send(GAME_JOIN));
     const timer = setTimeout(() => {
       socket.terminate();
       reject(new Error('No world within 30 s'));

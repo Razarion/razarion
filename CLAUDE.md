@@ -86,7 +86,7 @@ Java DTOs from `razarion-share` are automatically transpiled to TypeScript inter
 - `/teavm-client` - Main WASM client
 - `/teavm-worker` - Web Worker WASM
 - `/rest` - REST API
-- `/systemconnection`, `/gameconnection` - WebSocket connections
+- `/connection` - the one WebSocket connection of a game page (system and game packets)
 
 ## Documentation
 
