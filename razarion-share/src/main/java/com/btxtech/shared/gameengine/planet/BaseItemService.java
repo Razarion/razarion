@@ -522,7 +522,8 @@ public class BaseItemService {
             pendingReceivedTickInfos.add(tickInfo);
             return;
         }
-        applyTickInfo(tickInfo, 0, 0);
+        // Late: the worker has ticked past it already, see StaleTickInfoPredictor
+        applyTickInfo(tickInfo, tickInfo.getTickCount(), slaveTickCount);
     }
 
     /**
@@ -552,10 +553,23 @@ public class BaseItemService {
             }
             PlayerBase playerBase = getPlayerBase4BaseId(syncBaseItemInfo.getBaseId());
             syncBaseItem = createSyncBaseItemSlave(syncBaseItemInfo, playerBase);
-        } else {
-            logSyncSnap(syncBaseItem, syncBaseItemInfo, serverTick, workerTick);
+            synchronizeActivateSlave(syncBaseItem, syncBaseItemInfo);
+            return;
         }
-        synchronizeActivateSlave(syncBaseItem, syncBaseItemInfo);
+        // The info may be shared (tests hand one to several slaves): the prediction goes in for this
+        // item only and the server's state is put back afterwards.
+        SyncPhysicalAreaInfo serverPhysical = syncBaseItemInfo.getSyncPhysicalAreaInfo();
+        long ticksAhead = workerTick - Math.round(serverTick);
+        if (ticksAhead > 0 && syncBaseItem.getAbstractSyncPhysical() instanceof SyncPhysicalMovable) {
+            SyncPhysicalMovable movable = (SyncPhysicalMovable) syncBaseItem.getAbstractSyncPhysical();
+            syncBaseItemInfo.setSyncPhysicalAreaInfo(StaleTickInfoPredictor.predict(serverPhysical, ticksAhead, movable.getAcceleration(), movable.getMaxSpeed()));
+        }
+        try {
+            logSyncSnap(syncBaseItem, syncBaseItemInfo, serverTick, workerTick);
+            synchronizeActivateSlave(syncBaseItem, syncBaseItemInfo);
+        } finally {
+            syncBaseItemInfo.setSyncPhysicalAreaInfo(serverPhysical);
+        }
     }
 
     public void setLocalUserId(String localUserId) {
@@ -609,7 +623,10 @@ public class BaseItemService {
                     + " server=" + Math.round(server.getX()) + "/" + Math.round(server.getY())
                     + " localIdle=" + syncBaseItem.isIdle()
                     + " localSpeed=" + localSpeed
+                    // ahead > 0: a late tick info, the server position is the predicted one (StaleTickInfoPredictor).
+                    // Until 2026-12-06 a late one logged workerTick=0 serverTick=0.
                     + " workerTick=" + workerTick + " serverTick=" + Math.round(serverTick)
+                    + " ahead=" + (workerTick - Math.round(serverTick))
                     + " pending=" + pendingReceivedTickInfos.size()
                     // How long the two went apart for: jump / age above the unit's speed means they drove different ways
                     + " age=" + (lastSync != null ? String.valueOf(Math.round((now - lastSync) / 100.0) / 10.0) : "-")

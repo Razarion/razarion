@@ -30,6 +30,13 @@ import static com.btxtech.shared.gameengine.planet.terrain.TerrainUtil.NODE_SIZE
 public class PathingService {
     public static final double STOP_DETECTION_NEIGHBOUR_DISTANCE = 0.1;
     public static final double RADIUS_GROW = 1;
+    /**
+     * How much farther than its grown radius a unit inside blocked ground may be let out. The grown radius alone is
+     * the margin the passability grid keeps around blocked ground: a unit the crowd pushed into that
+     * ground (ORCA does not know blocked nodes) is farther than that from every passable node, A* found
+     * nothing and threw "bestFitNode == null" (local test 2026-12-06, a Viper 0.5 m into a slope).
+     */
+    static final double STUCK_ESCAPE_MARGIN = 3;
     /** How far around a given-up unit the diagnostic looks for the building it is wedged against.
      * Generous next to the radii that matter (a Factory is 2.55) and still a bounded cell query. */
     private static final double DIAGNOSTIC_BUILDING_SCAN = 20;
@@ -162,7 +169,8 @@ public class PathingService {
         aStarContext.setBuildingBlockedNodes(BuildingBlockerOverlay.compute(collectBuildings(), position, destination, radius));
         aStarContext.setStartStuck(startNode.isStuck(aStarContext));
         aStarContext.setStartPosition(position);
-        aStarContext.setMaxStuckDistance(correctedRadius);
+        // A unit in the margin around blocked ground keeps the old reach, one inside it gets out
+        aStarContext.setMaxStuckDistance(startNode.isFree(terrainType) ? correctedRadius : correctedRadius + STUCK_ESCAPE_MARGIN);
         aStarContext.setDestination(destination);
 
         AStar aStar = new AStar(startNode, correctedDestinationNode, aStarContext);

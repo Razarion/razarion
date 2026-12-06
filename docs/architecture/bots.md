@@ -57,7 +57,13 @@ means the region is too small for the camps, their realms and the other bots' re
 play (place radius), can come closer than their two radii take each other's spot at random, and one of
 them never appears (`Can not find free place for BaseItemTypeId ...` every 3 s). Keep the distance of the
 place centres at least the sum of both item radii plus both place radii (garrison camps 2026-12-04: Refinery
-3.45 + Tesla 1.1 at 5 m with 2 m of play each failed; 7 m with 1 m each holds).
+3.45 + Tesla 1.1 at 5 m with 2 m of play each failed; 7 m with 1 m each holds - the Refinery is gone
+from those camps since 2026-12-06).
+
+**Design rule:** a camp that a quest sends beginners to holds the quest target and nothing else that
+can be attacked. The garrison camps of quest 379 (kill 1 Tesla) had a Refinery beside the Tesla from
+2026-12-02 to 2026-12-06: 47 % of the players attacked the Refinery first - the bigger building, no
+weapon - and lost 2.8 Vipers to the Tesla on average instead of 1.3 (`noob-garrison-tesla-only.sql`).
 
 **Layout rule of thumb:** camp centres + realm radius must stay clear of every other bot realm, also of
 other region bots - the bots start in id order and the first one takes the room. On the noob island the
@@ -84,7 +90,7 @@ four Badgers before level-1 players 175 times.)
   region** (`place-config` input `origin`), the values stay relative. After saving: *Restart bots* or a
   warm planet restart.
 - **SQL scripts** for bigger changes live in `razarion-server/docker/` and are idempotent:
-  `noob-extractor-region-bots.sql`, `noob-garrison-region-bots.sql` (after the extractor one; `garrison-camps-spacing.sql` for a database set up before 2026-12-04),
+  `noob-extractor-region-bots.sql`, `noob-garrison-region-bots.sql` (after the extractor one; `garrison-camps-spacing.sql` for a database set up before 2026-12-04; then `noob-garrison-tesla-only.sql`, which takes the Refinery out of the camps),
   `q412-spire-camps.sql`, `l11-build-unlocked-vipers.sql`, `phase2-unlock-rhythm.sql` (then `drop-viper-camps.sql`), `region-bot-ground-decals.sql`,
   `drop-client-bot-scenes.sql`. Camps have no bot ground: their fixed buildings need a ground decal on
   their type (`BaseItemType.groundDecalRadius`), or they stand on bare terrain. Order on PROD: deploy the server version first

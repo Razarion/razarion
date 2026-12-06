@@ -99,6 +99,7 @@ public class Path {
         }
         nearbyBuildingsCover = null;
         nearbyBuildingsWholeLookAhead = false;
+        passReachedWayPoints(itemPosition, radius);
         // Either way the way point handed out was checked against the terrain and the buildings in
         // this tick, unless the walk back ran out of steps or hit the start of the path.
         if (!advanceToFarthestVisible(itemPosition, radius, terrainType)) {
@@ -134,15 +135,43 @@ public class Path {
     }
 
     /**
+     * A way point the unit stands on - closer than its radius - is reached, in sight or not, and the
+     * next one becomes current. The sight test starts at the unit: a unit pushed into a blocked node
+     * (a crowd shoves units over the edge of a slope; ORCA does not know blocked nodes) sees nothing
+     * from there, not even the way point under its own body. It kept that one, could not hit it
+     * exactly, braked to turn and circled around it for good (local test 2026-12-06: a Viper 0.5 m from
+     * its way point, half a node into blocked ground, turning on the spot for minutes). Passing the
+     * way points it stands on leads it along its path out of the blocked node.
+     */
+    private void passReachedWayPoints(DecimalPosition itemPosition, double radius) {
+        while (currentWayPointIndex < wayPositions.size() - 1 && itemPosition.getDistance(wayPositions.get(currentWayPointIndex)) <= radius) {
+            currentWayPointIndex++;
+        }
+    }
+
+    /**
      * Steps back until the current way point is in sight again. Driving towards a way point behind an
      * obstacle makes the unit push into that obstacle instead of following its path.
+     * <p>
+     * If none of them is in sight, the index stays where it was: a step back taken blindly helps no
+     * one, and from a blocked node nothing is in sight - it handed the unit the way point under its
+     * body back in the next tick, and the unit circled around it again (see
+     * {@link #passReachedWayPoints}). A way point the unit has passed stays available as long as it is
+     * in sight: a unit the crowd pushes back round a corner returns to the corner.
      */
     private void retreatToVisible(DecimalPosition itemPosition, double radius, TerrainType terrainType) {
-        for (int step = 0; step < MAX_RETREAT_STEPS && currentWayPointIndex > 0; step++) {
+        int startIndex = currentWayPointIndex;
+        for (int step = 0; step < MAX_RETREAT_STEPS; step++) {
             if (isInSight(itemPosition, radius, wayPositions.get(currentWayPointIndex), terrainType)) {
                 return;
             }
+            if (currentWayPointIndex == 0) {
+                break;
+            }
             currentWayPointIndex--;
+        }
+        if (currentWayPointIndex != startIndex && !isInSight(itemPosition, radius, wayPositions.get(currentWayPointIndex), terrainType)) {
+            currentWayPointIndex = startIndex;
         }
     }
 

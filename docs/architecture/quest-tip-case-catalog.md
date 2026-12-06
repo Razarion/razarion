@@ -112,7 +112,7 @@ SelectGroup is added today whenever the quest names a target type. **Decided:** 
 | 3 | 362 | BUILD | Builder | 1× Powerplant |
 | 4 | 366 | HARVEST | Harvester | harvest 10 |
 | 4 | 369 | FABRICATE | Factory | **3×** Viper |
-| 5 | 379 | ATTACK | Viper | kill 1× (Bot1) Refinery |
+| 5 | 379 | ATTACK | Viper | kill 1× (Bot1) Tesla (a garrison camp: the Tesla alone since 2026-12-06) |
 | 6 | 386 | BUILD | Builder | 1× Dockyard **in region 1797** (coast) |
 | 7 | 387 | FABRICATE | Dockyard | 1× Hydra |
 | 7 | 388 | ATTACK | Hydra | kill 1× (Bot1) Hydra (water) |
@@ -338,7 +338,7 @@ target, the prompt's unit, or the quest region. Outside the map's window it is a
 | ATK-05 | click, attacker drives in from off screen | quiet (R3), **no select prompt on arrival** | ✓ bed since the guide (2026-09-18); the chain: the select prompt on arrival is fixed (c3f1ce3a7, regression test), but after scrolling to the target there is no "Click to attack" - the attack step never samples where the attacker is |
 | ATK-06 | attacker never seen | arrow to the target | ✓ bed since the guide (2026-09-18); the chain: no target search without an attacker position |
 | ATK-07 | attacker dies on the way (tesla range 15, viper 10) | last one gone: select factory → fabricate → attack again (Q1) | ✓ bed since the guide (2026-09-18); the chain: nothing on screen |
-| ATK-08 | target type off screen, another enemy on screen (379: teslas in front of the refinery) | arrow to the refinery, no prompt on the tesla | ? |
+| ATK-08 | target type off screen, another enemy on screen (379 until it became a Tesla quest: teslas in front of the refinery) | arrow to the target, no prompt on the other enemy | ? |
 | ATK-09 | target type absent for now (bot dead, respawn coming) | nothing until the target is back (Q7) | ✓ bed |
 | ATK-10a | player attacks another enemy **of the quest's type** than the marked one | counts as done → quiet (Q5) | ✓ bed since the guide (2026-09-18); the chain: the prompt stays on the marked extractor while the viper attacks the other one |
 | ATK-10b | player attacks an enemy **of another type** | does not count, prompt stays (Q5) | ? |

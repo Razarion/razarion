@@ -70,6 +70,7 @@ const DUST_SPACING_M = 0.45;
 // Engine pitch while turning on the spot: a slow drive.
 const TURN_ENGINE_PITCH = 0.9;
 import {Subscription} from 'rxjs';
+import {SnapSmoother} from "./snap-smoother";
 import {TickPacer} from './tick-pacer';
 
 // Wave-bobbing for ships: small sinusoidal Y / pitch / roll oscillation so
@@ -107,6 +108,9 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
   private idle = false;
   private position3D: Vector3 | null = null;
   private oldPosition3D: Vector3 | null = null;
+  /** Where the glide from oldPosition3D to position3D is, without the fading correction offset. */
+  private glidePosition3D: Vector3 | null = null;
+  private readonly snapSmoother = new SnapSmoother();
   private lastPositionUpdateTime: number | null = null;
   /** The glide of the current position update, fixed when it starts so a change of pace cannot jerk it. */
   private positionGlideMillis = BabylonBaseItemImpl.TICK_TIME_MILLI_SECONDS;
@@ -1258,9 +1262,19 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
       BabylonBaseItemImpl.tickPacer.recordUnitWaitFrames(this.heldWaitFrames);
     }
     this.heldWaitFrames = 0;
-    this.oldPosition3D = updateImmediately ? position3D.clone() : this.getContainer().position.clone();
+    const now = Date.now();
+    if (updateImmediately) {
+      this.snapSmoother.reset(position3D, now);
+      this.oldPosition3D = position3D.clone();
+      this.glidePosition3D = position3D.clone();
+    } else {
+      // A correction moves the start of the glide with it; the fading offset keeps the unit where it is drawn
+      const correction = this.snapSmoother.onTarget(position3D, now);
+      const glideStart = this.glidePosition3D ?? this.getContainer().position;
+      this.oldPosition3D = correction ? glideStart.add(correction) : glideStart.clone();
+    }
     this.position3D = position3D.clone();
-    this.lastPositionUpdateTime = Date.now();
+    this.lastPositionUpdateTime = now;
     this.positionGlideMillis = BabylonBaseItemImpl.tickPacer.glideMillis();
     return updateImmediately;
   }
@@ -1454,7 +1468,8 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
         }
       }
       const before = this.getContainer().position;
-      const position = Vector3.Lerp(this.oldPosition3D, this.position3D, t);
+      this.glidePosition3D = Vector3.Lerp(this.oldPosition3D, this.position3D, t);
+      const position = this.glidePosition3D.add(this.snapSmoother.offsetAt(date));
       this.getContainer().position = position;
       if (this.driveDust) {
         const dx = position.x - before.x;
@@ -1655,6 +1670,8 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
       // wherever the placeholder's untouched transform happened to be, i.e. from the map origin.
       this.getContainer().position = this.position3D.clone();
       this.oldPosition3D = this.position3D.clone();
+      this.glidePosition3D = this.position3D.clone();
+      this.snapSmoother.reset(this.position3D, Date.now());
     }
     if (this.rotation3D) {
       this.getContainer().rotation = this.rotation3D.clone();

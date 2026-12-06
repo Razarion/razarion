@@ -72,10 +72,19 @@ public class CommandService {
         this.pathingService = pathingService;
     }
 
+    /**
+     * One unit without a way must not keep the rest of the group from driving: the first failure ended
+     * the loop, and of twelve Vipers sent off two drove (local test 2026-12-06, a Viper pushed into a
+     * slope, A* "bestFitNode == null"). Every failure is logged with its unit.
+     */
     public void move(IdsDto syncBaseItemIds, DecimalPosition destination) {
         for (int syncBaseItemId : syncBaseItemIds.getIds()) {
-            SyncBaseItem syncBaseItem = syncItemContainerService.getSyncBaseItemSave(syncBaseItemId);
-            move(syncBaseItem, destination);
+            try {
+                SyncBaseItem syncBaseItem = syncItemContainerService.getSyncBaseItemSave(syncBaseItemId);
+                move(syncBaseItem, destination);
+            } catch (Throwable t) {
+                logger.log(Level.SEVERE, "CommandService.move() failed for item " + syncBaseItemId + " destination=" + destination, t);
+            }
         }
     }
 

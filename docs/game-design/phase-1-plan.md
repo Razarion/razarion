@@ -45,7 +45,7 @@
 - Coordinates: terrain-bounded zone in the bottom-left (~0.43 km²); exact 7-corner boundary in [`progression.md`](progression.md) §2
 - Bounded by lake/water; Phase 2 lies across the water
 
-**Gameplay identity:** Mostly-safe tutorial area. The **RazCore Extractor** camps are **passive** (a lone Extractor, no weapon) — the player's first kill (L2). The **RazCore Garrison** camps (a Tesla guarding a Refinery, L5) and the **RazCore Platform** (naval, L7) fight within their realm (`autoAttack`) and gate the two combat quests. Resources are abundant.
+**Gameplay identity:** Mostly-safe tutorial area. The **RazCore Extractor** camps are **passive** (a lone Extractor, no weapon) — the player's first kill (L2). The **RazCore Garrison** camps (a lone Tesla, L5) and the **RazCore Platform** (naval, L7) fight within their realm (`autoAttack`) and gate the two combat quests. Resources are abundant.
 
 **Duration:** 9 levels. An engaged player reaches Level 9 in 30-60 minutes of play.
 
@@ -286,7 +286,7 @@ A short, mostly flat curve: a quick L1→L2 ramp, a flat 40 XP through the mid-g
 ```mermaid
 flowchart LR
     R["<b>RazCore Extractor</b> ×4 camps/cell<br/>region bot · passive<br/>1× (Bot1) Extractor<br/>L2 first kill (Q365)"]
-    T["<b>RazCore Garrison</b> ×4 camps/cell<br/>region bot · autoAttack<br/>Tesla guarding a Refinery<br/>L5 kill a Tesla (Q379)"]
+    T["<b>RazCore Garrison</b> ×4 camps/cell<br/>region bot · autoAttack<br/>1× (Bot1) Tesla<br/>L5 kill a Tesla (Q379)"]
     W["<b>RazCore Platform</b> ×1/cell<br/>outpost · autoAttack · bot ground<br/>Builder + Dockyard + 3× Hydra<br/>L7 sink a bot Hydra (Q388)"]
     R --> T
     T --> W
@@ -305,8 +305,9 @@ flowchart LR
 ### 4.2 RazCore Garrison (region bot, autoAttack)
 - **Display name:** "RazCore Garrison" · **internalNames:** `(Bot1) Garrison cell 1`–`4`
 - **Camps:** 4 per cell at the south edge of the band, camp centres **y 5–9**, clearance 10 m, **moves on**
-- **Camp:** realm radius 10; 1× (Bot1) Refinery (24) at the centre and 1× (Bot1) Tesla (5) **7 m north of it** (5 m until 2026-12-04, when the two could take each other's place - `garrison-camps-spacing.sql`), between the Refinery and the players — both fixed, 1 m of play, re-pop 20 s, no builder. The Tesla reaches 15 m, a Viper 10 m: from the north and the sides the Tesla is in the way, south is the map edge (y 0)
-- **Moving on:** a camp whose Tesla and Refinery are both destroyed is set up anew elsewhere after 20 s, at least 10 m from anybody's items — replaces the old "Camping" rage state (4 Badgers, 175 times a week on PROD)
+- **Camp:** realm radius 10; **1× (Bot1) Tesla (5) alone**, 7 m north of the camp centre — fixed, 1 m of play, re-pop 20 s, no builder. The Tesla reaches 15 m, a Viper 10 m; south is the map edge (y 0)
+- **No Refinery since 2026-12-06** (`noob-garrison-tesla-only.sql`, PROD 06:11 UTC): from 2026-12-02 a camp was a Refinery (24) at the centre with the Tesla in front of it. 47 % of the players who passed Q379 attacked the Refinery first — the bigger building, no weapon — and lost 2.8 Vipers on average to the Tesla while doing it, against 1.3 for those who went for the Tesla directly (p75 84 s against 38 s; above 60 s 27 % against 7 % before the region bots). Keep L5 camps free of buildings that are not the quest target: a beginner attacks what looks biggest, also on desktop
+- **Moving on:** a camp whose Tesla is destroyed is set up anew elsewhere after 20 s, at least 10 m from anybody's items — replaces the old "Camping" rage state (4 Badgers, 175 times a week on PROD)
 - **Role:** the L5 quest Q379 "Destroy 1 Tesla" (counts the item type) — one Tesla per fight, as the anchor of §2.1 wants (2 Vipers beat 1 Tesla)
 
 ### 4.3 RazCore Platform — naval outpost (autoAttack)
@@ -419,7 +420,7 @@ Level ids: L1=272, L2=265, L3=270, L4=271, L5=273, L6=274, L7=275, L8=276, L9=27
 | y | What |
 |---|---|
 | 0 | map edge |
-| 5–9 (realms up to 19) | **Garrison camps** ×4 — Tesla before a Refinery (§4.2) |
+| 5–9 (realms up to 19) | **Garrison camps** ×4 — a lone Tesla (§4.2) |
 | 40–55 (realms 20–75) | **Extractor camps** ×4 (§4.1) |
 | 77–100 | **Razarion field** — resource region "Phase 1 cell *n*", 8 nodes |
 | 120 | **spawn spots** (10 per cell, radius 12) |

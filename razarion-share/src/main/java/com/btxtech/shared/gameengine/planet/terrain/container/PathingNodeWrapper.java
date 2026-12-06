@@ -57,9 +57,26 @@ public class PathingNodeWrapper {
             return;
         }
         TerrainType neighborTerrainType = terrainAnalyzer.getTerrainType(neighborNodeIndex);
-        if (aStarContext.isAllowed(neighborTerrainType)) {
+        if (aStarContext.isAllowed(neighborTerrainType) || isWayOutOfForeignGround(aStarContext, neighborNodeIndex)) {
             northNodeHandler.accept(new PathingNodeWrapper(neighborNodeIndex, neighborTerrainType, terrainAnalyzer));
         }
+    }
+
+    /**
+     * A unit the crowd pushed into ground it may not drive on (a slope: ORCA does not know blocked
+     * nodes) stands in such a node, and its neighbours inside are such nodes too: A* had no node to
+     * start from and threw "bestFitNode == null" (local test 2026-12-06, a Viper pushed into a slope -
+     * of the twelve Vipers of a group move only two drove off). From inside foreign ground, a stuck
+     * unit's way out leads through it, as far as the escape distance reaches - the unit is there
+     * already. Once on its own ground, the usual rules apply.
+     */
+    private boolean isWayOutOfForeignGround(AStarContext aStarContext, Index neighborNodeIndex) {
+        if (!aStarContext.isStartStuck() || aStarContext.isAllowed(terrainType)) {
+            return false;
+        }
+        DecimalPosition neighborCenter = TerrainUtil.nodeIndexToTerrainPosition(neighborNodeIndex)
+                .add(TerrainUtil.NODE_SIZE / 2.0, TerrainUtil.NODE_SIZE / 2.0);
+        return neighborCenter.getDistance(aStarContext.getStartPosition()) < aStarContext.getMaxStuckDistance();
     }
 
     public Index getNodeIndex() {
