@@ -21,6 +21,7 @@ import {Nullable} from "@babylonjs/core/types";
 import {EditorService} from "../editor-service";
 import {BabylonTerrainTileImpl} from 'src/app/game/renderer/babylon-terrain-tile.impl';
 import {EditorTerrainTile} from './editor-terrain-tile';
+import {shadeMiniMap} from './mini-map-shading';
 import {GwtInstance} from 'src/app/gwtangular/GwtInstance';
 import {TerrainEditorControllerClient, TerrainHeightMapControllerClient} from 'src/app/generated/razarion-share';
 import {TypescriptGenerator} from 'src/app/backend/typescript-generator';
@@ -436,38 +437,47 @@ export class HeightMapTerrainEditorComponent implements AfterViewInit, OnDestroy
     const tileNodesX = BabylonTerrainTileImpl.NODE_X_COUNT;
     const tileNodesY = BabylonTerrainTileImpl.NODE_Y_COUNT;
 
-    for (let py = 0; py < height; py++) {
-      // Flip Y: top of canvas = high Y in world
-      const nodeY = Math.floor((height - 1 - py) * totalNodesY / height);
+    const nodeHeight = (nodeX: number, nodeY: number): number => {
+      const tileX = Math.floor(nodeX / tileNodesX);
       const tileY = Math.floor(nodeY / tileNodesY);
+      const localX = nodeX - tileX * tileNodesX;
       const localY = nodeY - tileY * tileNodesY;
+      const editorTile = this.editorTerrainTiles[tileY]?.[tileX];
+      if (editorTile && editorTile.hasPositions()) {
+        return editorTile.getHeightAtNode(localX, localY);
+      }
+      if (this.originalUint16HeightMap) {
+        const idx = (tileY * this.xTileCount + tileX) * tileNodesX * tileNodesY + localY * tileNodesX + localX;
+        if (idx < this.originalUint16HeightMap.length) {
+          return BabylonTerrainTileImpl.uint16ToHeight(this.originalUint16HeightMap[idx]);
+        }
+      }
+      return BabylonTerrainTileImpl.HEIGHT_DEFAULT;
+    };
 
+    // Mean height of the nodes under each pixel (a pixel covers ~5 x 5 nodes on a 5120 m planet), at most
+    // MAX_SAMPLES x MAX_SAMPLES of them; row 0 is the north edge.
+    const MAX_SAMPLES = 4;
+    const heights = new Float32Array(width * height);
+    for (let py = 0; py < height; py++) {
+      const y0 = Math.floor((height - 1 - py) * totalNodesY / height);
+      const y1 = Math.max(y0 + 1, Math.floor((height - py) * totalNodesY / height));
+      const yStep = Math.max(1, Math.ceil((y1 - y0) / MAX_SAMPLES));
       for (let px = 0; px < width; px++) {
-        const nodeX = Math.floor(px * totalNodesX / width);
-        const tileX = Math.floor(nodeX / tileNodesX);
-        const localX = nodeX - tileX * tileNodesX;
-
-        let h = BabylonTerrainTileImpl.HEIGHT_DEFAULT;
-
-        const editorTile = this.editorTerrainTiles[tileY]?.[tileX];
-        if (editorTile && editorTile.hasPositions()) {
-          h = editorTile.getHeightAtNode(localX, localY);
-        } else if (this.originalUint16HeightMap) {
-          const tileIndex = tileY * this.xTileCount + tileX;
-          const idx = tileIndex * tileNodesX * tileNodesY + localY * tileNodesX + localX;
-          if (idx < this.originalUint16HeightMap.length) {
-            h = BabylonTerrainTileImpl.uint16ToHeight(this.originalUint16HeightMap[idx]);
+        const x0 = Math.floor(px * totalNodesX / width);
+        const x1 = Math.max(x0 + 1, Math.floor((px + 1) * totalNodesX / width));
+        const xStep = Math.max(1, Math.ceil((x1 - x0) / MAX_SAMPLES));
+        let sum = 0, n = 0;
+        for (let ny = y0; ny < y1; ny += yStep) {
+          for (let nx = x0; nx < x1; nx += xStep) {
+            sum += nodeHeight(nx, ny);
+            n++;
           }
         }
-
-        const rgb = EditorTerrainTile.heightToRgb(h);
-        const offset = (py * width + px) * 4;
-        data[offset] = rgb[0];
-        data[offset + 1] = rgb[1];
-        data[offset + 2] = rgb[2];
-        data[offset + 3] = 255;
+        heights[py * width + px] = sum / n;
       }
     }
+    shadeMiniMap(heights, width, height, totalNodesX / width, data);
 
     context.putImageData(imageData, 0, 0);
 

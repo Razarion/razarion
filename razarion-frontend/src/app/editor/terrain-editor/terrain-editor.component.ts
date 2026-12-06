@@ -107,7 +107,9 @@ export class TerrainEditorComponent extends EditorPanel implements AfterViewInit
     // from the preview canvas they ended up on every player's minimap (2026-09-27).
     const clean = document.createElement('canvas');
     this.shapeTerrainEditor.generateMiniMap(clean);
-    let dataUrl = clean.toDataURL("image/png");
+    // JPEG: the shaded minimap has no flat colour fields left for PNG to pack - ~400 KB as PNG against
+    // ~45 KB here at no visible loss (old flat PNG 295 KB). ImageController serves it by its bytes as image/jpeg.
+    let dataUrl = clean.toDataURL("image/jpeg", 0.85);
     this.terrainEditorControllerClient.updateMiniMapImage(planetId, dataUrl).then(data => {
       this.messageService.add({
         severity: 'success',
