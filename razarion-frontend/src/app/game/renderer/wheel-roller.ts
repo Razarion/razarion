@@ -65,6 +65,12 @@ export class WheelRoller {
     }
     this.angle = (this.angle + wheelStep(distance, this.wheels[0].radius)) % (2 * Math.PI);
     Quaternion.RotationAxisToRef(Vector3.UpReadOnly, this.angle, this.spin);
-    this.wheels.forEach(wheel => wheel.rest.multiplyToRef(this.spin, wheel.mesh.rotationQuaternion!));
+    // A unit destroyed in this frame can still be interpolated once after its model was disposed;
+    // disposing sets rotationQuaternion to null, and the exception stopped the whole render loop.
+    this.wheels.forEach(wheel => {
+      if (wheel.mesh.rotationQuaternion && !wheel.mesh.isDisposed()) {
+        wheel.rest.multiplyToRef(this.spin, wheel.mesh.rotationQuaternion);
+      }
+    });
   }
 }
