@@ -318,8 +318,9 @@ function oldBuildings(input: DecisionInput, typeId: number): TipItemState[] {
 
 // --- FABRICATE --------------------------------------------------------------------------------------
 
-function decideFabricate(input: DecisionInput, factoryTypeId: number, unitTypeId: number): Decision {
-  const factories = own(input, factoryTypeId).filter(item => item.buildup >= 1);
+function decideFabricate(input: DecisionInput, factoryTypeId: number, unitTypeId: number,
+                         where: (factory: TipItemState) => boolean = () => true): Decision {
+  const factories = own(input, factoryTypeId).filter(item => item.buildup >= 1 && where(item));
   if (factories.length === 0) {
     return quiet(TipTaskName.SELECT, TipStallReason.ACTOR_NOT_FOUND); // prepared against: graceful
   }
@@ -459,8 +460,11 @@ function decideTransport(input: DecisionInput): Decision {
   const containerTypes = input.containerTypesFor(cargoTypeId);
   const containers = ownOfTypes(input, containerTypes).filter(container => container.buildup >= 1);
   const loaded = containers.filter(container => (container.cargo ?? []).includes(cargoTypeId));
+  if (quest.tip === 'LOAD' && input.regionDistance(input.viewCenter) !== null) {
+    return decideLoadOnWater(input, containers, loaded, containerTypes);
+  }
   if (loaded.length === 0) {
-    return decideLoad(input, containers, containerTypes);
+    return decideLoad(input, containers, containerTypes, () => true);
   }
   if (quest.tip === 'LOAD') {
     return quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.AWAIT_IDLE); // passes with the next tick
@@ -482,12 +486,49 @@ function decideTransport(input: DecisionInput): Decision {
   if (distance > input.containerRange(ship.itemTypeId) - 2) {
     return sailStep(input, ship, !!selectedShip);
   }
+  return unloadStep(input, ship, !!selectedShip, true);
+}
+
+/**
+ * LOAD with a region (498, level 15): the region is the water the next quest sails on, and only a
+ * container lying in it will do. The Badger of Heron-33 (2026-12-11) went into the transporter left
+ * from level 8, the nearest one, on the sea off the noob island - no way from there to the island's
+ * lake, and the sailing quest after it could never pass. So: a unit aboard a container elsewhere
+ * comes out first, the containers on the water are the only ones to load into, and without one a
+ * dockyard on that water makes it. With no dockyard there the tip stays quiet - nothing at hand to
+ * point at, and any other container would be the same dead end again.
+ */
+const DOCKYARD_SHORE_MARGIN = 20;
+
+function decideLoadOnWater(input: DecisionInput, containers: TipItemState[], loaded: TipItemState[],
+                           containerTypes: number[]): Decision {
+  const onWater = (item: TipItemState) => input.regionDistance(item) === 0;
+  if (loaded.some(onWater)) {
+    return quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.AWAIT_IDLE); // passes with the next tick
+  }
+  if (loaded.length > 0) {
+    const selectedShip = loaded.find(container => input.selectedIds.has(container.id));
+    return unloadStep(input, selectedShip ?? nearestTo(loaded, input.viewCenter), !!selectedShip, false);
+  }
+  // A dockyard stands on the shore, its middle a few units off the water's edge.
+  const atWater = (item: TipItemState) => (input.regionDistance(item) ?? Infinity) <= DOCKYARD_SHORE_MARGIN;
+  return decideLoad(input, containers.filter(onWater), containerTypes, atWater);
+}
+
+/**
+ * Select the ship, press Unload, place. toRegion: the quest's region is where the unit has to go
+ * (UNLOAD). Without it the unit only has to come out, anywhere the placer takes it.
+ */
+function unloadStep(input: DecisionInput, ship: TipItemState, selectedShip: boolean, toRegion: boolean): Decision {
   const order = input.orders.get(ship.id);
   if (order && order.kind === 'unload') {
     return quiet(TipTaskName.SEND_UNLOAD_COMMAND, TipStallReason.AWAIT_UNLOAD);
   }
   if (!selectedShip) {
     return selectStep(input, [ship]);
+  }
+  if (input.placer.active && !toRegion) {
+    return quiet(TipTaskName.SEND_UNLOAD_COMMAND, TipStallReason.AWAIT_PLACEMENT);
   }
   if (input.placer.active) {
     const region = input.region;
@@ -509,8 +550,12 @@ function decideTransport(input: DecisionInput): Decision {
   return quiet(TipTaskName.START_UNLOAD_PLACER, block);
 }
 
-/** Nothing loaded: get a container, pick the unit, tap the container. */
-function decideLoad(input: DecisionInput, containers: TipItemState[], containerTypes: number[]): Decision {
+/**
+ * Nothing loaded: get a container, pick the unit, tap the container. A new container comes only
+ * from a factory where() takes: one on the water the quest needs.
+ */
+function decideLoad(input: DecisionInput, containers: TipItemState[], containerTypes: number[],
+                    where: (factory: TipItemState) => boolean): Decision {
   const quest = input.quest;
   const units = own(input, quest.actorTypeId);
   if (units.length === 0) {
@@ -522,12 +567,13 @@ function decideLoad(input: DecisionInput, containers: TipItemState[], containerT
   if (containers.length === 0) {
     // Sunk on the way, or never built: build one, as the attack tip does with a dead attacker.
     for (const containerType of containerTypes) {
-      const factories = ownOfTypes(input, input.factoriesFor(containerType));
+      const factories = ownOfTypes(input, input.factoriesFor(containerType)).filter(where);
       if (factories.length > 0) {
-        return decideFabricate(input, factories[0].itemTypeId, containerType);
+        return decideFabricate(input, factories[0].itemTypeId, containerType, where);
       }
     }
-    return quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.ACTOR_NOT_FOUND);
+    const elsewhere = containerTypes.some(containerType => ownOfTypes(input, input.factoriesFor(containerType)).length > 0);
+    return quiet(TipTaskName.SEND_LOAD_COMMAND, elsewhere ? TipStallReason.NO_FACTORY_AT_REGION : TipStallReason.ACTOR_NOT_FOUND);
   }
   if (units.some(unit => worksOn(input, unit, ['load'], null))) {
     return quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.AWAIT_LOAD);

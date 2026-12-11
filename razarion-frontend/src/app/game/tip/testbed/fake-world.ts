@@ -74,8 +74,8 @@ export type QuestCondition =
   { kind: 'killed', typeId: number | null, count: number } |
   { kind: 'harvested', amount: number } |
   { kind: 'createdIn', typeId: number, region: { x: number, y: number }[] } |
-  /** SYNC_ITEM_LOADED */
-  { kind: 'loaded', typeId: number } |
+  /** SYNC_ITEM_LOADED; with a region, only in a container lying in it. */
+  { kind: 'loaded', typeId: number, region?: { x: number, y: number }[] } |
   /** LOADED_CONTAINER_POSITION */
   { kind: 'loadedIn', containerTypeId: number, region: { x: number, y: number }[] } |
   /** SYNC_ITEM_POSITION: contained units are nowhere and never count. */
@@ -642,8 +642,13 @@ export class World {
           && u.buildup >= 1 && u.containedIn === null && insidePolygon(u.x, u.y, condition.region));
         break;
       case 'loaded':
-        passed = [...this.units.values()].some(u => u.owner === 'own' && u.spec.id === condition.typeId
-          && u.containedIn !== null);
+        passed = [...this.units.values()].some(u => {
+          if (u.owner !== 'own' || u.spec.id !== condition.typeId || u.containedIn === null) {
+            return false;
+          }
+          const container = this.units.get(u.containedIn);
+          return !condition.region || (!!container && insidePolygon(container.x, container.y, condition.region));
+        });
         break;
       case 'loadedIn':
         passed = [...this.units.values()].some(u => u.owner === 'own' && u.spec.id === condition.containerTypeId

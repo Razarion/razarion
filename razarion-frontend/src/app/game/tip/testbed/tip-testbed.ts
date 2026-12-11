@@ -42,6 +42,11 @@ export const REGION_386 = [{x: 55, y: -10}, {x: 65, y: -10}, {x: 65, y: 10}, {x:
  */
 export const REGION_PHASE2 = [{x: 80, y: 40}, {x: 130, y: 40}, {x: 130, y: 90}, {x: 80, y: 90}];
 export const REGION_COAST_WATER = octagon(72, 32, 6);
+/**
+ * Level 15 in small (498): a lake 50 units south-east of the base that the home water has no way
+ * to. Only a container on it can sail on to the island; a dockyard stands on its north shore.
+ */
+export const REGION_LAKE = [{x: 50, y: -60}, {x: 75, y: -60}, {x: 75, y: -42}, {x: 50, y: -42}];
 
 function octagon(x: number, y: number, radius: number): { x: number, y: number }[] {
   return [...Array(8).keys()].map(i => ({
@@ -104,6 +109,10 @@ export const QUESTS: Record<number, TipQuest> = {
       region: REGION_PHASE2}},
   401: {id: 401, tip: 'SELL', actorTypeId: ItemTypeId.DOCKYARD, typeCount: {typeId: ItemTypeId.DOCKYARD, count: 1},
     condition: {kind: 'sold', typeId: ItemTypeId.DOCKYARD, count: 1}},
+  // Level 15 (2026-12-11): load into a container on the lake the next quest sails on. The builder
+  // stands in for the Badger.
+  498: {id: 498, tip: 'LOAD', actorTypeId: ItemTypeId.BUILDER, typeCount: {typeId: ItemTypeId.BUILDER, count: 1},
+    condition: {kind: 'loaded', typeId: ItemTypeId.BUILDER, region: REGION_LAKE}, region: REGION_LAKE},
   // Level 10: pick up a box with the vipers (2026-10-25).
   404: {id: 404, tip: 'BOX', actorTypeId: ItemTypeId.VIPER, typeCount: null,
     condition: {kind: 'boxPicked', count: 1}}

@@ -255,6 +255,9 @@ One decision for all three quests: each can find the world in an earlier quest's
 | TRN-06 | 392, transporter at the coast | select it, hint on the Unload button, the region marked while placing | ✓ bed since 2026-09-22 |
 | TRN-07 | 392, transporter still at home | sail first (arrow, marked region); the Unload hint once the region is within reach (range - 2) | ✓ bed since 2026-09-22 |
 | TRN-08 | 486, transporter sunk with the builder aboard (naval bot) | a new builder from the factory first, then a new transporter from the dockyard; was silent (`ACTOR_NOT_FOUND`) - the first phone player at level 13 lost a whole run to it | ✓ bed since 2026-09-28 |
+| TRN-09 | 498 (load with a region: the water the next quest sails on), the old transporter on other water | nothing on the old transporter; a new one from the dockyard at that water (within 20 of the region), then "Click to load" on it. Was "Click to load" on the nearest transporter - Heron-33 (2026-12-11) loaded the Badger into the one from level 8, on the sea off the noob island, and 499 could never pass | ✓ bed since 2026-12-11 |
+| TRN-10 | 498, the unit aboard a container on other water | select that container, hint on the Unload button, quiet while placing; the unit out, then TRN-09 | ✓ bed since 2026-12-11 |
+| TRN-11 | 498, no dockyard at that water | quiet (`NO_FACTORY_AT_REGION`), never a prompt on a container elsewhere | ✓ bed since 2026-12-11 |
 
 ### SLL - Sell a building (SELL)
 

@@ -10,6 +10,7 @@ import com.btxtech.shared.gameengine.datatypes.config.QuestConfig;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BaseItemType;
 import com.btxtech.shared.gameengine.datatypes.packets.QuestProgressInfo;
 import com.btxtech.shared.gameengine.planet.PlanetService;
+import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 
 import jakarta.inject.Inject;
@@ -270,8 +271,16 @@ public class QuestService {
                 }
             case SYNC_ITEM_LOADED:
                 if (comparisonConfig.getTypeCount() != null) {
+                    // With a place, only a load into a container lying in it counts: the water the
+                    // next quest sails on. The Badger of level 15 went into the transporter left from
+                    // level 8, on the sea off the noob island, which has no way to the island's lake
+                    // (Heron-33, 2026-12-11). The place goes to the filter, not to the comparison: a
+                    // contained item is not anywhere, so findItemsInPlace() would never find it.
+                    PlaceConfig loadPlace = comparisonConfig.getPlaceConfig();
                     BaseItemPositionComparison loadedComparison = baseItemPositionComparisonProvider.get();
-                    loadedComparison.init(convertItemCount(comparisonConfig.getTypeCount()), null, comparisonConfig.getTimeSeconds(), userId, SyncBaseItem::isContainedIn);
+                    loadedComparison.init(convertItemCount(comparisonConfig.getTypeCount()), null, comparisonConfig.getTimeSeconds(), userId,
+                            syncBaseItem -> syncBaseItem.isContainedIn()
+                                    && (loadPlace == null || loadPlace.checkInside(syncBaseItem.getContainedIn().getAbstractSyncPhysical().getPosition())));
                     return loadedComparison;
                 } else {
                     throw new UnsupportedOperationException();
