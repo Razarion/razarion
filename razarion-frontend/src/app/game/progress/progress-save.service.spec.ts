@@ -38,14 +38,57 @@ describe('ProgressSaveService offer', () => {
     expect(cockpit.showSaveProgressDialog).toBeFalse();
   });
 
-  it('comes right after the splash of reaching level 11', () => {
+  it('is not offered during quest 405, the first of level 11', () => {
     service.onLevel(10);
-    blocked = true;
+    service.onQuest(404);
     service.onLevel(11);
+    jasmine.clock().tick(10000);
+    service.onQuest(405);
+    jasmine.clock().tick(120000);
+    expect(cockpit.showSaveProgressDialog).toBeFalse();
+  });
+
+  it('does not take the level-up for the end of 405 while the panel still shows 404', () => {
+    service.onLevel(10);
+    service.onQuest(404);
+    service.onLevel(11);
+    jasmine.clock().tick(60000);
+    expect(cockpit.showSaveProgressDialog).toBeFalse();
+  });
+
+  it('comes right after the splash of passing quest 405', () => {
+    service.onLevel(10);
+    service.onQuest(404);
+    service.onLevel(11);
+    service.onQuest(405);
+    blocked = true;
+    service.onQuest(null);
+    service.onQuest(419);
     jasmine.clock().tick(4000);
     expect(cockpit.showSaveProgressDialog).toBeFalse();
     blocked = false;
     jasmine.clock().tick(600);
+    expect(cockpit.showSaveProgressDialog).toBeTrue();
+    expect(posted).toEqual(['AFTER_QUEST_405']);
+  });
+
+  it('comes right after 405 on a page that opened during it', () => {
+    service.onLevel(11);
+    service.onQuest(405);
+    jasmine.clock().tick(60000);
+    expect(cockpit.showSaveProgressDialog).toBeFalse();
+    service.onQuest(419);
+    jasmine.clock().tick(4000);
+    expect(cockpit.showSaveProgressDialog).toBeTrue();
+    expect(posted).toEqual(['AFTER_QUEST_405']);
+  });
+
+  it('comes a while after loading on level 11 past quest 405', () => {
+    service.onLevel(11);
+    service.onQuest(412);
+    jasmine.clock().tick(40000);
+    expect(cockpit.showSaveProgressDialog).toBeFalse();
+    jasmine.clock().tick(6000);
     expect(cockpit.showSaveProgressDialog).toBeTrue();
     expect(posted).toEqual(['LEVEL_11']);
   });
@@ -60,12 +103,14 @@ describe('ProgressSaveService offer', () => {
   });
 
   it('comes once per browser', () => {
-    service.onLevel(10);
     service.onLevel(11);
+    service.onQuest(405);
+    service.onQuest(419);
     jasmine.clock().tick(4000);
     cockpit.showSaveProgressDialog = false;
     service.onLevel(12);
+    service.onQuest(417);
     jasmine.clock().tick(60000);
-    expect(posted).toEqual(['LEVEL_11']);
+    expect(posted).toEqual(['AFTER_QUEST_405']);
   });
 });

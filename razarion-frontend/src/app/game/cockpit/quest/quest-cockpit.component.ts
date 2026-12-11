@@ -24,6 +24,7 @@ import {CompactLayoutService} from '../compact-layout.service';
 import {QuestMarkerService} from '../main/radar/quest-marker.service';
 import {BabylonRenderServiceAccessImpl} from '../../renderer/babylon-render-service-access-impl.service';
 import {inProgressOf, questMeter, QuestMeter} from './quest-meter';
+import {ProgressSaveService} from '../../progress/progress-save.service';
 
 export interface QuestProgressRow {
   text: string;
@@ -86,6 +87,8 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
   private questProgressInfo?: QuestProgressInfo;
   /** The "sell everything there" button of a quest that clears a region; GameComponent reads it too. */
   readonly clearRegion = inject(ClearRegionService);
+  /** "Save your progress" waits for quest 405 to be passed. */
+  private readonly progressSaveService = inject(ProgressSaveService);
 
   constructor(private gwtAngularService: GwtAngularService,
               public cockpitDisplayService: CockpitDisplayService,
@@ -134,6 +137,7 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
           this.knownProgress = this.snapshotProgress();
           this.flash('quest');
         }
+        this.progressSaveService.onQuest(questId);
         this.showQuestSelectionButton = showQuestSelectionButton;
         this.cockpitDisplayService.showQuestCockpit = !!questDescriptionConfig;
         // The quest's region on the minimap, for a quest without a tip - with one, the tip marks
