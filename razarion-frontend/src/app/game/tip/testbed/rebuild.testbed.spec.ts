@@ -128,4 +128,28 @@ describe('Tip test bed - rebuild', () => {
     bed.run(1500);
     bed.check(bed.arrowPointsAt(0, 0), 'then back to the old radar');
   });
+
+  /*
+   * Phone playtest 2026-12-11: the factory of 395 went up in the middle of another player's base on
+   * the beach, the radar of 396 somewhere else and the power plant further still - the region is the
+   * whole Bridgehead and each building went where builder and camera happened to be. The radar
+   * button now takes the camera to the factory the player already has there.
+   */
+  tipCase('RBL-07 quest 396 with the factory of 395 at the far end: the camera goes to the factory', bed => {
+    bed.world.itemLimits.set(ItemTypeId.RADAR, 1);
+    bed.world.itemLimits.set(ItemTypeId.POWERPLANT, 1);
+    const factory = bed.own(ItemTypeId.FACTORY, 125, 85);
+    const builder = bed.own(ItemTypeId.BUILDER, 85, 45);
+    bed.lookAt(85, 45);
+    bed.click(builder);
+    bed.activateQuest(396);
+    bed.run(1500);
+    bed.clickBuildButton(ItemTypeId.RADAR);
+    bed.run(1500);
+
+    const flight = bed.world.renderer.lastFlight;
+    bed.check(flight !== null, 'the camera travelled');
+    bed.check(!!flight && Math.hypot(flight.x - factory.x, flight.y - factory.y) < Math.hypot(flight.x - builder.x, flight.y - builder.y),
+      'to the factory, not where the builder stands');
+  });
 });

@@ -73,6 +73,11 @@ export interface DecisionInput {
   buttonBlock: (itemTypeId: number) => string | null;
   /** Item types that can fabricate the given type. */
   factoriesFor: (itemTypeId: number) => number[];
+  /**
+   * Own item types that can build the given building. Optional so that a caller that never needs a
+   * factory built, the decision tests, needs not name it.
+   */
+  buildersFor?: (itemTypeId: number) => number[];
   /** HARVEST: fields on screen, and the nearest field anywhere as the worker knows it. */
   resourcesOnScreen: ResourcePoint[];
   nearestResource: (from: Point) => Point | null;
@@ -136,6 +141,11 @@ export interface Decision {
   /** For the stall watchdog: the task name and reason of today's tasks, so tip_stall stays comparable. */
   taskName: string;
   reason: string;
+  /**
+   * The factory the tip has a builder put up at the quest's water before the quest's own step can
+   * come (factoryAtWaterStep), and the builder type: the build placer for it opens at the region.
+   */
+  buildAt?: { typeId: number, builderTypeId: number };
 }
 
 export const PROMPT = {
@@ -154,8 +164,11 @@ export function decide(input: DecisionInput): Decision {
     case 'BUILD':
       return decideBuild(input);
     case 'FABRICATE':
-      return input.quest.buildTargets
-        ? decideFabricateTargets(input)
+      if (input.quest.buildTargets) {
+        return decideFabricateTargets(input);
+      }
+      return input.regionDistance(input.viewCenter) !== null
+        ? decideFabricateAtWater(input)
         : decideFabricate(input, input.quest.actorTypeId, input.quest.targetTypeId!);
     case 'HARVEST':
       return decideHarvest(input);
@@ -318,8 +331,9 @@ function oldBuildings(input: DecisionInput, typeId: number): TipItemState[] {
 
 // --- FABRICATE --------------------------------------------------------------------------------------
 
-function decideFabricate(input: DecisionInput, factoryTypeId: number, unitTypeId: number): Decision {
-  const factories = own(input, factoryTypeId).filter(item => item.buildup >= 1);
+function decideFabricate(input: DecisionInput, factoryTypeId: number, unitTypeId: number,
+                         where: (factory: TipItemState) => boolean = () => true): Decision {
+  const factories = own(input, factoryTypeId).filter(item => item.buildup >= 1 && where(item));
   if (factories.length === 0) {
     return quiet(TipTaskName.SELECT, TipStallReason.ACTOR_NOT_FOUND); // prepared against: graceful
   }
@@ -327,6 +341,12 @@ function decideFabricate(input: DecisionInput, factoryTypeId: number, unitTypeId
   if (factories.some(factory => factory.factoryBuildQueue.includes(unitTypeId)
     || worksOn(input, factory, ['fabricate'], unitTypeId))) {
     return quiet(TipTaskName.IDLE_ITEM, TipStallReason.AWAIT_IDLE);
+  }
+  // Not unlocked yet: the level allows none until the crystals are spent (444, the Badger of level
+  // 15). The greyed button said nothing - on PROD (06.-13.12.2026) the players who passed 444
+  // unlocked and built the Badger within half a minute, those who failed never unlocked it.
+  if (input.itemLimit(unitTypeId) === 0) {
+    return {guidance: {kind: 'unlock'}, taskName: TipTaskName.SEND_UNLOCK_COMMAND, reason: TipStallReason.AWAIT_UNLOCK_CLICK};
   }
   if (!input.canAfford(unitTypeId)) {
     return moneyStep(input, TipStallReason.NO_MONEY);
@@ -363,6 +383,56 @@ function decideFabricateTargets(input: DecisionInput): Decision {
     return sellStep(input, old);
   }
   return decideFabricate(input, input.quest.actorTypeId, unitTypeId);
+}
+
+/**
+ * FABRICATE with a region (435, level 14: six hydras): the region is the island's lake, the water
+ * level 15 sails on (498/499). The server counts a hydra made anywhere, but a dockyard on any other
+ * water leaves the player stuck one level later: no transporter can get from there to the lake. 435
+ * had no tip, passed for 41 % (14 of 34, PROD 02.-13.12.2026), and the players who failed built
+ * vipers - up to 74 - and no dockyard. Of those who passed, all but one had their dockyard on the
+ * northern sea. So the hydras come from a dockyard at the lake, and the tip has one built there.
+ */
+function decideFabricateAtWater(input: DecisionInput): Decision {
+  const quest = input.quest;
+  const atWater = (item: TipItemState) => nearWater(input, item);
+  if (own(input, quest.actorTypeId).some(factory => factory.buildup >= 1 && atWater(factory))) {
+    return decideFabricate(input, quest.actorTypeId, quest.targetTypeId!, atWater);
+  }
+  return factoryAtWaterStep(input, quest.actorTypeId);
+}
+
+/**
+ * No finished factory of the type at the quest's water: have the builder put one up there. The
+ * level allows one dockyard, so one standing on other water is sold first (as 396/400 sell the
+ * old buildings on the noob island). The build itself is the BUILD tip with the region, so the
+ * placer opens at the water (TipGuide.buildRegionTarget) and the site is followed up to the end.
+ */
+function factoryAtWaterStep(input: DecisionInput, factoryTypeId: number): Decision {
+  const all = own(input, factoryTypeId);
+  const away = all.filter(item => !nearWater(input, item));
+  if (away.length > 0 && away.length === all.length && all.length >= input.itemLimit(factoryTypeId)) {
+    return sellStep(input, away);
+  }
+  const builderTypeId = input.buildersFor?.(factoryTypeId)[0];
+  if (builderTypeId === undefined) {
+    return quiet(TipTaskName.SEND_BUILD_COMMAND, TipStallReason.NO_FACTORY_AT_REGION);
+  }
+  const decision = decideBuild({
+    ...input,
+    quest: {...input.quest, tip: 'BUILD', actorTypeId: builderTypeId, targetTypeId: factoryTypeId, buildTargets: undefined},
+    // The site counts as at the water where the finished factory would.
+    regionDistance: point => {
+      const distance = input.regionDistance(point);
+      return distance === null ? null : Math.max(0, distance - DOCKYARD_SHORE_MARGIN);
+    }
+  });
+  return {...decision, buildAt: {typeId: factoryTypeId, builderTypeId}};
+}
+
+/** A dockyard stands on the shore, its middle a few units off the water's edge. */
+function nearWater(input: DecisionInput, item: TipItemState): boolean {
+  return (input.regionDistance(item) ?? Infinity) <= DOCKYARD_SHORE_MARGIN;
 }
 
 // --- HARVEST ----------------------------------------------------------------------------------------
@@ -459,8 +529,11 @@ function decideTransport(input: DecisionInput): Decision {
   const containerTypes = input.containerTypesFor(cargoTypeId);
   const containers = ownOfTypes(input, containerTypes).filter(container => container.buildup >= 1);
   const loaded = containers.filter(container => (container.cargo ?? []).includes(cargoTypeId));
+  if (quest.tip === 'LOAD' && input.regionDistance(input.viewCenter) !== null) {
+    return decideLoadOnWater(input, containers, loaded, containerTypes);
+  }
   if (loaded.length === 0) {
-    return decideLoad(input, containers, containerTypes);
+    return decideLoad(input, containers, containerTypes, () => true);
   }
   if (quest.tip === 'LOAD') {
     return quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.AWAIT_IDLE); // passes with the next tick
@@ -482,12 +555,60 @@ function decideTransport(input: DecisionInput): Decision {
   if (distance > input.containerRange(ship.itemTypeId) - 2) {
     return sailStep(input, ship, !!selectedShip);
   }
+  return unloadStep(input, ship, !!selectedShip, true);
+}
+
+/**
+ * LOAD with a region (498, level 15): the region is the water the next quest sails on, and only a
+ * container lying in it will do. The Badger of Heron-33 (2026-12-11) went into the transporter left
+ * from level 8, the nearest one, on the sea off the noob island - no way from there to the island's
+ * lake, and the sailing quest after it could never pass. So: a unit aboard a container elsewhere
+ * comes out first, the containers on the water are the only ones to load into, and without one a
+ * dockyard on that water makes it. With no dockyard there, the builder puts one up at the lake
+ * (factoryAtWaterStep) - any other container would be the same dead end again.
+ */
+const DOCKYARD_SHORE_MARGIN = 20;
+
+function decideLoadOnWater(input: DecisionInput, containers: TipItemState[], loaded: TipItemState[],
+                           containerTypes: number[]): Decision {
+  const onWater = (item: TipItemState) => input.regionDistance(item) === 0;
+  if (loaded.some(onWater)) {
+    return quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.AWAIT_IDLE); // passes with the next tick
+  }
+  if (loaded.length > 0) {
+    const selectedShip = loaded.find(container => input.selectedIds.has(container.id));
+    return unloadStep(input, selectedShip ?? nearestTo(loaded, input.viewCenter), !!selectedShip, false);
+  }
+  const onTheWater = containers.filter(onWater);
+  // The level allows one transporter (8 to 15), and the one from level 8 lies on the sea off the noob
+  // island: the transporter button of the dockyard at the lake stays greyed until it is gone. Sold
+  // first, as the dockyard of FAB-10. Only when no container type has room left - one that has is
+  // built instead.
+  if (onTheWater.length === 0) {
+    const full = containerTypes.length > 0
+      && containerTypes.every(typeId => own(input, typeId).length >= input.itemLimit(typeId));
+    const away = ownOfTypes(input, containerTypes).filter(item => !onWater(item));
+    if (full && away.length > 0) {
+      return sellStep(input, away);
+    }
+  }
+  return decideLoad(input, onTheWater, containerTypes, item => nearWater(input, item));
+}
+
+/**
+ * Select the ship, press Unload, place. toRegion: the quest's region is where the unit has to go
+ * (UNLOAD). Without it the unit only has to come out, anywhere the placer takes it.
+ */
+function unloadStep(input: DecisionInput, ship: TipItemState, selectedShip: boolean, toRegion: boolean): Decision {
   const order = input.orders.get(ship.id);
   if (order && order.kind === 'unload') {
     return quiet(TipTaskName.SEND_UNLOAD_COMMAND, TipStallReason.AWAIT_UNLOAD);
   }
   if (!selectedShip) {
     return selectStep(input, [ship]);
+  }
+  if (input.placer.active && !toRegion) {
+    return quiet(TipTaskName.SEND_UNLOAD_COMMAND, TipStallReason.AWAIT_PLACEMENT);
   }
   if (input.placer.active) {
     const region = input.region;
@@ -509,8 +630,12 @@ function decideTransport(input: DecisionInput): Decision {
   return quiet(TipTaskName.START_UNLOAD_PLACER, block);
 }
 
-/** Nothing loaded: get a container, pick the unit, tap the container. */
-function decideLoad(input: DecisionInput, containers: TipItemState[], containerTypes: number[]): Decision {
+/**
+ * Nothing loaded: get a container, pick the unit, tap the container. A new container comes only
+ * from a factory where() takes: one on the water the quest needs.
+ */
+function decideLoad(input: DecisionInput, containers: TipItemState[], containerTypes: number[],
+                    where: (factory: TipItemState) => boolean): Decision {
   const quest = input.quest;
   const units = own(input, quest.actorTypeId);
   if (units.length === 0) {
@@ -522,12 +647,17 @@ function decideLoad(input: DecisionInput, containers: TipItemState[], containerT
   if (containers.length === 0) {
     // Sunk on the way, or never built: build one, as the attack tip does with a dead attacker.
     for (const containerType of containerTypes) {
-      const factories = ownOfTypes(input, input.factoriesFor(containerType));
+      // Finished ones only: a site at the water is the build step's, below.
+      const factories = ownOfTypes(input, input.factoriesFor(containerType)).filter(item => item.buildup >= 1 && where(item));
       if (factories.length > 0) {
-        return decideFabricate(input, factories[0].itemTypeId, containerType);
+        return decideFabricate(input, factories[0].itemTypeId, containerType, where);
       }
     }
-    return quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.ACTOR_NOT_FOUND);
+    // A factory only on other water: one is put up at the quest's water.
+    const elsewhere = containerTypes.flatMap(containerType => ownOfTypes(input, input.factoriesFor(containerType)));
+    return elsewhere.length > 0 && input.regionDistance(input.viewCenter) !== null
+      ? factoryAtWaterStep(input, elsewhere[0].itemTypeId)
+      : quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.ACTOR_NOT_FOUND);
   }
   if (units.some(unit => worksOn(input, unit, ['load'], null))) {
     return quiet(TipTaskName.SEND_LOAD_COMMAND, TipStallReason.AWAIT_LOAD);

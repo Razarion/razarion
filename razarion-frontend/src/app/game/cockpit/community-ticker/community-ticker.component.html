@@ -2,8 +2,16 @@
   @if (island(); as goal) {
     @if (islandShown()) {
       <!-- The island goal: one number all newcomers add to (CommunityTickerService#crossedToday). -->
-      <div class="community-ticker-goal" [class.reached]="goal.crossedToday >= goal.goal">
-        <span>🏝 Island goal: {{ goal.crossedToday }}/{{ goal.goal }} reached the mainland today</span>
+      <!-- translate="no": a count that changes, see compact-quest-progress in game.component.html. -->
+      <div class="community-ticker-goal" [class.reached]="goal.crossedToday >= goal.goal" translate="no">
+        <!-- Said as what other players did, not as a task: "Island goal: 11/25 reached the mainland
+             today" read like a quest counter of one's own, and a playtester did not know what it
+             counted (phone, 2026-12-11). -->
+        @if (goal.crossedToday >= goal.goal) {
+          <span>🏝 {{ goal.crossedToday }} players left the island today - the goal of {{ goal.goal }} is reached!</span>
+        } @else {
+          <span>🏝 {{ goal.crossedToday }} of {{ goal.goal }} players left the island today - join them!</span>
+        }
         <span class="community-ticker-goal-bar"><span [style.width.%]="islandPercent(goal)"></span></span>
       </div>
     }

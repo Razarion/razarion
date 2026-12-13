@@ -1,4 +1,4 @@
-import {LONGEST_PROMPT_TEXT, PROMPT_CLEARANCE_FRACTION, promptAssemblyWidthPx, promptFitsAt} from './prompt-geometry';
+import {LONGEST_PROMPT_TEXT, PROMPT_CLEARANCE_FRACTION, PROMPT_GEOMETRY, PROMPT_HEIGHT_PX, promptAssemblyWidthPx, promptFitsAt, promptOffsets} from './prompt-geometry';
 
 /**
  * Where the quest tips may put a prompt, on the screen it was getting wrong: a phone in portrait,
@@ -103,5 +103,35 @@ describe('promptFitsAt', () => {
     // The mouse icon is 60 px of picture a finger has no use for.
     expect(promptAssemblyWidthPx('Tap to attack', true) - promptAssemblyWidthPx('Tap to attack', false))
       .toBe(60);
+  });
+});
+
+/**
+ * How far the arrow's tip floats from its item. A Viper on a phone is a few pixels tall: with the
+ * gaps made for a building the tip hung far above it and pointed at the factory next to it
+ * (quest 379, phone, 2026-12-11).
+ */
+describe('promptOffsets', () => {
+  const half = PROMPT_HEIGHT_PX / 2;
+
+  it('keeps the fixed gaps without a reach', () => {
+    expect(promptOffsets(PROMPT_HEIGHT_PX)).toEqual({
+      near: half + PROMPT_GEOMETRY.gapNear,
+      far: half + PROMPT_GEOMETRY.gapFar
+    });
+  });
+
+  it('brings the tip down to a small unit', () => {
+    const {near, far} = promptOffsets(PROMPT_HEIGHT_PX, 12);
+    expect(near - half).toBe(22);
+    expect(far - half).toBe(57);
+  });
+
+  it('never goes further than the fixed gaps for a big building', () => {
+    expect(promptOffsets(PROMPT_HEIGHT_PX, 400)).toEqual(promptOffsets(PROMPT_HEIGHT_PX));
+  });
+
+  it('treats a model that does not reach toward the prompt as one at the anchor', () => {
+    expect(promptOffsets(PROMPT_HEIGHT_PX, -5).near - half).toBe(10);
   });
 });

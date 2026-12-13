@@ -14,14 +14,15 @@
             <i class="pi pi-check-circle" style="color: green"></i>
           }
         </div>
-        <div class="flex flex-col gap-1 grow">
+        <!-- translate="no" for the counters, see compact-quest-progress in game.component.html. -->
+        <div class="flex flex-col gap-1 grow" translate="no">
           {{ progressRow.text }}
           <ng-container *ngTemplateOutlet="questMeter; context: {$implicit: progressRow}"></ng-container>
         </div>
       </div>
     }
     @if (timeRow) {
-      <div class="quest-row flex flex-col">
+      <div class="quest-row flex flex-col" translate="no">
         {{ timeRow }}
       </div>
     }

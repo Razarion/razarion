@@ -670,6 +670,25 @@ public class BaseItemUiService {
         return findMyEnemyItemWithPlace(new PlaceConfig().position(position).radius(enemyFreeRadius)) != null;
     }
 
+    /**
+     * Whether an item of another base - another player's or a bot's, a friend's too - stands within
+     * this distance of the position (its edge, not its centre). For where the build placer opens,
+     * see BaseItemPlacer#findOpenPosition: the placer itself only keeps away from enemies, and other
+     * players are not enemies, so a factory could open in the middle of someone else's base.
+     */
+    public boolean hasForeignItemInRange(DecimalPosition position, double radius) {
+        for (NativeSyncBaseItemTickInfo nativeSyncBaseItemTickInfo : nativeSyncBaseItemTickInfos) {
+            if (nativeSyncBaseItemTickInfo.contained || isMyOwnProperty(nativeSyncBaseItemTickInfo)) {
+                continue;
+            }
+            double itemRadius = itemTypeService.getBaseItemType(nativeSyncBaseItemTickInfo.itemTypeId).getPhysicalAreaConfig().getRadius();
+            if (position.getDistance(nativeSyncBaseItemTickInfo.x, nativeSyncBaseItemTickInfo.y) < radius + itemRadius) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean hasItemsInRangeInViewField(Collection<DecimalPosition> positions, double radius) {
         for (NativeSyncBaseItemTickInfo nativeSyncBaseItemTickInfo : nativeSyncBaseItemTickInfos) {
             if (nativeSyncBaseItemTickInfo.contained) {

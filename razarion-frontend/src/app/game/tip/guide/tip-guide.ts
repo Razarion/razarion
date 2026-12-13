@@ -173,11 +173,14 @@ export class TipGuide implements ViewFieldListener {
    */
   buildRegionTarget(itemTypeId: number): { x: number, y: number } | null {
     const quest = this.quest;
-    const wanted = quest !== null && (quest.targetTypeId === itemTypeId
-      || !!quest.buildTargets?.some(target => target.typeId === itemTypeId));
-    if (!quest || quest.tip !== 'BUILD' || !this.region || !wanted) {
+    // A factory the tip has put up at the quest's water first (435, 498): the same flight.
+    const buildAt = this.decision?.buildAt?.typeId === itemTypeId ? this.decision.buildAt : null;
+    const wanted = quest !== null && (buildAt !== null || (quest.tip === 'BUILD' && (quest.targetTypeId === itemTypeId
+      || !!quest.buildTargets?.some(target => target.typeId === itemTypeId))));
+    if (!quest || !this.region || !wanted) {
       return null;
     }
+    const builderTypeId = buildAt ? buildAt.builderTypeId : quest.actorTypeId;
     const viewField = this.deps.renderService.getCurrentViewField();
     if (!viewField) {
       return null;
@@ -186,10 +189,12 @@ export class TipGuide implements ViewFieldListener {
     // the picture. From the picture, a base in the west was sent to a corner of the coast behind a
     // cliff the builder could not cross (phone test, 2026-10-02).
     const selected = new Set(this.deps.selectionService.getSelectedOwnItemIds());
-    const builders = this.lastItems.filter(item => item.own && item.itemTypeId === quest.actorTypeId);
+    const builders = this.lastItems.filter(item => item.own && item.itemTypeId === builderTypeId);
     const builder = builders.find(item => selected.has(item.id)) ?? builders[0];
     const center = viewField.getScreenCenter();
-    const target = this.region.pointFor(builder ? {x: builder.x, y: builder.y} : {x: center.getX(), y: center.getY()});
+    // Next to the base the player already has there, when it has one - see buildingAnchor.
+    const anchor = (buildAt ? null : this.buildingAnchor(this.lastItems, builder ?? {x: center.getX(), y: center.getY()})) ?? builder;
+    const target = this.region.pointFor(anchor ? {x: anchor.x, y: anchor.y} : {x: center.getX(), y: center.getY()});
     if (!target || Math.hypot(target.x - center.getX(), target.y - center.getY()) <= TipGuide.BUILD_TARGET_TOLERANCE) {
       return null;
     }
@@ -296,11 +301,13 @@ export class TipGuide implements ViewFieldListener {
       && renderService.isPromptReadable(x, y, text);
     const viewCenter = viewField ? {x: viewField.getScreenCenter().getX(), y: viewField.getScreenCenter().getY()} : {x: 0, y: 0};
     const transport = TipGuide.isTransport(quest);
-    const builder = items.find(item => item.own && item.itemTypeId === quest.actorTypeId) ?? null;
+    // While a factory goes up at the quest's water first (435, 498), the way there starts at its builder.
+    const anchorTypeId = this.decision?.buildAt?.builderTypeId ?? quest.actorTypeId;
+    const builder = items.find(item => item.own && item.itemTypeId === anchorTypeId) ?? null;
     // Crossing the water: the arrow goes from the loaded container, which is what sails.
     const regionAnchor = transport
       ? (items.find(item => item.own && (item.cargo ?? []).includes(quest.actorTypeId)) ?? builder)
-      : builder;
+      : (quest.tip === 'BUILD' && !this.decision?.buildAt && builder ? this.buildingAnchor(items, builder) : null) ?? builder;
 
     const decision = decide({
       quest,
@@ -315,6 +322,7 @@ export class TipGuide implements ViewFieldListener {
         return cockpit ? cockpit.getBuildupTipBlockReason(itemTypeId) : 'COCKPIT_NOT_READY';
       },
       factoriesFor: itemTypeId => this.factoriesFor(facade, items, itemTypeId),
+      buildersFor: itemTypeId => this.buildersFor(facade, items, itemTypeId),
       // Every tip may need a field: one that finds too little Razarion sends a harvester out.
       resourcesOnScreen: this.resourcesOnScreen((x, y) => onScreen(x, y, PROMPT.HARVEST)),
       nearestResource: from => {
@@ -485,8 +493,10 @@ export class TipGuide implements ViewFieldListener {
         // The unload placer: the order goes to the selected container, not to a builder.
         this.remember(this.deps.selectionService.getSelectedOwnItemIds(), 'unload', null);
       } else {
-        const builderIds = this.selectedOfType(this.quest.actorTypeId);
-        this.remember(builderIds, 'build', this.placerTypeId ?? this.quest.targetTypeId);
+        // A factory put up at the quest's water first (435, 498): its builder, its type.
+        const buildAt = this.decision?.buildAt;
+        const builderIds = this.selectedOfType(buildAt ? buildAt.builderTypeId : this.quest.actorTypeId);
+        this.remember(builderIds, 'build', this.placerTypeId ?? buildAt?.typeId ?? this.quest.targetTypeId);
       }
     }
     if (event === BaseItemPlacerPresenterEvent.DEACTIVATED) {
@@ -504,7 +514,7 @@ export class TipGuide implements ViewFieldListener {
     if (!quest) {
       return;
     }
-    if (quest.tip === 'BUILD') {
+    if (quest.tip === 'BUILD' || this.decision?.buildAt?.typeId === itemTypeId) {
       this.placerTypeId = itemTypeId;
     } else {
       const factoryIds = this.deps.selectionService.getSelectedOwnItemIds().filter(id => {
@@ -541,11 +551,59 @@ export class TipGuide implements ViewFieldListener {
     return this.deps.selectionService.getSelectedOwnItemIdsOfType(itemTypeId);
   }
 
+  /**
+   * The player's own finished building inside the quest's region nearest to `from`, or null. A
+   * build quest whose region is large - Phase 2 has 395 (factory), 396 (radar and power plant) and
+   * 400 in the whole Bridgehead of 1260 x 850 m - put each building wherever builder and camera
+   * happened to be: the factory in the middle of another player's base on the beach, the radar
+   * somewhere else and the power plant further still (phone playtest, 2026-12-11). Anchored here,
+   * the camera and the arrow go to the base the player has started, and the placer opens next to it.
+   */
+  private buildingAnchor(items: TipItemState[], from: { x: number, y: number }): TipItemState | null {
+    const region = this.region;
+    if (!region) {
+      return null;
+    }
+    const facade = this.deps.facade();
+    let best: TipItemState | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const item of items) {
+      if (!item.own || item.buildup < 1 || region.distanceTo(item) > 0) {
+        continue;
+      }
+      try {
+        if (facade.itemTypeService.getBaseItemTypeAngular(item.itemTypeId).getPhysicalAreaConfig().fulfilledMovable()) {
+          continue;
+        }
+      } catch (e) {
+        continue;
+      }
+      const distance = Math.hypot(item.x - from.x, item.y - from.y);
+      if (distance < bestDistance) {
+        best = item;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
   private factoriesFor(facade: GwtAngularFacade, items: TipItemState[], itemTypeId: number): number[] {
     const ownTypes = new Set(items.filter(item => item.own).map(item => item.itemTypeId));
     return [...ownTypes].filter(typeId => {
       try {
         return !!facade.itemTypeService.getBaseItemTypeAngular(typeId).getFactoryType()?.getAbleToBuildIds().includes(itemTypeId);
+      } catch (e) {
+        return false;
+      }
+    });
+  }
+
+  /** Own item types that can build the given building. */
+  private buildersFor(facade: GwtAngularFacade, items: TipItemState[], itemTypeId: number): number[] {
+    const ownTypes = new Set(items.filter(item => item.own).map(item => item.itemTypeId));
+    return [...ownTypes].filter(typeId => {
+      try {
+        return !!facade.itemTypeService.getBaseItemTypeAngular(typeId).getBuilderType()?.checkAbleToBuild(itemTypeId);
       } catch (e) {
         return false;
       }

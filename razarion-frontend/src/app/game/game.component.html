@@ -238,7 +238,10 @@
           @for (row of questCockpitContainer.progressRows; track $index) {
             <ng-container *ngTemplateOutlet="questCockpitContainer.meterTemplate; context: {$implicit: row}"></ng-container>
           }
-          <span class="compact-quest-progress">{{ questCockpitContainer.progressSummary }}</span>
+          <!-- translate="no": Chrome's page translation swaps the text node for its own, and Angular then
+               writes the new count into a node no longer on the page - "0 of 3 towers" stayed while
+               the meter went on (playtest 2026-12-13). The counters stay English and keep counting. -->
+          <span class="compact-quest-progress" translate="no">{{ questCockpitContainer.progressSummary }}</span>
           <i class="pi pi-map-marker"></i>
         </button>
         <!-- Clearing the noob island: one tap sells all that is still there (ClearRegionService). -->
@@ -445,10 +448,13 @@
       }
       <!-- The tech tree is a row inside this menu, so when a level allows something new it is the
            menu that has to say so - a mark on a button two taps away is a mark nobody sees. It is
-           the same reason the build tip points at the wrench when the item panel is collapsed. -->
+           the same reason the build tip points at the wrench when the item panel is collapsed.
+           Not while there is something to unlock: the unlock tip points at this menu then, and inside
+           it the unlock row blinked beside a pulsing tech tree row - two marks, and the playtester
+           did not know which one was meant (phone, 2026-12-11). The tech tree pings once that is done. -->
       <button type="button" class="compact-icon"
               [class.compact-icon-open]="compactLayout.isOpen('main')"
-              [class.compact-icon-asked]="mainCockpit.techTreeNews && !compactLayout.isOpen('main') && !touchSelectionMode.asked()"
+              [class.compact-icon-asked]="mainCockpit.techTreeNews && !mainCockpit.blinkUnlockEnabled && !compactLayout.isOpen('main') && !touchSelectionMode.asked()"
               [disabled]="!cockpitDisplayService.showMainCockpit"
               (click)="compactLayout.toggle('main')"
               data-tip="menu"

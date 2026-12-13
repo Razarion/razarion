@@ -120,6 +120,11 @@ public class BaseItemPlacerChecker {
         return enemyFreeRadius;
     }
 
+    /** An item of another base within the distance, see BaseItemUiService#hasForeignItemInRange. */
+    public boolean hasForeignItemInRange(DecimalPosition position, double radius) {
+        return baseItemUiService.hasForeignItemInRange(position, radius);
+    }
+
     public Collection<DecimalPosition> setupAbsolutePositions(DecimalPosition position) {
         return DecimalPosition.add(relativeItemPositions, position);
     }

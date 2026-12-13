@@ -33,13 +33,32 @@ export const PROMPT_GEOMETRY = {
  * How far the assembly's centre sits from the item, for an assembly of this length along the
  * direction it is offset in. Above an item that is 180 px tall this gives the 150 and 200 the
  * prompt has always used.
+ * <p>
+ * With the item's reach - how far its model extends from its anchor toward the prompt, in the same
+ * ideal pixels - the gap is that plus PROMPT_REACH_MARGIN, never more than the fixed gaps. The
+ * fixed gaps are made for a building; a Viper on a phone is a few pixels tall, the arrow's tip
+ * hung 40 to 75 px above it, and right beside the factory it came out of the arrow pointed at the
+ * factory (quest 379, phone, 2026-12-11). Without a reach (null), or for the room a prompt needs,
+ * the fixed gaps: they are the largest the prompt ever takes.
  */
-export function promptOffsets(assemblyLengthPx: number): { near: number, far: number } {
+export function promptOffsets(assemblyLengthPx: number, itemReachPx: number | null = null): { near: number, far: number } {
+  const near = itemReachPx === null
+    ? PROMPT_GEOMETRY.gapNear
+    : Math.min(PROMPT_GEOMETRY.gapNear, Math.max(0, itemReachPx) + PROMPT_REACH_MARGIN);
+  // An item that fills the fixed gap floats as it always has.
+  const far = itemReachPx === null || near >= PROMPT_GEOMETRY.gapNear
+    ? PROMPT_GEOMETRY.gapFar
+    : Math.min(PROMPT_GEOMETRY.gapFar, near + PROMPT_REACH_FLOAT);
   return {
-    near: assemblyLengthPx / 2 + PROMPT_GEOMETRY.gapNear,
-    far: assemblyLengthPx / 2 + PROMPT_GEOMETRY.gapFar
+    near: assemblyLengthPx / 2 + near,
+    far: assemblyLengthPx / 2 + far
   };
 }
+
+/** Clear ground between the item's model and the arrow's tip at its nearest. */
+export const PROMPT_REACH_MARGIN = 10;
+/** How far the prompt floats away from there and back, when sized to the item. */
+export const PROMPT_REACH_FLOAT = 35;
 
 /** Length of the assembly across the item when it sits beside it: arrow, gap, label. */
 export function promptAssemblyLengthBeside(bubbleWidthPx: number): number {

@@ -12,13 +12,19 @@ import com.btxtech.shared.gameengine.datatypes.itemtype.BaseItemType;
 import com.btxtech.shared.gameengine.datatypes.packets.QuestProgressInfo;
 import com.btxtech.shared.gameengine.planet.BaseItemService;
 import com.btxtech.shared.gameengine.planet.GameLogicService;
+import com.btxtech.shared.datatypes.DecimalPosition;
+import com.btxtech.shared.datatypes.Polygon2D;
+import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
+import com.btxtech.shared.gameengine.planet.model.AbstractSyncPhysical;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.model.SyncItemContainer;
+import com.btxtech.shared.gameengine.planet.model.SyncPhysicalArea;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -100,8 +106,38 @@ public class TransportQuestUnitTest {
         Assert.assertEquals(1, passed.size());
     }
 
+    /**
+     * Level 15 (2026-12-11): the Badger went into the transporter left from level 8, on a sea with no
+     * way to the island's lake. With a place, the load counts only in a container lying in it.
+     */
+    @Test
+    public void loadedOnlyInContainerInPlace() {
+        PlaceConfig lake = new PlaceConfig().polygon2D(new Polygon2D(Arrays.asList(
+                new DecimalPosition(100, 100), new DecimalPosition(200, 100),
+                new DecimalPosition(200, 200), new DecimalPosition(100, 200))));
+        SyncBaseItem builder = item(1, builderType);
+        SyncBaseItem wrongSea = item(2, transporterType);
+        place(wrongSea, new DecimalPosition(50, 50));
+        SyncBaseItem onTheLake = item(3, transporterType);
+        place(onTheLake, new DecimalPosition(150, 150));
+        activate(ConditionTrigger.SYNC_ITEM_LOADED, BUILDER, lake);
+
+        load(builder, wrongSea);
+        questService.tick();
+        Assert.assertTrue("loaded on the wrong water does not count", passed.isEmpty());
+
+        wrongSea.getSyncItemContainer().getContainedItems().clear();
+        load(builder, onTheLake);
+        questService.tick();
+        Assert.assertEquals(1, passed.size());
+    }
+
     private void activate(ConditionTrigger trigger, int itemTypeId) {
-        ComparisonConfig comparison = new ComparisonConfig().typeCount(Collections.singletonMap(itemTypeId, 1));
+        activate(trigger, itemTypeId, null);
+    }
+
+    private void activate(ConditionTrigger trigger, int itemTypeId, PlaceConfig placeConfig) {
+        ComparisonConfig comparison = new ComparisonConfig().typeCount(Collections.singletonMap(itemTypeId, 1)).placeConfig(placeConfig);
         questService.activateCondition(USER, new QuestConfig().id(9001)
                 .conditionConfig(new ConditionConfig().conditionTrigger(trigger).comparisonConfig(comparison)));
     }
@@ -111,6 +147,13 @@ public class TransportQuestUnitTest {
         container.getSyncItemContainer().getContainedItems().add(unit);
         // setContained() also takes the unit off the ground, and these items have no physics
         SimpleTestEnvironment.injectService("containedIn", unit, SyncBaseItem.class, container);
+    }
+
+    /** A position without the container service and the pathing that setPosition2d() reports to. */
+    private void place(SyncBaseItem item, DecimalPosition position) {
+        SyncPhysicalArea physical = new SyncPhysicalArea(null);
+        SimpleTestEnvironment.injectService("position", physical, AbstractSyncPhysical.class, position);
+        item.setAbstractSyncPhysical(physical);
     }
 
     @SuppressWarnings("unchecked")

@@ -228,6 +228,10 @@ test bed should run the **actor** axis in full for *every* step.
 | FAB-06 | 369 (3 vipers): after the first | hint for the next one, without a detour through SEL | ✓ bed |
 | FAB-07 | unit finished, factory off screen | quest done or next hint | ✓ bed since the guide (2026-09-18); the chain: the idle step can only read a factory on screen - with the camera elsewhere it points the arrow at the working factory and the hint for the next viper never comes |
 | FAB-08 | 389 (transporter), dockyard not selected | "Click to select" on the dockyard, then the hint on the transporter button; `AWAIT_SELECTION` while the player does not act | ✓ bed since 2026-09-20; the chain: `ACTOR_NOT_FOUND` (11 records on PROD, 1 with the guide) |
+| FAB-09 | 435 (6 hydras, FABRICATE with a region: the lake level 15 sails on), no dockyard | builder: select, hint on the dockyard button, camera flight to the lake, place marker; the site followed; then the hydras from the new dockyard. Was quiet - no tip at all, 41 % passed (PROD 02.-13.12.2026), the players who failed built vipers and no dockyard | ✓ bed since 2026-12-13 |
+| FAB-10 | 435, the one dockyard the level allows stands on other water | select it, the sell hint; then FAB-09. Of the players who passed 435 all but one had their dockyard on the northern sea, with no water way to the lake of 498/499 | ✓ bed since 2026-12-13 |
+| FAB-11 | 435, a dockyard at the lake (within 20 of the region) | straight to it, the builder left alone; one on other water is ignored | ✓ bed since 2026-12-13 |
+| FAB-12 | 444 (Badger), not unlocked yet (the level allows 0) | the unlock hint (UnlockTip), not a greyed button. Was quiet (`ITEM_LIMIT`): those who passed 444 unlocked and built within half a minute, those who failed never unlocked (PROD 06.-13.12.2026) | ✓ `tip-decision.spec.ts` since 2026-12-13 - the unlock button is HUD DOM, outside the bed |
 
 ### HRV - Harvest (HARVEST)
 
@@ -255,6 +259,10 @@ One decision for all three quests: each can find the world in an earlier quest's
 | TRN-06 | 392, transporter at the coast | select it, hint on the Unload button, the region marked while placing | ✓ bed since 2026-09-22 |
 | TRN-07 | 392, transporter still at home | sail first (arrow, marked region); the Unload hint once the region is within reach (range - 2) | ✓ bed since 2026-09-22 |
 | TRN-08 | 486, transporter sunk with the builder aboard (naval bot) | a new builder from the factory first, then a new transporter from the dockyard; was silent (`ACTOR_NOT_FOUND`) - the first phone player at level 13 lost a whole run to it | ✓ bed since 2026-09-28 |
+| TRN-09 | 498 (load with a region: the water the next quest sails on), the old transporter on other water | nothing on the old transporter; a new one from the dockyard at that water (within 20 of the region), then "Click to load" on it. Was "Click to load" on the nearest transporter - Heron-33 (2026-12-11) loaded the Badger into the one from level 8, on the sea off the noob island, and 499 could never pass | ✓ bed since 2026-12-11 |
+| TRN-10 | 498, the unit aboard a container on other water | select that container, hint on the Unload button, quiet while placing; the unit out, then TRN-09 | ✓ bed since 2026-12-11 |
+| TRN-11 | 498, no dockyard at that water | the builder puts one up there (as FAB-09/FAB-10, the shared step), never a prompt on a container elsewhere. Was quiet (`NO_FACTORY_AT_REGION`) until 2026-12-13 - where nearly every player arrives, see FAB-10 | ✓ bed since 2026-12-11, changed 2026-12-13 |
+| TRN-12 | 498, the one transporter the level allows (8 to 15) lies on other water - the one from level 8 off the noob island | "Click to select" on it, the hint on the sell button; once sold the dockyard at the lake and its transporter button. Was the hint on that button, greyed at 1 of 1 (2026-12-13) | ✓ bed since 2026-12-13 |
 
 ### SLL - Sell a building (SELL)
 
@@ -285,6 +293,7 @@ the way. On PROD both passed at 97 % before the transport tips (31/32, 30/31).
 | RBL-03 | 396, the player places the powerplant first | quiet while it goes up, then the radar | ✓ bed since 2026-09-25 |
 | RBL-04 | 396, radar and powerplant from level 3 on the old island | arrow and minimap marker back to the old radar, select, sell twice, then the radar button | ✓ bed since 2026-09-25 |
 | RBL-05 | 396, only the old radar left | the powerplant first, then back to the old radar | ✓ bed since 2026-09-25 |
+| RBL-07 | 396, the factory of 395 at the other end of the region, builder and camera elsewhere | the radar button takes the camera to the factory - the region is the whole Bridgehead, and each building went where builder and camera happened to be (phone, 2026-12-11) | ✓ bed since 2026-12-13 |
 
 ### ARM - The army on the new island (FABRICATE, counting the region)
 

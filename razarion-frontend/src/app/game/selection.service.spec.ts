@@ -65,3 +65,38 @@ describe('SelectionService units selected off screen', () => {
     expect(service.getMovableIds()).toEqual([1]);
   });
 });
+
+/**
+ * A selected unit that scrolls out of view and back gets a new rendered instance. The cockpit watched
+ * the old one: the Badger of Sierra-30 (playtest 2026-12-13) burned while its cockpit showed 100 %.
+ */
+describe('SelectionService unit back in view', () => {
+  const viperType = {
+    getId: () => 3,
+    getWeaponType: () => ({checkItemTypeDisallowed: () => false}),
+    getPhysicalAreaConfig: () => ({fulfilledMovable: () => true}),
+    getHarvesterType: () => null,
+    getName: () => 'Viper'
+  } as any;
+  const rendered = (id: number) => ({getId: () => id, getBaseItemType: () => viperType, select: () => undefined}) as any;
+
+  it('hands the new instance to the reattach listeners, without a selection change', () => {
+    const service = new SelectionService({} as any, {report: () => undefined} as any);
+    (service as any).speakOwnSelection = () => undefined;
+    service.selectOwnItems([rendered(1)]);
+    let changes = 0;
+    const reattached: any[] = [];
+    service.addSelectionListener(() => changes++);
+    service.addReattachListener(item => reattached.push(item));
+
+    service.removeItem(1); // out of view
+    const again = rendered(1);
+    service.tryReattachItem(again); // back in view
+    expect(reattached).toEqual([again]);
+    expect(changes).toBe(0);
+    expect(service.getSelectedOwnItems()).toEqual([again]);
+
+    service.tryReattachItem(again); // already attached: nothing new
+    expect(reattached.length).toBe(1);
+  });
+});

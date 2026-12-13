@@ -56,7 +56,7 @@
       <i class="pi pi-angle-right menu-chevron"></i>
     </button>
     <button type="button" class="menu-row"
-            [class.has-news]="techTreeNews"
+            [class.has-news]="techTreeNews && !blinkUnlockEnabled"
             (click)="openTechTree(); compactLayout.close()">
       <i class="pi pi-sitemap"></i>
       <span class="menu-label">Tech tree</span>
@@ -185,7 +185,7 @@
           <i class="pi pi-sliders-h"></i>
         </button>
         <button type="button" class="hud-btn" pTooltip="Tech tree"
-                [class.has-news]="techTreeNews"
+                [class.has-news]="techTreeNews && !blinkUnlockEnabled"
                 (click)="openTechTree()">
           <i class="pi pi-sitemap"></i>
         </button>

@@ -33,6 +33,13 @@ export class CockpitDisplayService {
   /** Current player level number, pushed from MainCockpit; used to highlight the tech-tree column. */
   currentLevelNumber?: number;
 
+  /**
+   * The quest that was just passed, as one line ("✓ Destroy · Tower 1 of 1"), from the quest cockpit
+   * as the server takes it off the strip, for the "Quest passed" splash to name - see
+   * QuestCockpitComponent#passedLine. Taken once.
+   */
+  lastPassedQuest: string | null = null;
+
   openInfoDialog(mode: InfoDialogMode = 'info'): void {
     this.infoDialogMode = mode;
     this.showInfoDialog = true;

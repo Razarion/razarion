@@ -27,7 +27,10 @@ export class ModelDialogPresenterImpl implements ModelDialogPresenter {
 
   showQuestPassed(): void {
     this.zone.run(() => {
-      this.post("Quest passed", undefined, true);
+      // Which quest, ticked: see CockpitDisplayService#lastPassedQuest.
+      const passed = this.cockpitDisplayService.lastPassedQuest;
+      this.cockpitDisplayService.lastPassedQuest = null;
+      this.post("Quest passed", passed ? [passed] : undefined, true);
     });
   }
 

@@ -106,6 +106,17 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
   }
 
   /**
+   * The quest as passed, for the splash: "✓ Destroy · Tower 1 of 1". The counts are shown full -
+   * the last progress update may not have come before the quest was passed. A bare "Quest passed"
+   * for a second was all there was, and a player who lost the Hydra in the same second as the
+   * target took it for a failed quest (phone, 2026-12-11, quest 388).
+   */
+  private passedLine(): string {
+    const rows = this.progressRows.map(row => row.text.replace(/\b\d+ of (\d+)$/, '$1 of $1'));
+    return ['✓ ' + this.title, ...rows].join(' · ');
+  }
+
+  /**
    * The whole progress on one line, for the phone's quest strip - the only place the quest shows
    * there since the quest panel is gone from the compact layout. Every row, not only the open one:
    * a quest like "Radar and Powerplant" has two, and the strip has to say which is done.
@@ -121,6 +132,11 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
   showQuestSideBar(questDescriptionConfig: QuestDescriptionConfig | null, showQuestSelectionButton: boolean): void {
     this.zone.run(() => {
       try {
+        // The server takes a passed quest off the strip just before it sends "Quest passed"
+        // (Scene#onQuestPassedServer): the last moment it is still known here.
+        if (!questDescriptionConfig && this.questDescriptionConfig && this.title) {
+          this.cockpitDisplayService.lastPassedQuest = this.passedLine();
+        }
         this.questDescriptionConfig = questDescriptionConfig || undefined;
         this.conditionConfig = this.setupConditionConfig();
         this.questProgressInfo = undefined;

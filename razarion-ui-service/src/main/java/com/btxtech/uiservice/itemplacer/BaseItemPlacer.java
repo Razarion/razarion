@@ -24,6 +24,8 @@ public class BaseItemPlacer {
     private static final double OPEN_SEARCH_STEP = 2.0;
     /** Largest area searched for an opening spot: a ship's reach is 40 x 40, a start region is not. */
     private static final double MAX_OPEN_SEARCH_AREA = 100.0 * 100.0;
+    /** Clear ground to the nearest item of another base that an opening spot is preferred with. */
+    private static final double FOREIGN_FREE_DISTANCE = 20.0;
     private final Logger logger = Logger.getLogger(BaseItemPlacer.class.getName());
     private final BaseItemPlacerChecker baseItemPlacerChecker;
     private final ItemTypeService itemTypeService;
@@ -95,6 +97,7 @@ public class BaseItemPlacer {
         DecimalPosition best = null;
         double bestDistance = Double.MAX_VALUE;
         boolean bestPreferred = false;
+        boolean bestClear = false;
         for (double x = aabb.startX(); x <= aabb.startX() + aabb.width(); x += OPEN_SEARCH_STEP) {
             for (double y = aabb.startY(); y <= aabb.startY() + aabb.height(); y += OPEN_SEARCH_STEP) {
                 DecimalPosition position = new DecimalPosition(x, y);
@@ -103,15 +106,33 @@ public class BaseItemPlacer {
                     continue;
                 }
                 boolean preferred = preferredArea != null && preferredArea.checkInside(position);
+                // Away from other bases, after the preferred area and before the distance: the
+                // factory of quest 395 opened in the middle of another player's base on the Phase 2
+                // beach, where many land (phone playtest, 2026-12-11). Only a ranking - on a crowded
+                // beach the nearest valid spot is still better than none.
+                boolean clear = !baseItemPlacerChecker.hasForeignItemInRange(position, FOREIGN_FREE_DISTANCE);
                 double distance = position.getDistance(center);
-                if ((preferred && !bestPreferred) || (preferred == bestPreferred && distance < bestDistance)) {
+                if (better(preferred, clear, distance, bestPreferred, bestClear, bestDistance)) {
                     best = position;
                     bestDistance = distance;
                     bestPreferred = preferred;
+                    bestClear = clear;
                 }
             }
         }
         return best;
+    }
+
+    /** Preferred area first, then away from other bases, then nearest to the centre. */
+    static boolean better(boolean preferred, boolean clear, double distance,
+                          boolean bestPreferred, boolean bestClear, double bestDistance) {
+        if (preferred != bestPreferred) {
+            return preferred;
+        }
+        if (clear != bestClear) {
+            return clear;
+        }
+        return distance < bestDistance;
     }
 
     public DecimalPosition getOpenPosition() {

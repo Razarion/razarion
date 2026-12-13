@@ -17,6 +17,7 @@ export class SelectionService {
   private selectedOtherBaseId: number | null = null;
   private selectedOtherItem: BabylonItem | null = null;
   private selectionListeners: (() => void)[] = [];
+  private reattachListeners: ((item: BabylonBaseItemImpl) => void)[] = [];
   /**
    * Own units in the selection that were never rendered - picked by id, see selectOwnItems().
    * A unit that was rendered once is watched by the engine when it leaves the view (it reports
@@ -156,6 +157,10 @@ export class SelectionService {
       if (!this.selectedOwnItems.some(i => i.getId() === item.getId())) {
         this.selectedOwnItems.push(item);
         item.select(true);
+        // A new instance for a unit that left the view and came back: whoever watches the rendered
+        // instances (the cockpit's health and buildup) has to move to it - the old one is disposed
+        // and gets no more updates. Not a selection change, so not fireSelectionChanged().
+        this.reattachListeners.forEach(listener => listener(item));
       }
       // Seen for the first time: from now on the engine reports its death (disposeItem), and the
       // cockpit, built from the rendered units, has one more to show.
@@ -391,6 +396,11 @@ export class SelectionService {
 
   addSelectionListener(callback: () => void): void {
     this.selectionListeners.push(callback);
+  }
+
+  /** A selected unit got a new rendered instance (it scrolled back into view). */
+  addReattachListener(callback: (item: BabylonBaseItemImpl) => void): void {
+    this.reattachListeners.push(callback);
   }
 
   removeSelectionListener(callback: () => void): void {

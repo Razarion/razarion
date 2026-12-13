@@ -174,8 +174,12 @@ public class CommandService {
     public void finalizeBuild(IdsDto builderIds, int buildingId) {
         SyncBaseItem building = syncItemContainerService.getSyncBaseItemSave(buildingId);
         for (int builderId : builderIds.getIds()) {
-            SyncBaseItem builder = syncItemContainerService.getSyncBaseItemSave(builderId);
-            finalizeBuild(builder, building);
+            try {
+                SyncBaseItem builder = syncItemContainerService.getSyncBaseItemSave(builderId);
+                finalizeBuild(builder, building);
+            } catch (Throwable t) {
+                logGroupCommandFailure("finalizeBuild", builderId, buildingId, t);
+            }
         }
     }
 
@@ -206,8 +210,12 @@ public class CommandService {
     public void harvest(IdsDto harvesterIds, int resourceId) {
         SyncResourceItem resource = resourceService.getSyncResourceItem(resourceId);
         for (int harvesterId : harvesterIds.getIds()) {
-            SyncBaseItem harvester = syncItemContainerService.getSyncBaseItemSave(harvesterId);
-            harvest(harvester, resource);
+            try {
+                SyncBaseItem harvester = syncItemContainerService.getSyncBaseItemSave(harvesterId);
+                harvest(harvester, resource);
+            } catch (Throwable t) {
+                logGroupCommandFailure("harvest", harvesterId, resourceId, t);
+            }
         }
     }
 
@@ -225,11 +233,22 @@ public class CommandService {
         executeCommand(harvestCommand);
     }
 
+    /**
+     * Same as {@link #move(IdsDto, DecimalPosition)}: one attacker that is already dead, sits in a
+     * transporter or has no way (A* "bestFitNode == null", PathFindingNotFreeException) must not cost
+     * every attacker after it in the list its order. Only move() had this, and an attack order that
+     * stopped half way left the rest of the group standing idle under fire (quest 379 analysis
+     * 2026-12-13).
+     */
     public void attack(IdsDto attackerIds, int targetId) {
         SyncBaseItem target = syncItemContainerService.getSyncBaseItemSave(targetId);
         for (int attackerId : attackerIds.getIds()) {
-            SyncBaseItem attacker = syncItemContainerService.getSyncBaseItemSave(attackerId);
-            attack(attacker, target, attacker.getAbstractSyncPhysical().canMove());
+            try {
+                SyncBaseItem attacker = syncItemContainerService.getSyncBaseItemSave(attackerId);
+                attack(attacker, target, attacker.getAbstractSyncPhysical().canMove());
+            } catch (Throwable t) {
+                logGroupCommandFailure("attack", attackerId, targetId, t);
+            }
         }
     }
 
@@ -261,8 +280,12 @@ public class CommandService {
     public void pickupBox(IdsDto pickerIds, int boxId) {
         SyncBoxItem box = boxService.getSyncBoxItem(boxId);
         for (int pickerId : pickerIds.getIds()) {
-            SyncBaseItem picker = syncItemContainerService.getSyncBaseItemSave(pickerId);
-            pickupBox(picker, box);
+            try {
+                SyncBaseItem picker = syncItemContainerService.getSyncBaseItemSave(pickerId);
+                pickupBox(picker, box);
+            } catch (Throwable t) {
+                logGroupCommandFailure("pickupBox", pickerId, boxId, t);
+            }
         }
     }
 
@@ -283,9 +306,21 @@ public class CommandService {
     public void loadContainer(IdsDto containedIds, int containerId) {
         SyncBaseItem container = syncItemContainerService.getSyncBaseItemSave(containerId);
         for (int containedId : containedIds.getIds()) {
-            SyncBaseItem contained = syncItemContainerService.getSyncBaseItemSave(containedId);
-            loadContainer(contained, container);
+            try {
+                SyncBaseItem contained = syncItemContainerService.getSyncBaseItemSave(containedId);
+                loadContainer(contained, container);
+            } catch (Throwable t) {
+                logGroupCommandFailure("loadContainer", containedId, containerId, t);
+            }
         }
+    }
+
+    /**
+     * Group commands (one order, many units) handle each unit on its own, see
+     * {@link #move(IdsDto, DecimalPosition)}: a failure is logged with its unit and the loop goes on.
+     */
+    private void logGroupCommandFailure(String command, int itemId, int targetId, Throwable t) {
+        logger.log(Level.SEVERE, "CommandService." + command + "() failed for item " + itemId + " target=" + targetId, t);
     }
 
     public void loadContainer(SyncBaseItem contained, SyncBaseItem container) {

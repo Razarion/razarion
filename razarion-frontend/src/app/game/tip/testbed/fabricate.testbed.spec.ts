@@ -132,4 +132,83 @@ describe('Tip test bed - fabricate', () => {
 
     bed.check(bed.view().cockpitHintTypeId === null, 'no hint on the disabled button');
   });
+
+  /*
+   * Quest 435 (level 14, 2026-12-13): six hydras, two in small. The server counts a hydra made
+   * anywhere, but only a dockyard at the lake gives level 15 a transporter that can reach the
+   * island (498/499). On PROD the players who failed 435 built vipers and no dockyard, and all but
+   * one of those who passed had their dockyard on the northern sea.
+   */
+  describe('quest 435, hydras from a dockyard at the lake', () => {
+
+    /** A builder at home, the camera on it; the lake 50 units south-east (REGION_LAKE). */
+    function home(bed: TipTestbed): Unit {
+      const builder = bed.own(ItemTypeId.BUILDER, 0, -5);
+      bed.lookAt(0, 0);
+      return builder;
+    }
+
+    tipCase('FAB-09 quest 435 without a dockyard: the builder puts one up at the lake, then the hydras', bed => {
+      const builder = home(bed);
+      bed.activateQuest(435);
+      bed.run(1500);
+      bed.check(bed.showsOnly('Click to select', builder.id), '"Click to select" on the builder');
+
+      bed.click(builder);
+      bed.run(1500);
+      bed.check(bed.view().cockpitHintTypeId === ItemTypeId.DOCKYARD, 'hint on the dockyard button');
+      bed.clickBuildButton(ItemTypeId.DOCKYARD);
+      bed.run(1500);
+      bed.check(bed.world.renderer.lastFlight !== null, 'the camera travelled to the lake');
+      bed.check(bed.view().placeMarker, 'place marker on the lake');
+      bed.place(60, -50);
+      bed.runUntil(() => [...bed.world.units.values()]
+        .some(unit => unit.spec.id === ItemTypeId.DOCKYARD && unit.buildup >= 1), 60000, 'dockyard at the lake finished');
+      const dockyard = [...bed.world.units.values()].find(unit => unit.spec.id === ItemTypeId.DOCKYARD)!;
+
+      bed.lookAt(60, -45);
+      bed.run(1500);
+      bed.check(bed.showsOnly('Click to select', dockyard.id), '"Click to select" on the new dockyard');
+      bed.click(dockyard);
+      bed.run(1500);
+      bed.check(bed.view().cockpitHintTypeId === ItemTypeId.HYDRA, 'hint on the hydra button');
+      bed.clickBuildButton(ItemTypeId.HYDRA);
+      bed.clickBuildButton(ItemTypeId.HYDRA);
+      bed.runUntil(() => bed.questPassed, 60000, 'quest 435 passing');
+    });
+
+    tipCase('FAB-10 quest 435, the one dockyard the level allows stands on other water: sell it first', bed => {
+      const builder = home(bed);
+      const oldDockyard = bed.own(ItemTypeId.DOCKYARD, 12, 0);
+      bed.world.itemLimits.set(ItemTypeId.DOCKYARD, 1);
+      bed.activateQuest(435);
+      bed.run(1500);
+      bed.check(bed.showsOnly('Click to select', oldDockyard.id), '"Click to select" on the old dockyard');
+      bed.check(bed.view().cockpitHintTypeId !== ItemTypeId.HYDRA, 'no hydras from the old one');
+
+      bed.click(oldDockyard);
+      bed.run(1500);
+      bed.check(bed.view().sellHint, 'the hint on the sell button');
+      bed.clickSell();
+      bed.run(500);
+      bed.clickSell();
+      bed.run(1500);
+      bed.check(bed.world.ownCount(ItemTypeId.DOCKYARD) === 0, 'the old dockyard is sold');
+
+      bed.click(builder);
+      bed.run(1500);
+      bed.check(bed.view().cockpitHintTypeId === ItemTypeId.DOCKYARD, 'then the dockyard button of the builder');
+    });
+
+    tipCase('FAB-11 quest 435 with a dockyard at the lake: straight to the hydras, the builder left alone', bed => {
+      const builder = home(bed);
+      bed.own(ItemTypeId.DOCKYARD, 12, 0);
+      const lakeDockyard = bed.own(ItemTypeId.DOCKYARD, 60, -40);
+      bed.lookAt(60, -40);
+      bed.activateQuest(435);
+      bed.run(1500);
+      bed.check(bed.showsOnly('Click to select', lakeDockyard.id), '"Click to select" on the dockyard at the lake');
+      bed.check(!bed.view().prompts.some(prompt => prompt.itemId === builder.id), 'nothing on the builder');
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import {NgZone} from '@angular/core';
-import {OrderFollowService} from './order-follow.service';
+import {groupCenter, OrderFollowService} from './order-follow.service';
 import {OrderNote} from './action.service';
 import {TipItemState} from '../gwtangular/GwtAngularFacade';
 
@@ -246,5 +246,101 @@ describe('OrderFollowService auto harvest', () => {
     advance(200);
     expect(follows[0].stop).toHaveBeenCalled();
     expect(flights).toEqual([{x: 0, y: 0}]);
+  });
+});
+
+describe('OrderFollowService spread out units', () => {
+  let now: number;
+  let items: TipItemState[];
+  let follows: { target: () => { x: number, y: number } | null, onTakeOver: () => void, stop: jasmine.Spy }[];
+  let orderListener: (order: OrderNote) => void;
+
+  function unit(id: number, x: number, y: number): TipItemState {
+    return {
+      id, itemTypeId: VIPER, own: true, x, y, idle: false, buildup: 1, factoryBuildQueue: [], constructingTypeId: 0,
+      constructing: 0, cargo: []
+    };
+  }
+
+  function advance(millis: number): void {
+    for (let done = 0; done < millis; done += 100) {
+      now += 100;
+      jasmine.clock().tick(100);
+    }
+  }
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    now = 1000;
+    spyOn(performance, 'now').and.callFake(() => now);
+    items = [];
+    follows = [];
+    const renderService = {
+      setArrowJumpFraming: () => undefined,
+      getCurrentViewField: () => ({contains: () => false}),
+      followViewFieldCenter: (target: () => { x: number, y: number } | null, onTakeOver: () => void) => {
+        const stop = jasmine.createSpy('stop');
+        follows.push({target, onTakeOver, stop});
+        return stop;
+      },
+      flyViewFieldCenter: () => Promise.resolve()
+    };
+    const gwtAngularService = {
+      gwtAngularFacade: {
+        baseItemUiService: {getTipItemStates: () => items},
+        itemTypeService: {getBaseItemTypeAngular: () => ({getHarvesterType: () => null})}
+      }
+    };
+    new OrderFollowService({addOrderListener: (listener: (order: OrderNote) => void) => orderListener = listener} as any,
+      renderService as any, gwtAngularService as any, {isActive: () => true, tipKind: () => 'ATTACK'} as any,
+      {getSelectedOwnItemIds: () => []} as any, {report: () => undefined} as any,
+      {runOutsideAngular: (fn: () => any) => fn()} as unknown as NgZone);
+  });
+
+  afterEach(() => jasmine.clock().uninstall());
+
+  it('follows one group, not the empty ground between two (phone, 2026-12-11)', () => {
+    // Three at the lake, three on the far coast, all sent east
+    items.push(unit(1, 0, 0), unit(2, 4, 0), unit(3, 0, 4), unit(4, 200, 0), unit(5, 204, 0), unit(6, 200, 4));
+    orderListener({kind: 'move', unitIds: [1, 2, 3, 4, 5, 6], targetId: null, targetTypeId: null, target: {x: 400, y: 0}});
+    expect(follows.length).toBe(1);
+    // The group nearer the target, of two the same size
+    expect(follows[0].target()!.x).toBeCloseTo(201.33, 1);
+
+    // The other group gets closer, the camera stays with the first
+    items = [unit(1, 150, 0), unit(2, 154, 0), unit(3, 150, 4), unit(4, 230, 0), unit(5, 234, 0), unit(6, 230, 4)];
+    advance(200);
+    expect(follows[0].target()!.x).toBeCloseTo(231.33, 1);
+  });
+
+  it('goes to the next group when the anchor is gone', () => {
+    items.push(unit(1, 0, 0), unit(2, 4, 0), unit(4, 200, 0), unit(5, 204, 0));
+    orderListener({kind: 'move', unitIds: [1, 2, 4, 5], targetId: null, targetTypeId: null, target: {x: 400, y: 0}});
+    expect(follows[0].target()!.x).toBeCloseTo(202, 1);
+    items = [unit(1, 10, 0), unit(2, 14, 0), unit(4, 214, 0)];
+    advance(200);
+    // 5, the nearest to the target, was the anchor; of 4 alone and 1+2 together, 1+2 are the bigger group
+    expect(follows[0].target()!.x).toBeCloseTo(12, 1);
+  });
+});
+
+describe('groupCenter', () => {
+  it('is the plain centre of units that stand together', () => {
+    expect(groupCenter([{id: 1, x: 0, y: 0}, {id: 2, x: 10, y: 0}], null, null))
+      .toEqual({center: {x: 5, y: 0}, anchorId: null});
+  });
+
+  it('is null without units', () => {
+    expect(groupCenter([], null, null)).toBeNull();
+  });
+
+  it('takes the biggest group of units far apart', () => {
+    const result = groupCenter([{id: 1, x: 0, y: 0}, {id: 2, x: 300, y: 0}, {id: 3, x: 304, y: 0}], null, {x: 0, y: 0});
+    expect(result!.center).toEqual({x: 302, y: 0});
+  });
+
+  it('keeps to the anchor it is given', () => {
+    const result = groupCenter([{id: 1, x: 0, y: 0}, {id: 2, x: 300, y: 0}, {id: 3, x: 304, y: 0}], 1, null);
+    expect(result).toEqual({center: {x: 0, y: 0}, anchorId: 1});
   });
 });

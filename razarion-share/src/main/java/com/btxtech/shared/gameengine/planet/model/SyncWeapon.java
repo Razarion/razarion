@@ -29,6 +29,13 @@ import java.util.List;
 public class SyncWeapon extends SyncBaseAbility {
     private static final long CHECK_DELTA = 1000;
     private static final double MAX_DELTA_ANGLE = Math.toRadians(1);
+    /**
+     * How often one attack order may plan a fresh way after the movement layer gave up, see
+     * {@link #tickAttack()}. Bounded on purpose: unbounded, a give-up followed by a fresh path is the
+     * endless 6.0 s cycle of September 2026; never, and a unit blocked for a moment (an own harvester at
+     * work, its own group) stands idle out of range for good (quest 379 analysis 2026-12-13).
+     */
+    static final int MAX_UNREACHABLE_RETRIES = 2;
 
     private final BaseItemService baseItemService;
 
@@ -46,6 +53,7 @@ public class SyncWeapon extends SyncBaseAbility {
     private DecimalPosition targetPosition; // Not Synchronized
     private long targetPositionLastCheck; // Not Synchronized
     private Double turretAngle;
+    private int unreachableRetries; // Not Synchronized, MASTER only
 
     @Inject
     public SyncWeapon(SyncService syncService, PathingService pathingService, SyncItemContainerServiceImpl syncItemContainerService, ProjectileService projectileService, BaseItemService baseItemService) {
@@ -111,8 +119,26 @@ public class SyncWeapon extends SyncBaseAbility {
                     // give-up looks exactly like that. PROD showed the same Viper cycling every
                     // 6.0 s — stuck detection plus three replans, then a fresh path, then the same
                     // again — for fifteen minutes, with nobody clicking.
-                    stop();
-                    return false;
+                    //
+                    // But a give-up is not always final for an attack. What blocks the way is often
+                    // only there for a while - an own harvester at work in a gap next to the factory,
+                    // the front of the own group standing and firing until the target shoots it - and
+                    // the movement layer gives up within seconds (approach watchdog 2.5 s, stuck
+                    // detection plus three replans 6 s). The unit then stood idle out of range for
+                    // good: a Viper next to a Tesla coil (range 15 against 10) was shot without firing
+                    // back (quest 379 analysis 2026-12-13). So a fresh way is planned a few times per
+                    // order, MAX_UNREACHABLE_RETRIES, reset only by a new attack command: the loop
+                    // above stays bounded, a lasting block still ends the attack.
+                    if (baseItemService.getGameEngineMode() != GameEngineMode.MASTER) {
+                        // Only the server decides; its give-up or new way reaches the client as sync.
+                        return true;
+                    }
+                    if (unreachableRetries >= MAX_UNREACHABLE_RETRIES || !setPathToTarget()) {
+                        stop();
+                        return false;
+                    }
+                    unreachableRetries++;
+                    return true;
                 }
                 if (!getSyncPhysicalMovable().hasDestination()) {
                     if (baseItemService.getGameEngineMode() == GameEngineMode.MASTER) {
@@ -276,6 +302,7 @@ public class SyncWeapon extends SyncBaseAbility {
         }
         targetPosition = target.getAbstractSyncPhysical().getPosition();
         targetPositionLastCheck = System.currentTimeMillis();
+        unreachableRetries = 0;
     }
 
     public boolean isItemTypeDisallowed(SyncBaseItem target) {

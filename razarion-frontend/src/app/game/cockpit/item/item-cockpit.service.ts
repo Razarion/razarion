@@ -123,6 +123,32 @@ export class ItemCockpitService {
     private zone: NgZone
   ) {
     selectionService.addSelectionListener(() => this.onSelectionChanged());
+    selectionService.addReattachListener(item => this.onItemReattached(item));
+  }
+
+  /**
+   * A selected unit scrolled out of view and back: it has a new rendered instance, and the health and
+   * buildup callbacks still sat on the disposed one. The Badger of Sierra-30 (playtest 13.12.) burned
+   * under attack while its cockpit showed 100 % - the value from when it was selected.
+   */
+  private onItemReattached(item: BabylonBaseItemImpl): void {
+    const model = this.ownItemCockpit;
+    if (!model) {
+      return;
+    }
+    this.watchedHealthItems = this.watchedHealthItems.filter(watched => watched.getId() !== item.getId());
+    this.zone.run(() => {
+      model.health = item.getHealth();
+      if (this.selectionService.getSelectedOwnItems().length === 1) {
+        const buildup = item.getBuildup();
+        model.buildupProgress = buildup < 1.0 ? buildup : null;
+      }
+    });
+    this.watchHealth([item], model);
+    if (this.watchedBuildupItem && this.watchedBuildupItem.getId() === item.getId()) {
+      this.unwatchBuildup();
+      this.watchBuildup([item]);
+    }
   }
 
   private get itemTypeService(): ItemTypeService {

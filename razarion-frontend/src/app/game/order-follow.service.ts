@@ -31,6 +31,8 @@ interface Follow {
   cameraMoved: boolean;
   /** The player moved the camera during the follow. */
   takenOver: boolean;
+  /** The unit whose group the camera keeps to while the units are spread out, see groupCenter(). */
+  anchorId: number | null;
 }
 
 /**
@@ -128,12 +130,13 @@ export class OrderFollowService {
     if (!items) {
       return;
     }
-    const units = this.centroid(items, order.unitIds);
     const tracked = order.targetId !== null && order.kind !== 'harvest' && order.kind !== 'pickBox';
     const target = (tracked ? this.position(items, order.targetId) : null) ?? order.target ?? null;
-    if (!units) {
+    const group = groupCenter(this.own(items, order.unitIds), null, target);
+    if (!group) {
       return;
     }
+    const units = group.center;
     // On screen already, both: nothing to follow.
     if (this.inView(units) && (!target || this.inView(target))) {
       return;
@@ -150,7 +153,8 @@ export class OrderFollowService {
       auto: false,
       harvestStartedAt: null,
       cameraMoved: false,
-      takenOver: false
+      takenOver: false,
+      anchorId: group.anchorId
     };
     this.follow = follow;
     this.startCamera(follow);
@@ -213,7 +217,8 @@ export class OrderFollowService {
       auto: true,
       harvestStartedAt: null,
       cameraMoved: false,
-      takenOver: false
+      takenOver: false,
+      anchorId: null
     };
     this.follow = follow;
     this.startPolling(follow);
@@ -268,7 +273,11 @@ export class OrderFollowService {
     }
     const now = performance.now();
     const items = this.items(follow.order);
-    const units = items ? this.centroid(items, follow.order.unitIds) : null;
+    const group = items ? groupCenter(this.own(items, follow.order.unitIds), follow.anchorId, follow.target) : null;
+    const units = group?.center ?? null;
+    if (group) {
+      follow.anchorId = group.anchorId;
+    }
     if (!items || !units || now - follow.startedAt > (follow.auto ? OrderFollowService.AUTO_MAX_MILLIS : OrderFollowService.MAX_MILLIS)) {
       // No unit of the order left - dead, or loaded into the transporter it was sent to.
       this.end(follow);
@@ -385,7 +394,7 @@ export class OrderFollowService {
       return;
     }
     const items = this.safeItemStates(-1);
-    const point = items ? this.centroid(items, selected) : null;
+    const point = items ? groupCenter(this.own(items, selected), null, null)?.center ?? null : null;
     if (!point || this.inView(point)) {
       return;
     }
@@ -404,7 +413,7 @@ export class OrderFollowService {
       return target;
     }
     const items = this.safeItemStates(-1);
-    return frameArrowJumpPoint(target, items ? this.centroid(items, selected) : null);
+    return frameArrowJumpPoint(target, items ? groupCenter(this.own(items, selected), null, target)?.center ?? null : null);
   }
 
   private framePoint(units: Point, target: Point | null): Point {
@@ -427,16 +436,9 @@ export class OrderFollowService {
     }
   }
 
-  private centroid(items: TipItemState[], ids: number[]): Point | null {
+  private own(items: TipItemState[], ids: number[]): TipItemState[] {
     const wanted = new Set(ids);
-    const units = items.filter(item => item.own && wanted.has(item.id));
-    if (units.length === 0) {
-      return null;
-    }
-    return {
-      x: units.reduce((sum, unit) => sum + unit.x, 0) / units.length,
-      y: units.reduce((sum, unit) => sum + unit.y, 0) / units.length
-    };
+    return items.filter(item => item.own && wanted.has(item.id));
   }
 
   private position(items: TipItemState[], id: number | null): Point | null {
@@ -477,6 +479,49 @@ export function frameArrowJumpPoint(target: Point, units: Point | null): Point {
   return {
     x: target.x + (units.x - target.x) * shift / towardUnits,
     y: target.y + (units.y - target.y) * shift / towardUnits
+  };
+}
+
+/**
+ * Units within this of the anchor are its group. A phone held upright shows under 40 m across, so a
+ * group twice this wide still fits.
+ */
+const GROUP_RADIUS = 20;
+
+/**
+ * Where the camera looks for a set of units: their centre while they stand together, otherwise the
+ * centre of one group of them. The plain centre of units far apart is empty ground between them, and
+ * the camera went there with Hydras and Badgers spread over the map (phone, 2026-12-11).
+ * <p>
+ * The group is the one around the anchor, a unit picked once: the one with the most others within
+ * GROUP_RADIUS, of those the nearest to the target (null: none), then the lowest id. The anchor stays
+ * while it lives, so the camera does not hop between two groups of the same size as they move.
+ * Returns null without units, else the centre and the anchor to pass in next time (null while the
+ * units stand together).
+ */
+export function groupCenter(units: { id: number, x: number, y: number }[], anchorId: number | null,
+                            target: Point | null): { center: Point, anchorId: number | null } | null {
+  if (units.length === 0) {
+    return null;
+  }
+  const all = centre(units);
+  if (units.every(unit => distance(unit, all) <= GROUP_RADIUS)) {
+    return {center: all, anchorId: null};
+  }
+  let anchor = anchorId !== null ? units.find(unit => unit.id === anchorId) : undefined;
+  if (!anchor) {
+    const neighbours = (unit: Point) => units.filter(other => distance(unit, other) <= GROUP_RADIUS).length;
+    const toTarget = (unit: Point) => target ? distance(unit, target) : 0;
+    anchor = [...units].sort((a, b) => neighbours(b) - neighbours(a) || toTarget(a) - toTarget(b) || a.id - b.id)[0];
+  }
+  const around = anchor;
+  return {center: centre(units.filter(unit => distance(unit, around) <= GROUP_RADIUS)), anchorId: anchor.id};
+}
+
+function centre(points: Point[]): Point {
+  return {
+    x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+    y: points.reduce((sum, point) => sum + point.y, 0) / points.length
   };
 }
 

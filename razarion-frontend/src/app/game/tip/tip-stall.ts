@@ -103,6 +103,11 @@ export const TipStallReason = {
   AWAIT_LOAD_CLICK: 'AWAIT_LOAD_CLICK',
   /** The load was ordered and the unit is on its way to the container. */
   AWAIT_LOAD: 'AWAIT_LOAD',
+  /**
+   * A load that needs a container on certain water (498): there is none on it, and no own factory
+   * that could make one stands at that water - only ones elsewhere, whose containers cannot get there.
+   */
+  NO_FACTORY_AT_REGION: 'NO_FACTORY_AT_REGION',
   /** The container the unit should go into is off screen. */
   CONTAINER_OUT_OF_VIEW: 'CONTAINER_OUT_OF_VIEW',
   /** The loaded container is selected and the region is on screen; no move ordered. */

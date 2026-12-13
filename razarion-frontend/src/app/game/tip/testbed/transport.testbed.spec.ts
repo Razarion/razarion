@@ -179,4 +179,112 @@ describe('Tip test bed - transport', () => {
     bed.runUntil(() => bed.view().unloadHint, 60000, 'the Unload hint once the coast is in reach');
     bed.check(REGION_PHASE2.length === 4, 'region');
   });
+
+  /*
+   * Level 15 (Heron-33, 2026-12-11): the Badger went into the transporter left from level 8, the
+   * nearest one, on the sea off the noob island. That sea has no way to the island's lake, and the
+   * sailing quest after the load could never pass. 498 names the lake; only a container on it counts.
+   */
+  function lakeDockyard(bed: TipTestbed): Unit {
+    return bed.own(ItemTypeId.DOCKYARD, 60, -40);
+  }
+
+  tipCase('TRN-09 quest 498, the old transporter on the wrong water: a new one from the dockyard at the lake', bed => {
+    const {builder, transporter} = base(bed);
+    const dockyard = lakeDockyard(bed);
+    bed.activateQuest(498);
+    bed.run(1500);
+    bed.check(!bed.view().prompts.some(prompt => prompt.itemId === transporter.id), 'nothing on the old transporter');
+    bed.check(bed.arrowPointsAt(60, -40), 'arrow to the dockyard at the lake');
+
+    bed.lookAt(60, -40);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', dockyard.id), '"Click to select" on the dockyard at the lake');
+    bed.click(dockyard);
+    bed.run(1500);
+    bed.check(bed.view().cockpitHintTypeId === ItemTypeId.TRANSPORTER, 'hint on the transporter button');
+    bed.clickBuildButton(ItemTypeId.TRANSPORTER);
+    bed.runUntil(() => bed.world.ownCount(ItemTypeId.TRANSPORTER) === 2, 20000, 'transporter built on the lake');
+    const onTheLake = [...bed.world.units.values()]
+      .find(unit => unit.spec.id === ItemTypeId.TRANSPORTER && unit.id !== transporter.id)!;
+
+    bed.lookAt(0, 0);
+    bed.click(builder);
+    bed.run(1500);
+    bed.check(!bed.view().prompts.some(prompt => prompt.itemId === transporter.id), 'still nothing on the old transporter');
+    bed.lookAt(60, -45);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to load', onTheLake.id), '"Click to load" on the transporter on the lake');
+    bed.click(onTheLake);
+    bed.runUntil(() => bed.questPassed, 60000, 'quest 498 passing');
+    bed.check(builder.containedIn === onTheLake.id, 'aboard the one on the lake');
+  });
+
+  tipCase('TRN-12 quest 498, the one transporter the level allows on the wrong water: sell it first', bed => {
+    const {transporter} = base(bed);
+    const dockyard = lakeDockyard(bed);
+    bed.world.itemLimits.set(ItemTypeId.TRANSPORTER, 1);
+    bed.activateQuest(498);
+    bed.lookAt(transporter.x, transporter.y);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', transporter.id), '"Click to select" on the old transporter');
+    bed.check(bed.view().cockpitHintTypeId !== ItemTypeId.TRANSPORTER, 'no hint on a greyed transporter button');
+
+    bed.click(transporter);
+    bed.run(1500);
+    bed.check(bed.view().sellHint, 'the hint on the sell button');
+    bed.clickSell();
+    bed.run(500);
+    bed.clickSell();
+    bed.run(1500);
+    bed.check(bed.world.ownCount(ItemTypeId.TRANSPORTER) === 0, 'the old transporter is sold');
+
+    bed.lookAt(60, -40);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', dockyard.id), 'then "Click to select" on the dockyard at the lake');
+    bed.click(dockyard);
+    bed.run(1500);
+    bed.check(bed.view().cockpitHintTypeId === ItemTypeId.TRANSPORTER, 'and the hint on its transporter button');
+  });
+
+  tipCase('TRN-10 quest 498 with the unit aboard the transporter on the wrong water: unload it first', bed => {
+    const scene = base(bed);
+    loaded(scene);
+    lakeDockyard(bed);
+    bed.activateQuest(498);
+    bed.run(1500);
+    bed.check(!bed.questPassed, 'aboard on the wrong water does not count');
+    bed.check(bed.showsOnly('Click to select', scene.transporter.id), '"Click to select" on the transporter it is in');
+
+    bed.click(scene.transporter);
+    bed.run(1500);
+    bed.check(bed.view().unloadHint, 'hint on the Unload button');
+    bed.clickUnload();
+    bed.run(1500);
+    bed.check(!bed.view().unloadHint, 'no hint while placing');
+    bed.place(5, -8);
+    bed.runUntil(() => scene.builder.containedIn === null, 5000, 'the unit is out');
+    bed.run(1500);
+    bed.check(!bed.questPassed, 'not passed by coming out');
+    bed.check(!bed.view().prompts.some(prompt => prompt.itemId === scene.transporter.id),
+      'no way back into the old transporter');
+  });
+
+  /*
+   * Until 2026-12-13 the tip stayed quiet here. Of the players who passed quest 435 (the hydras of
+   * level 14) on PROD all but one had their dockyard on the northern sea, so this is where nearly
+   * everybody arrives: the builder puts one up at the lake.
+   */
+  tipCase('TRN-11 quest 498 with no dockyard at the lake: the builder puts one up there, never the old transporter', bed => {
+    const {builder, transporter} = base(bed);
+    bed.click(builder);
+    bed.activateQuest(498);
+    bed.run(1500);
+    bed.check(!bed.view().prompts.some(prompt => prompt.itemId === transporter.id), 'not "Click to load" on the old one');
+    bed.check(bed.view().cockpitHintTypeId === ItemTypeId.DOCKYARD, 'hint on the dockyard button of the builder');
+    bed.clickBuildButton(ItemTypeId.DOCKYARD);
+    bed.run(1500);
+    bed.check(bed.world.renderer.lastFlight !== null, 'the camera travelled to the lake');
+    bed.check(bed.view().placeMarker, 'place marker on the lake');
+  });
 });

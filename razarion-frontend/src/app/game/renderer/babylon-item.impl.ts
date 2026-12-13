@@ -49,6 +49,9 @@ export class BabylonItemImpl implements BabylonItem {
   private static readonly ARROW_OF: Record<PromptSide, string> = {
     above: 'down', below: 'up', left: 'right', right: 'left'
   };
+  /** How often a running prompt measures its item again, and the change in ideal px that counts. */
+  private static readonly PROMPT_REACH_CHECK_FRAMES = 15;
+  private static readonly PROMPT_REACH_TOLERANCE = 6;
   /**
    * Not readonly: models are no longer all present when the game starts (see
    * BabylonModelService.init), so an item created during the window gets an empty placeholder and
@@ -84,6 +87,9 @@ export class BabylonItemImpl implements BabylonItem {
   private selectTipVisibilityObserver: Nullable<Observer<any>> = null;
   /** Which side of the item the running prompt is on - see showSelectPromptVisualization. */
   private selectPromptSide: PromptSide = 'above';
+  /** The item's reach the running float was sized to, and the assembly length - see animateSelectPrompt. */
+  private selectPromptReach: number | null = null;
+  private selectPromptAssemblyLength = 0;
   /**
    * The same dispatch the mesh's own pick triggers use. Kept reachable so a click that landed on
    * the ground inside this item's footprint can be routed here instead of becoming a move onto a
@@ -619,7 +625,10 @@ export class BabylonItemImpl implements BabylonItem {
     }
   }
 
-  /** Floats the prompt beside or above the item, between the near and the far gap. */
+  /**
+   * Floats the prompt beside or above the item, between the near and the far gap - sized to how far
+   * the item reaches toward it on screen right now, see promptOffsets.
+   */
   private animateSelectPrompt(stackPanel: StackPanel, side: PromptSide, assemblyLength: number): void {
     const horizontal = side === 'left' || side === 'right';
     const frameRate = 100;
@@ -627,7 +636,10 @@ export class BabylonItemImpl implements BabylonItem {
     const slide = new Animation("promptFloat", property, frameRate, Animation.ANIMATIONTYPE_FLOAT,
       Animation.ANIMATIONLOOPMODE_CYCLE);
     const sign = side === 'below' || side === 'right' ? 1 : -1;
-    const {near, far} = promptOffsets(assemblyLength);
+    const reach = this.promptReach(side);
+    this.selectPromptReach = reach;
+    this.selectPromptAssemblyLength = assemblyLength;
+    const {near, far} = promptOffsets(assemblyLength, reach);
     slide.setKeys([
       {frame: 0, value: sign * near},
       {frame: 2 * frameRate, value: sign * far},
@@ -660,6 +672,46 @@ export class BabylonItemImpl implements BabylonItem {
     const engine = this.rendererService.getScene().getEngine();
     return promptFitsAt(projected.x, projected.y, engine.getRenderWidth(), engine.getRenderHeight(),
       this.rendererService.getHudBottomPixels(), promptAssemblyWidthPx(text, !touch));
+  }
+
+  /**
+   * How far the item's model reaches from its anchor toward the prompt's side on screen, in the
+   * prompt's ideal pixels (PROMPT_IDEAL_HEIGHT_PX), or null when that cannot be measured - then the
+   * prompt keeps the fixed gaps. Only meshes that are drawn count, so a hidden helper mesh does not
+   * push the arrow away; promptOffsets caps the result at the fixed gaps anyway.
+   */
+  private promptReach(side: PromptSide): number | null {
+    const scene = this.rendererService.getScene();
+    const camera = scene.activeCamera;
+    const anchor = this.projectPromptAnchor();
+    if (!camera || anchor === null) {
+      return null;
+    }
+    const engine = scene.getEngine();
+    const viewport = camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight());
+    const transform = scene.getTransformMatrix();
+    let reach: number | null = null;
+    try {
+      for (const mesh of this.getContainer().getChildMeshes(false)) {
+        if (!mesh.isEnabled() || !mesh.isVisible || mesh.getTotalVertices() === 0) {
+          continue;
+        }
+        for (const corner of mesh.getBoundingInfo().boundingBox.vectorsWorld) {
+          const p = Vector3.Project(corner, Matrix.Identity(), transform, viewport);
+          const toward = side === 'above' ? anchor.y - p.y
+            : side === 'below' ? p.y - anchor.y
+              : side === 'left' ? anchor.x - p.x
+                : p.x - anchor.x;
+          reach = Math.max(reach ?? 0, toward);
+        }
+      }
+    } catch (e) {
+      return null;
+    }
+    if (reach === null || engine.getRenderHeight() <= 0) {
+      return null;
+    }
+    return reach * PROMPT_IDEAL_HEIGHT_PX / engine.getRenderHeight();
   }
 
   private projectPromptAnchor(): { x: number, y: number } | null {
@@ -698,11 +750,23 @@ export class BabylonItemImpl implements BabylonItem {
     let refitFrames = 8;
     // One line per prompt, not one per frame - see RAZ_promptProbe in the render service.
     let panelLogged = false;
+    let reachFrames = 0;
     this.selectTipVisibilityObserver =
       scene.onBeforeRenderObservable.add(() => {
         if (refitFrames > 0) {
           refitFrames--;
           refit();
+        }
+        // Zooming changes how big the item is on screen, so the arrow's tip follows it now and
+        // then. Only on a real change: restarting the float every time would make it jitter.
+        if (++reachFrames >= BabylonItemImpl.PROMPT_REACH_CHECK_FRAMES) {
+          reachFrames = 0;
+          const reach = this.promptReach(this.selectPromptSide);
+          const last = this.selectPromptReach;
+          if ((reach === null) !== (last === null)
+            || (reach !== null && last !== null && Math.abs(reach - last) > BabylonItemImpl.PROMPT_REACH_TOLERANCE)) {
+            this.animateSelectPrompt(stackPanel, this.selectPromptSide, this.selectPromptAssemblyLength);
+          }
         }
         // Only the anchor decides whether the prompt is drawn. Hiding it because the side it was
         // built for stopped fitting would leave the player with nothing at all in the half second
