@@ -2,8 +2,8 @@
   <p-multiSelect
     [appendTo]="'body'"
     [options]="botOptions"
-    [(ngModel)]="botIds"
-    (onChange)="onChange()"
+    [ngModel]="botIds"
+    (ngModelChange)="onModelChange($event)"
     optionLabel="label"
     optionValue="botId"
     [filter]="true"

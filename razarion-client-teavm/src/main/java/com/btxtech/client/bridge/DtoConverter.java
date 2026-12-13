@@ -912,6 +912,8 @@ public class DtoConverter {
         obj.set("x", info.x);
         obj.set("y", info.y);
         obj.set("baseId", info.baseId);
+        // The minimap's attack button watches own items for health going down (2026-12-13).
+        obj.set("health", info.health);
         return obj;
     }
 }

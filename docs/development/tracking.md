@@ -217,7 +217,7 @@ http://localhost:8080/?utm_campaign=x_launch&utm_source=x&utm_medium=cpc&twclid=
 
 `first_interaction` records the first time a player used each control in a game session
 (`POINTER_DOWN`, `PLACER_SHOWN`, `PLACER_REJECTED`, `PLACER_CONFIRMED`, `CAMERA_PAN_TOUCH`,
-`CAMERA_PINCH`, `CAMERA_KEYBOARD`, `CAMERA_WHEEL`, `SELECT`, `COMMAND`). Reported once per session and kind by `FirstInteractionTrackerService`,
+`CAMERA_PINCH`, `CAMERA_KEYBOARD`, `CAMERA_WHEEL`, `MINIMAP_JUMP`, `MINIMAP_PAN`, `MINIMAP_ZOOM`, `MINIMAP_EXPAND`, `MINIMAP_NAV`, `SELECT`, `COMMAND`). Reported once per session and kind by `FirstInteractionTrackerService`,
 stored by `FirstInteractionService` with a 180-day TTL — the only tracking collection that
 expires. `kind` is a free string on the server, so a new one needs no server change.
 

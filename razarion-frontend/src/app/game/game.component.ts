@@ -31,10 +31,12 @@ import {UnlockComponent} from './unlock/unlock.component';
 import {UserService} from '../auth/user.service';
 import {ChatCockpitComponent} from './cockpit/chat/chat-cockpit.component';
 import {EmoteBarComponent} from './emote/emote-bar.component';
+import {EmoteService} from './emote/emote.service';
 import {InfoDialogComponent} from './info-dialog/info-dialog.component';
 import {BabylonAudioService} from './renderer/babylon-audio.service';
 import {ServerRestartComponent} from './server-restart/server-restart.component';
 import {RadarComponent} from './cockpit/main/radar/radar.component';
+import {MinimapNavComponent} from './cockpit/main/radar/minimap-nav.component';
 import {SelectionShortcutsService} from './selection-shortcuts.service';
 import {TouchSelectionModeService} from './renderer/touch-selection-mode.service';
 import {RadarState} from '../gwtangular/GwtAngularFacade';
@@ -63,6 +65,7 @@ import {ProgressSaveService} from './progress/progress-save.service';
     InfoDialogComponent,
     ServerRestartComponent,
     RadarComponent,
+    MinimapNavComponent,
     NgClass,
     NgTemplateOutlet,
     TooltipModule,
@@ -144,6 +147,34 @@ export class GameComponent implements OnInit {
     }
     const short = Math.min(window.innerWidth, window.innerHeight);
     return Math.max(180, Math.min(short - 96, 420));
+  }
+
+  /**
+   * The expanded map is the thing the player is looking at: it stands over the build tip and the
+   * emote picker (.compact-radar-expanded), and an open picker is closed - it would sit behind the
+   * map, open and out of reach (phone test, 2026-12-13).
+   */
+  protected toggleRadarExpanded(): void {
+    this.radarExpanded = !this.radarExpanded;
+    this.backdropPressed = false;
+    if (this.radarExpanded) {
+      this.injector.get(EmoteService).closePicker();
+    }
+  }
+
+  /** A finger went down on the backdrop of the big map - see onRadarBackdropClick. */
+  protected backdropPressed = false;
+
+  /**
+   * Closes the big map, but only for a tap that started on the backdrop. The tap on the corner map
+   * that opens it ends in a click too, and by then the map has moved to the middle of the screen
+   * and the backdrop is under the finger: it closed again at once (phone test, 2026-12-13).
+   */
+  protected onRadarBackdropClick(): void {
+    if (this.backdropPressed) {
+      this.radarExpanded = false;
+    }
+    this.backdropPressed = false;
   }
 
   @HostListener('window:resize')

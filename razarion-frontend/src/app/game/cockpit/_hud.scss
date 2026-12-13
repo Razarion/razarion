@@ -468,6 +468,26 @@
 .game-main .hud-radar-zoom-out { left: -10px; top: -10px; }
 .game-main .hud-radar-zoom-in  { right: -10px; top: -10px; }
 
+/* The shortcut buttons (MinimapNavComponent) on the plate's top edge between the two zoom
+   buttons, half over it like them: the bottom rail starts 14px right of the plate, and the emote
+   button stands over its upper right corner, so the top edge is the room there is. */
+.game-main .hud-radar-nav {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.game-main .hud-radar-nav .minimap-nav {
+  gap: 4px;
+}
+
+.game-main .hud-radar-nav .minimap-nav-button {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+
 /* ---------------------------------------------------------------- narrow desktop
 
    Half a laptop screen is around 800px wide and the compact layout does not begin until 640, so

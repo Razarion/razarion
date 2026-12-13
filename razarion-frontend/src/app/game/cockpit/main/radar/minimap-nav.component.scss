@@ -1,0 +1,71 @@
+.minimap-nav {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+}
+
+.minimap-nav-column {
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The same round plate as the dock's zoom buttons (.hud-radar-zoom), so they read as one set. */
+.minimap-nav-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--hud-accent-dim, #1f6b4a);
+  background: linear-gradient(180deg, rgba(30, 62, 50, 0.97) 0%, rgba(9, 22, 19, 0.97) 100%);
+  color: var(--hud-accent, #3ad07a);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  padding: 0;
+}
+
+.minimap-nav-button:hover:not(:disabled) {
+  box-shadow: 0 0 10px rgba(58, 208, 122, 0.55);
+}
+
+.minimap-nav-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Overview is on: the button that takes it back. */
+.minimap-nav-on {
+  background: linear-gradient(180deg, rgba(58, 208, 122, 0.9) 0%, rgba(20, 110, 70, 0.95) 100%);
+  color: #04121a;
+}
+
+/* Something of the player's was hit in the last minute. */
+.minimap-nav-alert {
+  border-color: #ff5a4a;
+  color: #ff8a7a;
+  animation: minimap-nav-alert 1.2s ease-in-out infinite;
+}
+
+@keyframes minimap-nav-alert {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 90, 74, 0.0), 0 2px 8px rgba(0, 0, 0, 0.6); }
+  50% { box-shadow: 0 0 12px 3px rgba(255, 90, 74, 0.75), 0 2px 8px rgba(0, 0, 0, 0.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minimap-nav-alert {
+    animation: none;
+    box-shadow: 0 0 10px 2px rgba(255, 90, 74, 0.7);
+  }
+}
+
+/* A thumb needs more than a mouse. */
+@media (pointer: coarse) {
+  .minimap-nav-button {
+    width: 42px;
+    height: 42px;
+    font-size: 17px;
+  }
+}

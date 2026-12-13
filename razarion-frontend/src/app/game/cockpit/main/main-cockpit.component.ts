@@ -6,6 +6,7 @@ import {Observer} from '@babylonjs/core/Misc/observable';
 import {Nullable} from '@babylonjs/core/types';
 import {BabylonRenderServiceAccessImpl} from '../../renderer/babylon-render-service-access-impl.service';
 import {RadarComponent} from './radar/radar.component';
+import {MinimapNavComponent} from './radar/minimap-nav.component';
 import { CommonModule, NgClass } from '@angular/common';
 import {TooltipModule} from 'primeng/tooltip';
 import {Dialog} from 'primeng/dialog';
@@ -31,6 +32,7 @@ import {TipService} from '../../tip/tip.service';
   templateUrl: 'main-cockpit.component.html',
   imports: [
     RadarComponent,
+    MinimapNavComponent,
     NgClass,
     CommonModule,
     TooltipModule,

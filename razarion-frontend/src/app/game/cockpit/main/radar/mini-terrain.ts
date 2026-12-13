@@ -1,12 +1,18 @@
-import { AbstractMiniMap } from './abstract-mini-map';
 import { getMiniMapPlanetUrl } from 'src/app/common';
 import { BabylonRenderServiceAccessImpl } from 'src/app/game/renderer/babylon-render-service-access-impl.service';
-import { GameUiControl } from 'src/app/gwtangular/GwtAngularFacade';
-import { RadarComponent } from './radar.component';
+import { DecimalPosition, GameUiControl } from 'src/app/gwtangular/GwtAngularFacade';
 import { AbstractGameCoordinates } from './abstract-game-coordinates';
 import { whenStartModelsReady } from 'src/app/game/renderer/boot-gate';
 
-export class MiniTerrain extends AbstractMiniMap {
+/**
+ * The ground: the planet image the terrain editor saves, laid over the whole planet.
+ * <p>
+ * Drawn in the same world coordinates as the units since 2026-12-11. It used to work out its own
+ * shift from the image's size in pixels, which fixed the image at 1000 x 1000 and had to repeat
+ * every rule of AbstractGameCoordinates by hand. Now the image may have any size - a sharper one
+ * only needs saving again in the editor.
+ */
+export class MiniTerrain extends AbstractGameCoordinates {
     private imageElement?: HTMLImageElement;
 
     constructor(gameUiControl: GameUiControl, renderService: BabylonRenderServiceAccessImpl) {
@@ -33,28 +39,16 @@ export class MiniTerrain extends AbstractMiniMap {
         image.src = imageUrl;
     }
 
-    protected setupTransformation(zoom: number, ctx: CanvasRenderingContext2D, width: number, height: number): void {
-        let imageScale = Math.min( width / RadarComponent.MINI_MAP_IMAGE_WIDTH, height / RadarComponent.MINI_MAP_IMAGE_HEIGHT);
-        imageScale *= zoom;
-        ctx.scale(imageScale, imageScale);
-        let gameScale = this.setupGameScale();
-        let divider = imageScale / gameScale;
-        let centerOffset = this.getViewField().getCenter().divide(divider, divider);
-
-        // Stopped at the edge like the other layers - see AbstractGameCoordinates.setupXShift.
-        let xDownerLimit = (width / imageScale / 2.0);
-        let xShift = AbstractGameCoordinates.clampCenter(centerOffset.getX(), xDownerLimit, RadarComponent.MINI_MAP_IMAGE_WIDTH);
-        let yDownerLimit = (height / imageScale / 2.0);
-        let yUpperLimit = RadarComponent.MINI_MAP_IMAGE_HEIGHT - yDownerLimit;
-        let yShift = AbstractGameCoordinates.clampCenter(centerOffset.getY(), yDownerLimit, RadarComponent.MINI_MAP_IMAGE_HEIGHT);
-
-        ctx.translate(xDownerLimit - xShift, yShift - yUpperLimit);
-    }
-
     protected draw(ctx: CanvasRenderingContext2D): void {
         if (this.imageElement == null) {
             return;
         }
-        ctx.drawImage(this.imageElement, 0, 0);
+        const planetSize: DecimalPosition = this.gameUiControl.getPlanetConfig().getSize();
+        // The world transformation has y pointing north; the image's first row is the north edge.
+        ctx.translate(0, planetSize.getY());
+        ctx.scale(1, -1);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(this.imageElement, 0, 0, planetSize.getX(), planetSize.getY());
     }
 }

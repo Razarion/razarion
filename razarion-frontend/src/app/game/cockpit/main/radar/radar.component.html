@@ -1,4 +1,6 @@
-<div #miniMapElement style="position: relative; border: 1px solid #FFF" (click)="onMapClicke($event);">
+<!-- Pointer and wheel listeners are added by hand, outside Angular (RadarComponent.listen): a drag
+     moves the map, two fingers or the wheel zoom it, and only a tap that stayed put moves the camera. -->
+<div #miniMapElement class="radar-map">
     <canvas #miniTerrainElement style="position: absolute; top: 0; left: 0"></canvas>
     <canvas #miniFogElement style="position: absolute; top: 0; left: 0"></canvas>
     <canvas #miniItemViewElement style="position: absolute; top: 0; left: 0"></canvas>
@@ -13,7 +15,7 @@
     <p-button icon="pi pi-search-minus" styleClass="p-button-text p-button-sm" title="Zoom out"
         (onClick)="zoomOuButtonClick()">
     </p-button>
-    <p-slider [(ngModel)]="zoom" [min]="1" [max]="maxZoom" (onChange)="onZoomSliderChange()" class="radar-zoom-slider"/>
+    <p-slider [(ngModel)]="zoomSlider" [min]="0" [max]="100" (onChange)="onZoomSliderChange()" class="radar-zoom-slider"/>
     <p-button icon="pi pi-search-plus" styleClass="p-button-text p-button-sm" title="Zoom in"
         (onClick)="zoomInButtonClick()">
     </p-button>

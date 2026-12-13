@@ -66,7 +66,7 @@ export class MiniItemView extends AbstractGameCoordinates {
         const now = Date.now();
         ctx.save();
         // In canvas pixels: the game transformation flips y, and text drawn under it stands on its head.
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.resetToCssPixels(ctx);
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';

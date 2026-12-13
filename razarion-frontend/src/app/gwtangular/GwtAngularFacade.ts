@@ -293,6 +293,8 @@ export interface NativeSyncBaseItemTickInfo {
   x: number;
   y: number;
   baseId: number;
+  /** 0..1. Optional: the client builds before 2026-12-13 did not pass it, and mocks may leave it out. */
+  health?: number;
 }
 
 export interface PlayerBaseDto {

@@ -51,7 +51,7 @@ export class MiniQuestMarker extends AbstractGameCoordinates {
       this.drawRegion(ctx, marker);
     }
     // Canvas pixels from here: the ring and the wedge keep their size at every zoom.
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.resetToCssPixels(ctx);
     if (inside) {
       this.drawRing(ctx, onCanvas.x, onCanvas.y);
     } else {

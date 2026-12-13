@@ -491,15 +491,35 @@
     line-height: 0;
   }
 
-  /* Expanded it is centred rather than pinned to the corner - a map big enough to aim at is big
-     enough to be in the way of the thumb that opened it. */
+  /* Expanded it is centred across rather than pinned to the corner - a map big enough to aim at is
+     big enough to be in the way of the thumb that opened it. Hung from under the quest line rather
+     than centred: with the shortcut row under it, centred it reached down into the build menu
+     (phone, 2026-12-13). */
   .compact-radar-expanded {
     right: auto;
     bottom: auto;
     left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 19;
+    top: calc(var(--compact-status-h) + var(--compact-quest-h) + 6px);
+    transform: translateX(-50%);
+    /* Over the build tip (.build-tip, 1100) and the emote picker: both are fixed, and expanded the
+       map is what the player opened to look at - the tip and the emojis lay over it (phone,
+       2026-12-13). Below the chat's overlays only in number: opening a panel shrinks the map. */
+    z-index: 1150;
+  }
+
+  .compact-radar-nav {
+    display: block;
+    margin: 8px 0 4px;
+  }
+
+  /* Takes every touch beside the big map, so the one that closes it is not also a command. Fixed, just
+     under .compact-radar-expanded, and a little dark so the field reads as "tap to close". */
+  .compact-radar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1149;
+    touch-action: none;
+    background: rgba(0, 0, 0, 0.25);
   }
 
   /* Docked: same corner, top of the screen instead of the bottom, for the two panels the map does
@@ -517,18 +537,19 @@
 
   .compact-radar-toggle {
     position: absolute;
-    left: 3px;
+    /* Top right with an X, like every other overlay of the phone closes (2026-12-13). */
+    right: 3px;
     top: 3px;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 32px;
+    height: 32px;
     border: solid 1px var(--p-emerald-900);
-    border-radius: 6px 0 6px 0;
+    border-radius: 0 6px 0 6px;
     background-color: rgba(0, 0, 0, 0.65);
     color: var(--p-emerald-400, #34d399);
-    font-size: 12px;
+    font-size: 14px;
   }
 
   /* Desktop-only furniture: the position readout is a developer aid and the REC badge belongs to

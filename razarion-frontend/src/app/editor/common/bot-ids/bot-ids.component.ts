@@ -30,7 +30,10 @@ export class BotIdsComponent {
     });
   }
 
-  onChange() {
+  // ngModelChange, not the MultiSelect's onChange: its clear button ("X") updates the model
+  // but emits only onClear, so a cleared selection never reached the parent and was not saved
+  onModelChange(botIds: number[] | null) {
+    this.botIds = botIds ?? [];
     this.botIdsChange.emit(this.botIds);
   }
 

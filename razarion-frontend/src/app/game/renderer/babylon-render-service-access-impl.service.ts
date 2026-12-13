@@ -652,6 +652,10 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       self.keyPressed.delete(e.key);
     }, true);
     window.addEventListener('wheel', e => {
+      // The minimap zooms itself under the wheel (RadarComponent.onWheel) since 2026-12-11.
+      if ((e.target as Element | null)?.closest?.('.radar-map')) {
+        return;
+      }
       const delta = e.deltaY * 0.08;
       // Zoom adjusts the DISTANCE to the terrain at the view centre, not an absolute height;
       // updateCameraHeight() turns it into camera.position.y each frame. Scroll down (deltaY > 0)

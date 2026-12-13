@@ -49,7 +49,7 @@ export class MiniFog extends AbstractGameCoordinates {
     const height = this.getHeight();
     // In canvas pixels from here: the pattern and the blur are placed by hand, since neither the
     // pattern's tiling nor the shadow blur follow the world transform on their own.
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.resetToCssPixels(ctx);
 
     const scale = this.setupGameScale();
     const origin = this.realToCanvas(0, 0);
@@ -72,8 +72,9 @@ export class MiniFog extends AbstractGameCoordinates {
     const away = width + height + 1000;
     ctx.globalCompositeOperation = 'destination-out';
     ctx.shadowColor = '#000';
-    ctx.shadowBlur = Math.max(4, width * MiniFog.EDGE_BLUR_SHARE);
-    ctx.shadowOffsetX = -away;
+    // Shadows ignore the transformation and are measured in the canvas's own pixels.
+    ctx.shadowBlur = Math.max(4, width * MiniFog.EDGE_BLUR_SHARE) * this.getPixelRatio();
+    ctx.shadowOffsetX = -away * this.getPixelRatio();
     ctx.beginPath();
     area.forEach((corner, index) => {
       const point = this.realToCanvas(corner.x, corner.y);

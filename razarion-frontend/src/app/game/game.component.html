@@ -320,8 +320,8 @@
     }
 
     <!-- The minimap, permanently on screen in the corner the way it is on the desktop. A phone has
-         no keys and no screen edges to scroll against, so tapping the map is the only quick way to
-         move the camera at all - which is why it may not sit behind the burger icon at the bottom
+         no keys and no screen edges to scroll against, so the map is the quickest way to move the
+         camera far - one tap makes it big, a second one aims (2026-12-13) - which is why it may not sit behind the burger icon at the bottom
          of a scrolling overlay. It is hidden, not destroyed, while a panel hides it: recreating it
          would download the planet image again on every open.
          Over the build menu and the quest it does not hide at all any more - it docks under the
@@ -330,21 +330,38 @@
          Since 23.09.2026 it is there from level 1 - fog, not a lock: the radar adds what is not
          the player's, the map itself and the quest marker on it are for finding the way. -->
     @if (cockpitDisplayService.showMainCockpit) {
+      <!-- Under the big map, over everything else: a tap beside the map closes it and nothing more.
+           Without it the tap went through to the field, and with units selected it sent them there
+           (phone test, 2026-12-13). The selection stays - the tap never reaches the game. -->
+      @if (radarExpanded) {
+        <div class="compact-radar-backdrop" (pointerdown)="backdropPressed = true"
+             (click)="onRadarBackdropClick()"></div>
+      }
       <div class="compact-radar"
            [class.compact-radar-expanded]="radarExpanded"
            [class.compact-radar-docked]="isRadarDocked()"
            [style.visibility]="isRadarHidden() ? 'hidden' : 'visible'">
-        <radar [size]="radarExpanded ? expandedRadarSize : compactRadarSize"
+        <radar #phoneRadar [size]="radarExpanded ? expandedRadarSize : compactRadarSize"
                [showZoomControls]="radarExpanded"
                [radarWorking]="mainCockpit.radarState === WORKING"
                [mapRevealed]="mainCockpit.mapRevealed"
+               [tapExpands]="!radarExpanded"
+               (expandRequested)="toggleRadarExpanded()"
                (mapClicked)="radarExpanded = false"></radar>
-        <!-- A sibling of the map, not a child: its taps must not also land on the map underneath. -->
-        <button type="button" class="compact-radar-toggle"
-                (click)="radarExpanded = !radarExpanded"
-                [attr.aria-label]="radarExpanded ? 'Shrink map' : 'Enlarge map'">
-          <i class="pi" [ngClass]="radarExpanded ? 'pi-window-minimize' : 'pi-window-maximize'"></i>
-        </button>
+        <!-- The shortcuts only on the big map: the corner map is a hundred pixels and a tap on it opens
+             this one. -->
+        @if (radarExpanded) {
+          <minimap-nav class="compact-radar-nav" [radar]="phoneRadar"></minimap-nav>
+        }
+        <!-- A sibling of the map, not a child: its taps must not also land on the map underneath.
+             Only on the big map, an X to close it: the corner map opens with a tap on itself, and the
+             icon there covered a quarter of a map of 104 pixels (2026-12-13). -->
+        @if (radarExpanded) {
+          <button type="button" class="compact-radar-toggle"
+                  (click)="toggleRadarExpanded()" aria-label="Close map">
+            <i class="pi pi-times"></i>
+          </button>
+        }
       </div>
     }
 

@@ -455,7 +455,7 @@ export class HeightMapTerrainEditorComponent implements AfterViewInit, OnDestroy
       return BabylonTerrainTileImpl.HEIGHT_DEFAULT;
     };
 
-    // Mean height of the nodes under each pixel (a pixel covers ~5 x 5 nodes on a 5120 m planet), at most
+    // Mean height of the nodes under each pixel (a pixel covers ~2.5 x 2.5 nodes on a 5120 m planet at 2048 px), at most
     // MAX_SAMPLES x MAX_SAMPLES of them; row 0 is the north edge.
     const MAX_SAMPLES = 4;
     const heights = new Float32Array(width * height);

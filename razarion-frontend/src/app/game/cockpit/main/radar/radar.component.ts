@@ -27,6 +27,7 @@ import {Button} from 'primeng/button';
 import {Slider} from 'primeng/slider';
 import {FormsModule} from '@angular/forms';
 import {ViewField, ViewFieldListener} from '../../../renderer/view-field';
+import {MapPoint} from './abstract-mini-map';
 
 @Component({
   selector: 'radar',
@@ -43,8 +44,27 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
   public static readonly HEIGHT = 200;
   public static readonly DEFAULT_ZOOM = 13;
   public static readonly MAX_ZOOM = 15;
-  public static readonly MINI_MAP_IMAGE_WIDTH = 1000;
-  public static readonly MINI_MAP_IMAGE_HEIGHT = 1000;
+  /**
+   * The size the terrain editor saves the planet image at. The map reads the image's own size,
+   * so images saved at 1000 before 2026-12-11 keep working.
+   */
+  public static readonly MINI_MAP_IMAGE_WIDTH = 2048;
+  public static readonly MINI_MAP_IMAGE_HEIGHT = 2048;
+  /**
+   * One zoom button press. The zoom is a factor, so a step is a factor too: in steps of one the
+   * way from 13 to the whole planet took twelve presses, and 13 to 14 hardly changed anything.
+   */
+  private static readonly ZOOM_STEP_FACTOR = 1.5;
+  /** One notch of a mouse wheel (deltaY 100). */
+  private static readonly WHEEL_ZOOM_FACTOR = 1.25;
+  /** A finger wanders a few pixels on a tap; the same threshold as TouchCameraControl. */
+  private static readonly DRAG_THRESHOLD = 5;
+  /** Below this finger gap a pinch ratio explodes. */
+  private static readonly MIN_PINCH_DISTANCE = 20;
+  /** A map dragged away goes back to the camera after this long untouched. */
+  private static readonly FOLLOW_AGAIN_MS = 15000;
+  /** ...or as soon as the camera has moved this far by other means: the player is back in the field. */
+  private static readonly FOLLOW_AGAIN_CAMERA_METRES = 20;
   private static readonly ZOOM_ANIMATION_DURATION_MS = 2000;
   /**
    * The reveal flies in more slowly than the start: the whole planet is the point of it, and with
@@ -97,6 +117,14 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
   @Input() mapRevealed = true;
   /** A tap that moved the camera. The phone layout closes the expanded map on it. */
   @Output() mapClicked = new EventEmitter<void>();
+  /**
+   * A tap asks for the bigger map instead of moving the camera. The phone's corner map: at about a
+   * hundred pixels a tap on it lands somewhere near where the player meant, and the camera jumping
+   * away was a surprise to one who only wanted a closer look (phone test, 2026-12-13). Dragging and
+   * pinching it still work.
+   */
+  @Input() tapExpands = false;
+  @Output() expandRequested = new EventEmitter<void>();
   zoom = 1;
   readonly maxZoom = RadarComponent.MAX_ZOOM;
   private miniViewField!: MiniViewField;
@@ -118,6 +146,20 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
   private readonly markerListener = () => this.updateQuestMarker();
   private zoomAnimationId: number | null = null;
   private startedAt = 0;
+  /** Where the map is centred while dragged away from the camera; null while it follows it. */
+  private mapCenter: MapPoint | null = null;
+  /** The camera's centre when the map was last dragged - see FOLLOW_AGAIN_CAMERA_METRES. */
+  private cameraAtDetach: MapPoint | null = null;
+  private followAgainTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly pointers = new Map<number, { startX: number, startY: number, x: number, y: number }>();
+  /** The gesture in progress has dragged or pinched, so lifting the finger is not a tap. */
+  private gestureMoved = false;
+  private pinchStartGap = 0;
+  private pinchStartZoom = 1;
+  private pinchAnchor: MapPoint | null = null;
+  private readonly removeListeners: (() => void)[] = [];
+  /** The zoom before the overview button, to go back to; null while not in the overview. */
+  private overviewZoomBefore: number | null = null;
 
   @ViewChild('miniMapElement', { static: true })
   miniMapElement!: ElementRef<HTMLDivElement>;
@@ -142,7 +184,30 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
 
   ngOnInit(): void {
     this.applyElementSize();
+    this.listen();
     this.startWhenReady();
+  }
+
+  /**
+   * Outside Angular: a drag sends a pointermove every frame, and inside every one of them would
+   * end in a change detection run over the whole cockpit (see the pulse below).
+   */
+  private listen(): void {
+    const element = this.miniMapElement.nativeElement;
+    const add = <K extends keyof HTMLElementEventMap>(type: K, listener: (event: HTMLElementEventMap[K]) => void, options?: AddEventListenerOptions) => {
+      element.addEventListener(type, listener, options);
+      this.removeListeners.push(() => element.removeEventListener(type, listener, options));
+    };
+    this.zone.runOutsideAngular(() => {
+      add('pointerdown', event => this.onPointerDown(event));
+      add('pointermove', event => this.onPointerMove(event));
+      add('pointerup', event => this.onPointerUp(event));
+      add('pointercancel', event => this.onPointerCancel(event));
+      // Not passive: the page must not scroll or zoom under the wheel.
+      add('wheel', event => this.onWheel(event), {passive: false});
+      // A long press on a phone would open the image menu of the canvas.
+      add('contextmenu', event => event.preventDefault());
+    });
   }
 
   /**
@@ -231,6 +296,15 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
       }
     }
     if (changes['size'] && !changes['size'].firstChange) {
+      // The same metres per pixel at the new size, so the expanded phone map shows more of the
+      // planet instead of the same piece larger - which is what the zoom alone did until 2026-12-11.
+      const previous = changes['size'].previousValue as number;
+      if (previous > 0) {
+        this.cancelZoomAnimation();
+        this.overviewZoomBefore = null;
+        this.zoom = RadarComponent.clampZoom(this.zoom * previous / this.size);
+        this.setLayerZoom();
+      }
       this.miniTerrain.resize(this.size, this.size);
       this.miniFog.resize(this.size, this.size);
       this.miniViewField.resize(this.size, this.size);
@@ -274,6 +348,7 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
   }
 
   ngOnDestroy(): void {
+    this.removeListeners.forEach(remove => remove());
     if (this.startTimer !== null) {
       clearTimeout(this.startTimer);
     }
@@ -282,6 +357,7 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
     }
     this.cancelZoomAnimation();
     this.stopPulse();
+    this.clearFollowAgainTimer();
     if (this.attentionTimer !== null) {
       clearTimeout(this.attentionTimer);
     }
@@ -290,7 +366,11 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
     this.miniItemView.stopUpdater();
   }
 
-  onMapClicke(pointerEvent: MouseEvent) {
+  /**
+   * A tap on the map: the camera goes there. Only a tap - a finger that moved or a second finger
+   * makes it a drag or a pinch of the map itself (2026-12-11).
+   */
+  private jumpTo(canvasX: number, canvasY: number): void {
     if (!this.started) {
       return;
     }
@@ -300,16 +380,296 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
     // was outside the start region. The map still shows where the player is.
     // Only for a newcomer. A player further on who lost or gave up a base chooses where to start
     // again, and the map is how they get there (reported 18.10.2026).
+    // Dragging and zooming the map stay free: they do not move the camera.
     if (this.renderService.startPlacerHome && (this.cockpitDisplayService.currentLevelNumber ?? 1) <= 1) {
       this.renderService.reportFirstInteraction('MINIMAP_JUMP', 'blocked=start');
       return;
     }
-    let real = this.miniViewField.canvasToReal(pointerEvent.offsetX, pointerEvent.offsetY)
+    const real = this.miniViewField.canvasToReal(canvasX, canvasY);
+    // Following the camera again: it is about to be where the tap was.
+    this.followCamera(false);
     this.renderService.setViewFieldCenter(real.getX(), real.getY());
     // The one camera move that was never counted: without it nobody can tell whether the map is
     // used for finding the way, which is what it is on screen from level 1 for.
     this.renderService.reportFirstInteraction('MINIMAP_JUMP');
-    this.mapClicked.emit();
+    this.zone.run(() => this.mapClicked.emit());
+  }
+
+  /**
+   * The camera to a ground point, from one of the map's shortcut buttons (MinimapNavComponent).
+   * Like a tap on the map the map follows the camera again, but unlike it the phone keeps the big
+   * map open: the player hops between targets and watches where the camera went (2026-12-13).
+   */
+  public jumpCameraTo(x: number, y: number): void {
+    this.followCamera(false);
+    this.overviewZoomBefore = null;
+    this.renderService.setViewFieldCenter(x, y);
+  }
+
+  /** Whether the map shows the overview right now - the button lights up. */
+  get inOverview(): boolean {
+    return this.overviewZoomBefore !== null;
+  }
+
+  /**
+   * The whole of what is open on the map in one view, and back with the second press: the planet
+   * once the radar opened it, before that Noob Island - the planet would be clouds with a corner
+   * of island. Moves the map, not the camera.
+   */
+  public toggleOverview(): void {
+    if (!this.started) {
+      return;
+    }
+    this.cancelZoomAnimation();
+    if (this.overviewZoomBefore !== null) {
+      this.zoom = this.overviewZoomBefore;
+      this.overviewZoomBefore = null;
+      this.followCamera(false);
+      this.changeZoom();
+      return;
+    }
+    this.overviewZoomBefore = this.zoom;
+    const planetSize = this.gwtAngularService.gwtAngularFacade.gameUiControl.getPlanetConfig().getSize();
+    if (this.mapRevealed) {
+      this.zoom = 1;
+      this.changeZoom();
+      return;
+    }
+    const xs = MiniFog.NOOB_AREA.map(p => p.x);
+    const ys = MiniFog.NOOB_AREA.map(p => p.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    // A little room around it, so the soft edge of the clouds is in the picture too.
+    this.zoom = RadarComponent.clampZoom(Math.min(
+      planetSize.getX() / ((maxX - minX) * 1.15),
+      planetSize.getY() / ((maxY - minY) * 1.15)));
+    this.setLayerZoom();
+    this.setMapCenter({x: (minX + maxX) / 2, y: (minY + maxY) / 2});
+    this.scheduleFollowAgain();
+  }
+
+  /** Where a pointer is on the map, in its CSS pixels - inside the border the canvases start at. */
+  private toCanvas(event: { clientX: number, clientY: number }): MapPoint {
+    const element = this.miniMapElement.nativeElement;
+    const rect = element.getBoundingClientRect();
+    return {x: event.clientX - rect.left - element.clientLeft, y: event.clientY - rect.top - element.clientTop};
+  }
+
+  private onPointerDown(event: PointerEvent): void {
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    try {
+      this.miniMapElement.nativeElement.setPointerCapture(event.pointerId);
+    } catch (e) {
+      // capture is a nicety: without it a drag that leaves the map just ends there
+    }
+    if (this.pointers.size === 0) {
+      this.gestureMoved = false;
+    }
+    const at = this.toCanvas(event);
+    this.pointers.set(event.pointerId, {startX: at.x, startY: at.y, x: at.x, y: at.y});
+    if (this.pointers.size === 2) {
+      this.startPinch();
+    }
+  }
+
+  private onPointerMove(event: PointerEvent): void {
+    const pointer = this.pointers.get(event.pointerId);
+    if (!pointer || !this.started) {
+      return;
+    }
+    const at = this.toCanvas(event);
+    const dx = at.x - pointer.x;
+    const dy = at.y - pointer.y;
+    pointer.x = at.x;
+    pointer.y = at.y;
+    if (this.pointers.size >= 2) {
+      this.updatePinch();
+      return;
+    }
+    if (!this.gestureMoved) {
+      if (Math.hypot(at.x - pointer.startX, at.y - pointer.startY) < RadarComponent.DRAG_THRESHOLD) {
+        return;
+      }
+      this.gestureMoved = true;
+      this.miniMapElement.nativeElement.classList.add('radar-map-dragging');
+      this.renderService.reportFirstInteraction('MINIMAP_PAN');
+      // The first step makes up for the threshold, so the ground stays under the finger.
+      this.panBy(at.x - pointer.startX, at.y - pointer.startY);
+      return;
+    }
+    this.panBy(dx, dy);
+  }
+
+  private onPointerUp(event: PointerEvent): void {
+    const pointer = this.pointers.get(event.pointerId);
+    if (!pointer) {
+      return;
+    }
+    this.pointers.delete(event.pointerId);
+    if (this.pointers.size === 0) {
+      this.miniMapElement.nativeElement.classList.remove('radar-map-dragging');
+      if (!this.gestureMoved && this.tapExpands) {
+        this.renderService.reportFirstInteraction('MINIMAP_EXPAND', 'input=tap');
+        this.zone.run(() => this.expandRequested.emit());
+      } else if (!this.gestureMoved) {
+        this.jumpTo(pointer.x, pointer.y);
+      } else {
+        this.scheduleFollowAgain();
+      }
+    } else {
+      this.endPinch();
+    }
+  }
+
+  private onPointerCancel(event: PointerEvent): void {
+    if (!this.pointers.delete(event.pointerId)) {
+      return;
+    }
+    // A cancelled pointer never taps.
+    this.gestureMoved = true;
+    if (this.pointers.size === 0) {
+      this.miniMapElement.nativeElement.classList.remove('radar-map-dragging');
+      this.scheduleFollowAgain();
+    } else {
+      this.endPinch();
+    }
+  }
+
+  /** Grab the ground: the point under the finger stays under it. */
+  private panBy(dx: number, dy: number): void {
+    const scale = this.miniViewField.getGameScale();
+    const center = this.miniViewField.currentCenter();
+    this.setMapCenter({x: center.x - dx / scale, y: center.y + dy / scale});
+  }
+
+  private startPinch(): void {
+    if (!this.started) {
+      return;
+    }
+    this.overviewZoomBefore = null;
+    const [a, b] = [...this.pointers.values()];
+    this.gestureMoved = true;
+    this.cancelZoomAnimation();
+    this.pinchStartGap = Math.max(Math.hypot(a.x - b.x, a.y - b.y), RadarComponent.MIN_PINCH_DISTANCE);
+    this.pinchStartZoom = this.zoom;
+    const real = this.miniViewField.canvasToReal((a.x + b.x) / 2, (a.y + b.y) / 2);
+    this.pinchAnchor = {x: real.getX(), y: real.getY()};
+    this.renderService.reportFirstInteraction('MINIMAP_ZOOM', 'input=pinch');
+  }
+
+  /**
+   * The ground point that was between the fingers stays between them, and the gap scales the zoom:
+   * two fingers also drag the map.
+   */
+  private updatePinch(): void {
+    if (!this.pinchAnchor) {
+      return;
+    }
+    const [a, b] = [...this.pointers.values()];
+    const gap = Math.max(Math.hypot(a.x - b.x, a.y - b.y), RadarComponent.MIN_PINCH_DISTANCE);
+    this.zoom = RadarComponent.clampZoom(this.pinchStartZoom * gap / this.pinchStartGap);
+    this.setLayerZoom();
+    this.placeUnder(this.pinchAnchor, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  }
+
+  /** A finger lifted from a pinch: the one left drags on from where it is. */
+  private endPinch(): void {
+    this.pinchAnchor = null;
+    for (const pointer of this.pointers.values()) {
+      pointer.startX = pointer.x;
+      pointer.startY = pointer.y;
+    }
+  }
+
+  private onWheel(event: WheelEvent): void {
+    event.preventDefault();
+    if (!this.started || event.deltaY === 0) {
+      return;
+    }
+    this.overviewZoomBefore = null;
+    this.cancelZoomAnimation();
+    // Lines and pages count as notches; pixel deltas (touchpads) zoom in proportion.
+    const notches = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY / 100 : Math.sign(event.deltaY);
+    const at = this.toCanvas(event);
+    this.zoomAround(this.zoom * Math.pow(RadarComponent.WHEEL_ZOOM_FACTOR, -notches), at.x, at.y);
+    this.renderService.reportFirstInteraction('MINIMAP_ZOOM', 'input=wheel');
+    this.scheduleFollowAgain();
+  }
+
+  /** Zooms keeping the ground point under the canvas position where it is - the mouse's. */
+  private zoomAround(zoom: number, canvasX: number, canvasY: number): void {
+    const real = this.miniViewField.canvasToReal(canvasX, canvasY);
+    this.zoom = RadarComponent.clampZoom(zoom);
+    this.setLayerZoom();
+    this.placeUnder({x: real.getX(), y: real.getY()}, canvasX, canvasY);
+  }
+
+  /** Centres the map so that the ground point lands on the canvas position. */
+  private placeUnder(real: MapPoint, canvasX: number, canvasY: number): void {
+    const scale = this.miniViewField.getGameScale();
+    this.setMapCenter({
+      x: real.x - (canvasX - this.size / 2) / scale,
+      y: real.y + (canvasY - this.size / 2) / scale
+    });
+  }
+
+  /** Takes the map away from the camera, to the given centre stopped at the planet's edge. */
+  private setMapCenter(center: MapPoint): void {
+    if (!this.mapCenter) {
+      const camera = this.renderService.getCurrentViewField()?.getCenter();
+      this.cameraAtDetach = camera ? {x: camera.getX(), y: camera.getY()} : null;
+    }
+    this.clearFollowAgainTimer();
+    this.mapCenter = this.miniViewField.clampedCenter(center);
+    this.applyMapCenter();
+    this.updateMiniMap();
+  }
+
+  /** Back to following the camera. */
+  private followCamera(redraw = true): void {
+    this.clearFollowAgainTimer();
+    if (!this.mapCenter) {
+      return;
+    }
+    this.mapCenter = null;
+    this.cameraAtDetach = null;
+    this.applyMapCenter();
+    if (redraw && this.started) {
+      this.updateMiniMap();
+    }
+  }
+
+  private applyMapCenter(): void {
+    if (!this.started) {
+      return;
+    }
+    this.miniTerrain.setMapCenter(this.mapCenter);
+    this.miniFog.setMapCenter(this.mapCenter);
+    this.miniViewField.setMapCenter(this.mapCenter);
+    this.miniItemView.setMapCenter(this.mapCenter);
+    this.miniQuestMarker.setMapCenter(this.mapCenter);
+  }
+
+  private scheduleFollowAgain(): void {
+    if (!this.mapCenter) {
+      return;
+    }
+    this.clearFollowAgainTimer();
+    this.followAgainTimer = setTimeout(() => {
+      this.followAgainTimer = null;
+      if (this.pointers.size === 0) {
+        this.followCamera();
+      }
+    }, RadarComponent.FOLLOW_AGAIN_MS);
+  }
+
+  private clearFollowAgainTimer(): void {
+    if (this.followAgainTimer !== null) {
+      clearTimeout(this.followAgainTimer);
+      this.followAgainTimer = null;
+    }
   }
 
   onViewFieldChanged(viewField: ViewField): void {
@@ -322,35 +682,72 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
     this.miniItemView.setViewField(viewField);
     this.miniQuestMarker.setViewField(viewField);
 
+    // The camera moved by other means than this map - keys, a drag in the field, the quest's "go
+    // there": the player is looking at the field again, and the map comes back with them.
+    if (this.mapCenter && this.cameraAtDetach && this.pointers.size === 0) {
+      const center = viewField.getCenter();
+      if (Math.hypot(center.getX() - this.cameraAtDetach.x, center.getY() - this.cameraAtDetach.y) > RadarComponent.FOLLOW_AGAIN_CAMERA_METRES) {
+        this.followCamera(false);
+      }
+    }
+
     this.updateMiniMap();
   }
 
   zoomInButtonClick() {
-    this.cancelZoomAnimation();
-    this.zoom++;
-    if (this.zoom > RadarComponent.MAX_ZOOM) {
-      this.zoom = RadarComponent.MAX_ZOOM;
-    }
-    this.changeZoom();
+    this.zoomByButton(RadarComponent.ZOOM_STEP_FACTOR);
   }
 
   zoomOuButtonClick() {
-    this.cancelZoomAnimation();
-    this.zoom--;
-    if (this.zoom < 1) {
-      this.zoom = 1;
+    this.zoomByButton(1 / RadarComponent.ZOOM_STEP_FACTOR);
+  }
+
+  /** Around the middle of the map, wherever it is - dragged away or on the camera. */
+  private zoomByButton(factor: number): void {
+    if (!this.started) {
+      return;
     }
-    this.changeZoom();
+    this.overviewZoomBefore = null;
+    this.cancelZoomAnimation();
+    if (this.mapCenter) {
+      this.zoomAround(this.zoom * factor, this.size / 2, this.size / 2);
+    } else {
+      // On the camera it stays on the camera.
+      this.zoom = RadarComponent.clampZoom(this.zoom * factor);
+      this.changeZoom();
+    }
+    this.renderService.reportFirstInteraction('MINIMAP_ZOOM', 'input=button');
+    this.scheduleFollowAgain();
+  }
+
+  /**
+   * The slider on the expanded phone map, 0..100 over the zoom's logarithm: a factor zoom on a
+   * straight slider crowded the whole useful range into its first few millimetres.
+   */
+  get zoomSlider(): number {
+    return Math.log(this.zoom) / Math.log(RadarComponent.MAX_ZOOM) * 100;
+  }
+
+  set zoomSlider(value: number) {
+    this.zoom = RadarComponent.clampZoom(Math.pow(RadarComponent.MAX_ZOOM, value / 100));
   }
 
   onZoomSliderChange() {
+    this.overviewZoomBefore = null;
     this.cancelZoomAnimation();
     this.changeZoom();
   }
 
+  private static clampZoom(zoom: number): number {
+    return Math.min(Math.max(zoom, 1), RadarComponent.MAX_ZOOM);
+  }
+
   private animateZoomIn(targetZoom: number, duration: number) {
+    this.overviewZoomBefore = null;
     const startZoom = 1;
     const startTime = performance.now();
+    // The fly-in ends on the player, not on wherever the map was dragged.
+    this.followCamera(false);
 
     const step = (now: number) => {
       const elapsed = now - startTime;
@@ -383,12 +780,24 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
     if (!this.started) {
       return;
     }
+    this.setLayerZoom();
+    if (this.mapCenter) {
+      // Zoomed out, the same centre may now lie too near the edge.
+      this.mapCenter = this.miniViewField.clampedCenter(this.mapCenter);
+      this.applyMapCenter();
+    }
+    this.updateMiniMap();
+  }
+
+  private setLayerZoom(): void {
+    if (!this.started) {
+      return;
+    }
     this.miniTerrain.setZoom(this.zoom);
     this.miniFog.setZoom(this.zoom);
     this.miniViewField.setZoom(this.zoom);
     this.miniItemView.setZoom(this.zoom);
     this.miniQuestMarker.setZoom(this.zoom);
-    this.updateMiniMap();
   }
 
   private updateMiniMap() {

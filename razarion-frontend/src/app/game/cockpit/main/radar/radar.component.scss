@@ -63,3 +63,16 @@
     animation-iteration-count: 1;
   }
 }
+
+.radar-map {
+  position: relative;
+  border: 1px solid #FFF;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.radar-map.radar-map-dragging {
+  cursor: grabbing;
+}

@@ -149,6 +149,14 @@ export type InteractionKind =
   /** A tap or click on the minimap that moved the camera there; `blocked=start` when it did not, because
    *  the start placer was open (2026-10-14). */
   | 'MINIMAP_JUMP'
+  /** A drag on the minimap that moved the map itself, not the camera (2026-12-11). */
+  | 'MINIMAP_PAN'
+  /** A zoom on the minimap: `input=pinch`, `input=wheel` or `input=button` (2026-12-11). */
+  | 'MINIMAP_ZOOM'
+  /** The phone's corner map made big by a tap on it (2026-12-13). */
+  | 'MINIMAP_EXPAND'
+  /** A shortcut button beside the minimap: `target=base|quest|selection|attack|overview` (2026-12-13). */
+  | 'MINIMAP_NAV'
   /** A tap on the quest line or the quest panel's "go there" button, which takes the camera to the
    *  quest's target (2026-09-30). `target=none` when there was nowhere to go. */
   | 'QUEST_JUMP'
@@ -352,7 +360,7 @@ export class FirstInteractionTrackerService {
    */
   private static readonly PLAYER_KINDS: ReadonlySet<string> = new Set<InteractionKind>([
     'POINTER_DOWN', 'POINTER_DOWN_PAGE', 'CAMERA_PAN_TOUCH', 'CAMERA_PINCH', 'CAMERA_KEYBOARD',
-    'CAMERA_WHEEL', 'MINIMAP_JUMP', 'ARROW_JUMP', 'QUEST_JUMP', 'SELECT_ALL', 'SELECT', 'COMMAND', 'SELECT_GROUP', 'COMMAND_GROUP', 'SELECTION_BOX_ARMED',
+    'CAMERA_WHEEL', 'MINIMAP_JUMP', 'MINIMAP_PAN', 'MINIMAP_ZOOM', 'MINIMAP_EXPAND', 'MINIMAP_NAV', 'ARROW_JUMP', 'QUEST_JUMP', 'SELECT_ALL', 'SELECT', 'COMMAND', 'SELECT_GROUP', 'COMMAND_GROUP', 'SELECTION_BOX_ARMED',
     'PLACER_CONFIRMED', 'PLACER_REJECTED', 'TECH_TREE_OPENED', 'ORDER', 'BUILD_BUTTON',
     'BUILD_PLACER_REJECTED', 'BUILD_PLACER_CONFIRMED', 'CLEAR_REGION_SOLD', 'CLEAR_REGION_CARD_CLOSED', 'PROMPT_TAP', 'UNLOAD_HELD']);
 
