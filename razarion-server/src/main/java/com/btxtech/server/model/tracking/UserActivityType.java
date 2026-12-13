@@ -27,6 +27,6 @@ public enum UserActivityType {
     EMOTE_SENT,
     /** A greeting from the ticker to a player (CheerService), detail WAVE|GG[:REPLY][:BONUS]. */
     CHEER_SENT,
-    /** Where a new player was put down (StartPositionFinderService), detail arm:outcome. */
+    /** The spawn-near A/B, 27.11.-13.12.2026, detail arm:outcome; ended without effect, kept for the stored rows. */
     SPAWN_NEAR;
 }

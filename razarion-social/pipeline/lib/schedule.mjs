@@ -47,11 +47,15 @@ export const DEFAULTS = {
   // An entry a rule turns away is skipped, never kept for later. Set 2026-11-29 from the reach per
   // post: ~100 posts a week took Facebook from ~300 people a post to 2-3 and X from ~30 to 6, while
   // Instagram's ~110 a post held at any volume; YouTube's moments got 5 views each.
+  // 2026-12-13, two weeks later: Facebook back at ~270 a post; X 15 a post and no replies; every
+  // YouTube visit came from YouTube's own scanners in the minute after the upload, no real player;
+  // Instagram's profile link brought most of the players, and the Meta ads run there too, so the
+  // ad visitors see its grid. Instagram gets three moments a day again, X and YouTube one devlog a week.
   rules: {
-    ig: { formats: null, limit: null, momentsPerDay: 1 },
+    ig: { formats: null, limit: null, momentsPerDay: 3 },
     fb: { formats: ['battle', 'devlog'], limit: { posts: 3, days: 7 }, momentsPerDay: 0 },
-    x: { formats: ['battle', 'devlog', 'week-in-numbers', 'duel'], limit: { posts: 1, days: 1 }, momentsPerDay: 0 },
-    yt: { formats: ['battle', 'devlog'], limit: { posts: 1, days: 1 }, momentsPerDay: 0 },
+    x: { formats: ['devlog'], limit: { posts: 1, days: 7 }, momentsPerDay: 0 },
+    yt: { formats: ['devlog'], limit: { posts: 1, days: 7 }, momentsPerDay: 0 },
   },
 };
 

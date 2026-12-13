@@ -256,7 +256,7 @@ async function publishSlot(slot, only = null, id = null) {
  * once rather than in the next slot: a player leaving the noob island is news today, and the
  * queue of planned posts is days long. A network whose check held it gets nothing.
  *
- * A moment no network takes right now (the rules, lib/rules.mjs: Instagram one a day, the others
+ * A moment no network takes right now (the rules, lib/rules.mjs: Instagram three a day, the others
  * none) is dropped before anything is written for it - it is news now or never.
  */
 async function produceMoment() {

@@ -85,8 +85,12 @@ public class ItemContainerTest extends BaseBasicTest {
         Assert.assertEquals(new DecimalPosition(47, 222), humanBaseContext.getBuilder().getAbstractSyncPhysical().getPosition());
         Assert.assertTrue(humanBaseContext.getBuilder().getAbstractSyncPhysical().hasPosition());
         Assert.assertNull(humanBaseContext.getAttacker1().getContainedIn());
-        Assert.assertEquals(new DecimalPosition(47, 222), humanBaseContext.getAttacker1().getAbstractSyncPhysical().getPosition());
         Assert.assertTrue(humanBaseContext.getAttacker1().getAbstractSyncPhysical().hasPosition());
+        // The second unit is set down beside the first, not on top of it, and close to the clicked spot.
+        DecimalPosition attackerPos = humanBaseContext.getAttacker1().getAbstractSyncPhysical().getPosition();
+        double apart = attackerPos.getDistance(humanBaseContext.getBuilder().getAbstractSyncPhysical().getPosition());
+        Assert.assertTrue("unloaded units overlap, " + apart + " m apart", apart >= humanBaseContext.getBuilder().getAbstractSyncPhysical().getRadius() + humanBaseContext.getAttacker1().getAbstractSyncPhysical().getRadius());
+        Assert.assertTrue("second unit too far from the clicked spot: " + attackerPos, attackerPos.getDistance(new DecimalPosition(47, 222)) < 30);
         assertAllSlaves(permSlave, transporter, 0, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
         Assert.assertEquals(0, transporter.getSyncItemContainer().getMaxContainingRadius(), 0.001);
 
