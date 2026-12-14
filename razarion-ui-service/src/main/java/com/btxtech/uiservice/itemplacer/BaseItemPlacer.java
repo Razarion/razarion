@@ -24,8 +24,22 @@ public class BaseItemPlacer {
     private static final double OPEN_SEARCH_STEP = 2.0;
     /** Largest area searched for an opening spot: a ship's reach is 40 x 40, a start region is not. */
     private static final double MAX_OPEN_SEARCH_AREA = 100.0 * 100.0;
-    /** Clear ground to the nearest item of another base that an opening spot is preferred with. */
-    private static final double FOREIGN_FREE_DISTANCE = 20.0;
+    /** Coarser grid for a large area (a first building on a crowded beach): the same number of probes as about 70 x 70 m at 2. */
+    private static final double OPEN_SEARCH_STEP_LARGE = 3.0;
+    private static final double LARGE_OPEN_SEARCH_AREA = 70.0 * 70.0;
+    /**
+     * Clear ground, edge to edge, between an opening spot and the nearest item of another base. A
+     * player's base is about 30 m long (factory to power plant); at 20 m from the spot's centre the
+     * factory of Hawk-36 opened 25 m beside the living base of Stingray-74 on the Phase 2 beach,
+     * and the two bases read as one (phone playtest 2026-12-13).
+     */
+    static final double FOREIGN_FREE_DISTANCE = 40.0;
+    /**
+     * The same for a building in the water, from the spot's centre as before 2026-12-13: the
+     * Dockyard of quest 386 goes on a 40 m wide strip of coast beside the neighbours on the Noob
+     * island, and 435/501 on the island's lake - a base does not grow around it.
+     */
+    static final double FOREIGN_FREE_DISTANCE_WATER = 20.0;
     private final Logger logger = Logger.getLogger(BaseItemPlacer.class.getName());
     private final BaseItemPlacerChecker baseItemPlacerChecker;
     private final ItemTypeService itemTypeService;
@@ -94,13 +108,21 @@ public class BaseItemPlacer {
         DecimalPosition center = allowedArea.getPosition() != null
                 ? allowedArea.getPosition()
                 : new DecimalPosition(aabb.startX() + aabb.width() / 2.0, aabb.startY() + aabb.height() / 2.0);
+        double step = aabb.width() * aabb.height() > LARGE_OPEN_SEARCH_AREA ? OPEN_SEARCH_STEP_LARGE : OPEN_SEARCH_STEP;
+        double foreignFreeDistance = foreignFreeDistance();
+        boolean circleOnly = !isWaterBuilding() && allowedArea.getPosition() != null;
         DecimalPosition best = null;
         double bestDistance = Double.MAX_VALUE;
         boolean bestPreferred = false;
         boolean bestClear = false;
-        for (double x = aabb.startX(); x <= aabb.startX() + aabb.width(); x += OPEN_SEARCH_STEP) {
-            for (double y = aabb.startY(); y <= aabb.startY() + aabb.height(); y += OPEN_SEARCH_STEP) {
+        for (double x = aabb.startX(); x <= aabb.startX() + aabb.width(); x += step) {
+            for (double y = aabb.startY(); y <= aabb.startY() + aabb.height(); y += step) {
                 DecimalPosition position = new DecimalPosition(x, y);
+                if (circleOnly && !allowedArea.checkInside(position)) {
+                    // The corners of a circle's box: a spot there would be further from the own
+                    // base than the radius promises.
+                    continue;
+                }
                 baseItemPlacerChecker.check(position);
                 if (!baseItemPlacerChecker.isPositionValid()) {
                     continue;
@@ -110,7 +132,7 @@ public class BaseItemPlacer {
                 // factory of quest 395 opened in the middle of another player's base on the Phase 2
                 // beach, where many land (phone playtest, 2026-12-11). Only a ranking - on a crowded
                 // beach the nearest valid spot is still better than none.
-                boolean clear = !baseItemPlacerChecker.hasForeignItemInRange(position, FOREIGN_FREE_DISTANCE);
+                boolean clear = !baseItemPlacerChecker.hasForeignItemInRange(position, foreignFreeDistance);
                 double distance = position.getDistance(center);
                 if (better(preferred, clear, distance, bestPreferred, bestClear, bestDistance)) {
                     best = position;
@@ -121,6 +143,20 @@ public class BaseItemPlacer {
             }
         }
         return best;
+    }
+
+    /**
+     * The range in which an item of another base makes a spot second choice, measured from the
+     * spot's centre to the item's edge (hasForeignItemInRange adds the item's radius). On land the
+     * own radius is added too, so the gap is edge to edge.
+     */
+    double foreignFreeDistance() {
+        if (isWaterBuilding()) {
+            return FOREIGN_FREE_DISTANCE_WATER;
+        }
+        double ownRadius = baseItemType != null && baseItemType.getPhysicalAreaConfig() != null
+                ? baseItemType.getPhysicalAreaConfig().getRadius() : 0;
+        return FOREIGN_FREE_DISTANCE + ownRadius;
     }
 
     /** Preferred area first, then away from other bases, then nearest to the centre. */

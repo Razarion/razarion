@@ -556,6 +556,12 @@
 }
 
 .compact-status-online {
+  /* The one item of the phone's status strip that gives way when it is full: the word goes, the
+     dot and the count stay (see .compact-status-me). */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -566,4 +572,9 @@
   color: #4ade80;
   font: inherit;
   cursor: pointer;
+}
+
+.compact-status-online-label {
+  min-width: 0;
+  overflow: hidden;
 }

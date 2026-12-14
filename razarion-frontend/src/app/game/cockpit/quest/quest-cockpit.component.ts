@@ -34,6 +34,8 @@ export interface QuestProgressRow {
   meter: QuestMeter | null;
   /** The item type whose construction fills the meter, for a quest that counts created items. */
   constructionTypeId?: number;
+  /** The item type's name, for a row of a quest that counts several types (compactProgressSummary). */
+  name?: string;
 }
 
 @Component({
@@ -123,6 +125,28 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
    */
   get progressSummary(): string {
     const rows = this.progressRows.map(row => (row.done ? '✓ ' : '') + row.text);
+    if (this.timeRow) {
+      rows.push(this.timeRow);
+    }
+    return rows.join(' · ');
+  }
+
+  /**
+   * The progress for the phone's quest strip, one line next to the title and the meters. A quest
+   * with several item types says each by name and count only: "Radar built 0 of 1 · Power Plant
+   * built 0 of 1" was cut off after the first on a phone and the second building never showed
+   * (playtest 2026-12-13, quest 396). One row keeps its full text.
+   */
+  get compactProgressSummary(): string {
+    if (this.progressRows.length < 2) {
+      return this.progressSummary;
+    }
+    const rows = this.progressRows.map(row => {
+      if (!row.name) {
+        return (row.done ? '✓ ' : '') + row.text;
+      }
+      return row.done ? `✓ ${row.name}` : `${row.name} ${row.actual}/${row.target}`;
+    });
     if (this.timeRow) {
       rows.push(this.timeRow);
     }
@@ -424,7 +448,8 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
           actual: actualCount,
           target: itemTypeIdCount[1],
           meter: questMeter(actualCount, itemTypeIdCount[1]),
-          constructionTypeId: counted ? itemTypeId : undefined
+          constructionTypeId: counted ? itemTypeId : undefined,
+          name: itemTypeName
         });
       });
     }

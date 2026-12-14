@@ -1,21 +1,6 @@
 <div class="community-ticker" aria-live="polite">
-  @if (island(); as goal) {
-    @if (islandShown()) {
-      <!-- The island goal: one number all newcomers add to (CommunityTickerService#crossedToday). -->
-      <!-- translate="no": a count that changes, see compact-quest-progress in game.component.html. -->
-      <div class="community-ticker-goal" [class.reached]="goal.crossedToday >= goal.goal" translate="no">
-        <!-- Said as what other players did, not as a task: "Island goal: 11/25 reached the mainland
-             today" read like a quest counter of one's own, and a playtester did not know what it
-             counted (phone, 2026-12-11). -->
-        @if (goal.crossedToday >= goal.goal) {
-          <span>🏝 {{ goal.crossedToday }} players left the island today - the goal of {{ goal.goal }} is reached!</span>
-        } @else {
-          <span>🏝 {{ goal.crossedToday }} of {{ goal.goal }} players left the island today - join them!</span>
-        }
-        <span class="community-ticker-goal-bar"><span [style.width.%]="islandPercent(goal)"></span></span>
-      </div>
-    }
-  }
+  <!-- No island goal any more ("11 of 25 players left the island today"): twice reworded and still
+       not understood, and on a phone two lines over the field (playtest 2026-12-13). -->
   @for (line of cheers(); track line.key) {
     <div class="community-ticker-line community-ticker-cheer" [class.leaving]="line.leaving">
       <span class="community-ticker-glyph">{{ glyph(line.cheer.emote) }}</span>

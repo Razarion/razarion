@@ -214,7 +214,7 @@
       @if (mainCockpit.presenceService.presence().count > 0) {
         <button type="button" class="compact-status-online" (click)="onOnlineTap()"
                 [attr.aria-label]="mainCockpit.presenceService.namesText()">
-          <span class="hud-online-dot"></span> {{ mainCockpit.presenceService.presence().count }} online
+          <span class="hud-online-dot"></span> {{ mainCockpit.presenceService.presence().count }}<span class="compact-status-online-label">&nbsp;online</span>
         </button>
       }
     </div>
@@ -241,7 +241,7 @@
           <!-- translate="no": Chrome's page translation swaps the text node for its own, and Angular then
                writes the new count into a node no longer on the page - "0 of 3 towers" stayed while
                the meter went on (playtest 2026-12-13). The counters stay English and keep counting. -->
-          <span class="compact-quest-progress" translate="no">{{ questCockpitContainer.progressSummary }}</span>
+          <span class="compact-quest-progress" translate="no">{{ questCockpitContainer.compactProgressSummary }}</span>
           <i class="pi pi-map-marker"></i>
         </button>
         <!-- Clearing the noob island: one tap sells all that is still there (ClearRegionService). -->

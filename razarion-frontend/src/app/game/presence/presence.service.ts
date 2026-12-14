@@ -20,20 +20,12 @@ export interface Cheer {
   bonus: number;
 }
 
-/** How many crossed from the noob island to the mainland today, shown to the players still on it. */
-export interface IslandGoal {
-  crossedToday: number;
-  goal: number;
-}
-
 export interface Presence {
   /** Everybody else with the game open - more than {@link players} lists once there are many. */
   count: number;
   players: OnlinePlayer[];
   /** Handed out once: the next poll does not repeat them. */
   cheers?: Cheer[];
-  /** Null for a player who has left the noob island. */
-  island?: IslandGoal | null;
   /** This player's own name, as the others see it over the units and in the chat. */
   me?: string | null;
 }
@@ -52,7 +44,6 @@ const POLL_MILLIS = 12000;
 })
 export class PresenceService {
   readonly presence = signal<Presence>({count: 0, players: []});
-  readonly island = signal<IslandGoal | null>(null);
   /** This player's own name - nothing else in the game shows it. */
   readonly me = signal<string | null>(null);
   private cheerListener: ((cheers: Cheer[]) => void) | null = null;
@@ -119,7 +110,6 @@ export class PresenceService {
     this.onlineBaseIds = ids;
     this.zone.run(() => {
       this.presence.set({count: presence?.count ?? 0, players});
-      this.island.set(presence?.island ?? null);
       this.me.set(presence?.me ?? null);
       const cheers = presence?.cheers ?? [];
       if (cheers.length > 0 && this.cheerListener) {

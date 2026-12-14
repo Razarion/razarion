@@ -681,7 +681,11 @@ function sailStep(input: DecisionInput, ship: TipItemState, selected: boolean): 
   }
   const region = input.region;
   if (region && region.inView) {
-    return {guidance: {kind: 'placeMarker'}, taskName: TipTaskName.SEND_MOVE_COMMAND, reason: TipStallReason.AWAIT_MOVE_CLICK};
+    // The spot of the region nearest to the ship, not the whole region: 486's is the water along the
+    // whole coast, 1.2 km of it, and a marker that long read as no target at all - "one does not know
+    // where the transporter is to go" (playtest 2026-12-13).
+    const reach = region.point ? {x: region.point.x, y: region.point.y, radius: SAIL_TARGET_RADIUS} : undefined;
+    return {guidance: {kind: 'placeMarker', reach}, taskName: TipTaskName.SEND_MOVE_COMMAND, reason: TipStallReason.AWAIT_MOVE_CLICK};
   }
   if (region && region.point) {
     return {
@@ -692,6 +696,9 @@ function sailStep(input: DecisionInput, ship: TipItemState, selected: boolean): 
   }
   return quiet(TipTaskName.SEND_MOVE_COMMAND, TipStallReason.WAITING);
 }
+
+/** SAIL: how much of the region around its point nearest the ship is marked as the place to tap. */
+const SAIL_TARGET_RADIUS = 20;
 
 // --- SELL -----------------------------------------------------------------------------------------
 

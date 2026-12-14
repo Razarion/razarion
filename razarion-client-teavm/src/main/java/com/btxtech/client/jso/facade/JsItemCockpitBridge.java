@@ -9,6 +9,7 @@ import com.btxtech.shared.gameengine.datatypes.config.ConditionTrigger;
 import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BaseItemType;
 import com.btxtech.shared.gameengine.datatypes.itemtype.ItemContainerType;
+import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
 import com.btxtech.shared.utils.CollectionUtils;
 import com.btxtech.uiservice.control.GameEngineControl;
 import com.btxtech.uiservice.control.GameUiControl;
@@ -30,8 +31,15 @@ import java.util.logging.Logger;
  */
 public class JsItemCockpitBridge {
     private static final Logger logger = Logger.getLogger(JsItemCockpitBridge.class.getName());
-    /** Around the middle of the picture: small enough to probe at once, on screen so the ground can be judged. */
+    /** Around the player's own building in the region: the next building of his base stands next to it. */
     private static final double BUILD_OPEN_SEARCH_RADIUS = 25.0;
+    /**
+     * The first building in the region, around the middle of the picture: wide enough to find
+     * ground clear of other bases on a crowded beach (every Phase 2 base of 13.12. stood within
+     * x 80-155, y 345-390), within BaseItemPlacer's limit of 100 x 100. Only the ground on screen
+     * can be judged, the rest is refused, so a wider circle only finds fewer spots, never wrong ones.
+     */
+    private static final double FIRST_BUILD_OPEN_SEARCH_RADIUS = 45.0;
 
     private static JSObject cockpitStateCallback;
     private static SyncBaseItemMonitor watchedContainerMonitor;
@@ -63,9 +71,23 @@ public class JsItemCockpitBridge {
                 }
                 DecimalPosition viewCenter = region != null ? baseItemUiService.getViewFieldCenter() : null;
                 if (viewCenter != null) {
+                    // The player's base stands together: radar and power plant of quest 396 next to
+                    // the factory of 395, not wherever the camera is. The first one opens away
+                    // from other players (phone playtest 2026-12-13, Hawk-36).
+                    // On land only: the Dockyard (386, 435, 501) goes on the water, where no base
+                    // grows around it, and keeps searching around the middle of the picture.
+                    boolean land = toBeBuild.getPhysicalAreaConfig() == null
+                            || toBeBuild.getPhysicalAreaConfig().getTerrainType() != TerrainType.WATER;
+                    DecimalPosition ownBuilding = land ? baseItemUiService.findNearestOwnBuilding(region, viewCenter) : null;
+                    PlaceConfig searchArea;
+                    if (ownBuilding != null) {
+                        searchArea = new PlaceConfig().position(ownBuilding).radius(BUILD_OPEN_SEARCH_RADIUS);
+                    } else {
+                        searchArea = new PlaceConfig().position(viewCenter).radius(land ? FIRST_BUILD_OPEN_SEARCH_RADIUS : BUILD_OPEN_SEARCH_RADIUS);
+                    }
                     config.openInAllowedArea(true)
                             .preferredArea(region)
-                            .openSearchArea(new PlaceConfig().position(viewCenter).radius(BUILD_OPEN_SEARCH_RADIUS));
+                            .openSearchArea(searchArea);
                 }
                 baseItemPlacerService.activate(config, true, (decimalPositions, rallyPoint) -> {
                     gameEngineControl.buildCmdIds(builderId, CollectionUtils.getFirst(decimalPositions), itemTypeId, rallyPoint);

@@ -147,7 +147,12 @@
   }
 
   /* A phone strip is narrow: a long name gives way before the numbers do. */
+  /* Never the one to give way: it is the only place a player learns the name the others see, and
+     as the first to shrink in a full strip (L13, Razarion, houses, power, online) it read "Hawk-…"
+     (playtest 2026-12-13). A call sign is at most 11 characters; 8em still caps a long chosen name.
+     The word "online" yields instead (.compact-status-online-label). */
   .compact-status-me {
+    flex: 0 0 auto;
     max-width: 8em;
     overflow: hidden;
     text-overflow: ellipsis;

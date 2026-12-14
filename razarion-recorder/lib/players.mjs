@@ -46,7 +46,8 @@ export class Players {
     const quest = this.quest(id);
     if (!quest) return `quest #${id}`;
     const what = quest.name?.trim() || questConditionText(quest.condition, this.world.names.baseItemTypes) || `#${id}`;
-    return `L${quest.levelNumber} ${what}`;
+    // Quests 491-501 carry their level in the name already ("L12 Kill 6"): no "L12 L12 Kill 6".
+    return /^L\d+\b/.test(what) ? what : `L${quest.levelNumber} ${what}`;
   }
 
   player(userId) {

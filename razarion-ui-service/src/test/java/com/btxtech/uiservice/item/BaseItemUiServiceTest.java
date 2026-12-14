@@ -1,6 +1,8 @@
 package com.btxtech.uiservice.item;
 
+import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.datatypes.UserContext;
+import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
 import com.btxtech.shared.dto.ColdGameUiContext;
 import com.btxtech.shared.dto.FallbackConfig;
 import com.btxtech.shared.gameengine.datatypes.Character;
@@ -246,6 +248,46 @@ public class BaseItemUiServiceTest extends DaggerUiBaseIntegrationTest {
         info.x = 500;
         baseItemUiService.updateSyncBaseItems(tick);
         Assert.assertFalse(renderer.getBabylonBaseItemMocks().get(0).isLeftContainer());
+    }
+
+    /**
+     * Where the next building of a build quest is searched: the player's own finished building in
+     * the region nearest to the picture's middle - not a unit, not one still going up, not one
+     * outside the region, not another base's (phone playtest 2026-12-13, Hawk-36).
+     */
+    @Test
+    public void findNearestOwnBuilding() {
+        ColdGameUiContext coldGameUiContext = FallbackConfig.coldGameUiControlConfig(null);
+        coldGameUiContext.setUserContext(new UserContext()
+                .userId("00001")
+                .unlockedItemLimit(Collections.emptyMap())
+                .levelId(1));
+        setupUiEnvironment(coldGameUiContext);
+        setupAlarmService();
+        createBase(coldGameUiContext.getUserContext().getUserId(), 21);
+        getTestUiServiceDagger().baseItemUiService().addBase(new PlayerBaseDto()
+                .name("Other")
+                .baseId(22)
+                .character(Character.HUMAN));
+
+        NativeSyncBaseItemTickInfo builder = tickInfo(1, 21, BUILDER_ITEM_TYPE_ID, 101, 100);
+        NativeSyncBaseItemTickInfo goingUp = tickInfo(2, 21, GENERATOR_ITEM_TYPE_ID, 102, 100);
+        goingUp.buildup = 0.5;
+        NativeSyncBaseItemTickInfo foreign = tickInfo(3, 22, FACTORY_ITEM_TYPE_ID, 103, 100);
+        NativeSyncBaseItemTickInfo outside = tickInfo(4, 21, FACTORY_ITEM_TYPE_ID, 400, 100);
+        NativeSyncBaseItemTickInfo far = tickInfo(5, 21, FACTORY_ITEM_TYPE_ID, 180, 100);
+        NativeSyncBaseItemTickInfo near = tickInfo(6, 21, GENERATOR_ITEM_TYPE_ID, 140, 100);
+
+        BaseItemUiService baseItemUiService = getTestUiServiceDagger().baseItemUiService();
+        baseItemUiService.updateSyncBaseItems(new NativeSyncBaseItemTickInfo[]{builder, goingUp, foreign, outside, far, near});
+
+        PlaceConfig region = new PlaceConfig().position(new DecimalPosition(150, 100)).radius(100.0);
+        DecimalPosition found = baseItemUiService.findNearestOwnBuilding(region, new DecimalPosition(100, 100));
+        Assert.assertNotNull(found);
+        Assert.assertEquals(140, found.getX(), 0.0001);
+
+        Assert.assertNull(baseItemUiService.findNearestOwnBuilding(
+                new PlaceConfig().position(new DecimalPosition(100, 100)).radius(10.0), new DecimalPosition(100, 100)));
     }
 
     private NativeSyncBaseItemTickInfo tickInfo(int id, int baseId, int itemTypeId, double x, double y) {

@@ -689,6 +689,38 @@ public class BaseItemUiService {
         return false;
     }
 
+    /**
+     * The player's own finished building inside the region nearest to `from`, or null - where the
+     * next building of a build quest goes, so that the player's base stands together. Phase 2 (395
+     * factory, 396 radar and power plant) counts the whole Bridgehead, and the placer searched
+     * around the middle of the picture wherever the camera was (phone playtest 2026-12-13, Hawk-36).
+     * The same choice as the build tip's camera anchor (tip-guide.ts buildingAnchor).
+     */
+    public DecimalPosition findNearestOwnBuilding(PlaceConfig region, DecimalPosition from) {
+        DecimalPosition best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (NativeSyncBaseItemTickInfo info : nativeSyncBaseItemTickInfos) {
+            if (info.contained || info.buildup < 1.0 || !isMyOwnProperty(info)) {
+                continue;
+            }
+            BaseItemType baseItemType = itemTypeService.getBaseItemType(info.itemTypeId);
+            if (baseItemType == null || baseItemType.getPhysicalAreaConfig() == null
+                    || baseItemType.getPhysicalAreaConfig().fulfilledMovable()) {
+                continue;
+            }
+            DecimalPosition position = new DecimalPosition(info.x, info.y);
+            if (region != null && !region.checkInside(position)) {
+                continue;
+            }
+            double distance = position.getDistance(from);
+            if (distance < bestDistance) {
+                best = position;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
     public boolean hasItemsInRangeInViewField(Collection<DecimalPosition> positions, double radius) {
         for (NativeSyncBaseItemTickInfo nativeSyncBaseItemTickInfo : nativeSyncBaseItemTickInfos) {
             if (nativeSyncBaseItemTickInfo.contained) {

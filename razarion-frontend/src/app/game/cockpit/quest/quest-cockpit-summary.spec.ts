@@ -1,0 +1,36 @@
+import {QuestCockpitComponent} from './quest-cockpit.component';
+
+/**
+ * The phone's quest strip: a quest with several item types was cut off after the first one
+ * (playtest 2026-12-13, quest 396 Radar + Power Plant).
+ */
+describe('QuestCockpitComponent compactProgressSummary', () => {
+  let cockpit: any;
+
+  beforeEach(() => {
+    cockpit = Object.create(QuestCockpitComponent.prototype);
+    cockpit.timeRow = undefined;
+  });
+
+  it('keeps the full text of a single row', () => {
+    cockpit.progressRows = [{text: 'Viper built 3 of 9', done: false, actual: 3, target: 9, name: 'Viper'}];
+    expect(cockpit.compactProgressSummary).toBe('Viper built 3 of 9');
+  });
+
+  it('says each item type by name and count when there are several', () => {
+    cockpit.progressRows = [
+      {text: 'Radar built 1 of 1', done: true, actual: 1, target: 1, name: 'Radar'},
+      {text: 'Power Plant built 0 of 1', done: false, actual: 0, target: 1, name: 'Power Plant'}
+    ];
+    expect(cockpit.compactProgressSummary).toBe('✓ Radar · Power Plant 0/1');
+  });
+
+  it('keeps the time row and rows without a type name', () => {
+    cockpit.progressRows = [
+      {text: 'Harvest 10 of 50', done: false, actual: 10, target: 50},
+      {text: 'Radar built 0 of 1', done: false, actual: 0, target: 1, name: 'Radar'}
+    ];
+    cockpit.timeRow = '2:00 left';
+    expect(cockpit.compactProgressSummary).toBe('Harvest 10 of 50 · Radar 0/1 · 2:00 left');
+  });
+});

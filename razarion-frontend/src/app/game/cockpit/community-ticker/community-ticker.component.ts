@@ -1,10 +1,10 @@
-import {ChangeDetectionStrategy, Component, NgZone, OnDestroy, OnInit, Signal, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, NgZone, OnDestroy, OnInit, signal} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {firstValueFrom} from 'rxjs';
 import {CommunityTickerControllerClient, CommunityTickerEntry} from '../../../generated/razarion-share';
 import {TypescriptGenerator} from '../../../backend/typescript-generator';
 import {tickerAge, tickerText} from './community-ticker-text';
-import {Cheer, IslandGoal, PresenceService} from '../../presence/presence.service';
+import {Cheer, PresenceService} from '../../presence/presence.service';
 import {FirstInteractionTrackerService} from '../../tracking/first-interaction-tracker.service';
 import {EmoteId, emoteGlyph} from '../../emote/emote.service';
 
@@ -48,8 +48,7 @@ export function cheerText(cheer: Cheer): string {
  * somebody who got on. It greets that player wherever the two are (CheerService on the server) -
  * the signs over units reach only who has the unit in view, and the newcomers are seldom that close
  * (2026-11-25..27: 60 signs, one ever seen outside the operator's visits). Greetings for this player
- * come with the presence poll and show here, with one tap to answer. Above the lines, the players
- * still on the noob island see the island goal: how many reached the mainland today.
+ * come with the presence poll and show here, with one tap to answer.
  * <p>
  * Timers run outside Angular and the state is in signals: change detection over the whole cockpit
  * cost 40 % of a phone's main thread once (2026-10-12), and this ticks forever.
@@ -75,7 +74,6 @@ export class CommunityTickerComponent implements OnInit, OnDestroy {
   private static readonly FIRST_BACKLOG_MAX_AGE_MS = 6 * 3_600_000;
   readonly lines = signal<TickerLine[]>([]);
   readonly cheers = signal<CheerLine[]>([]);
-  readonly island: Signal<IslandGoal | null>;
   private readonly client: CommunityTickerControllerClient;
   private readonly queue: CommunityTickerEntry[] = [];
   private readonly timers: ReturnType<typeof setTimeout>[] = [];
@@ -85,14 +83,12 @@ export class CommunityTickerComponent implements OnInit, OnDestroy {
   private firstPoll = true;
   private destroyed = false;
   private nextCheerKey = 1;
-  private islandReported = false;
 
   constructor(private httpClient: HttpClient,
               private zone: NgZone,
               private presenceService: PresenceService,
               private tracker: FirstInteractionTrackerService) {
     this.client = new CommunityTickerControllerClient(TypescriptGenerator.generateHttpClientAdapter(httpClient));
-    this.island = presenceService.island;
   }
 
   ngOnInit(): void {
@@ -113,20 +109,6 @@ export class CommunityTickerComponent implements OnInit, OnDestroy {
       clearInterval(this.showTimer);
     }
     this.timers.forEach(timer => clearTimeout(timer));
-  }
-
-  /** The island goal's bar, 0..100. */
-  islandPercent(goal: IslandGoal): number {
-    return Math.min(100, Math.round(100 * goal.crossedToday / Math.max(1, goal.goal)));
-  }
-
-  /** Reported once, the first time the goal is on screen. */
-  islandShown(): boolean {
-    if (!this.islandReported) {
-      this.islandReported = true;
-      this.tracker.report('ISLAND_GOAL_SHOWN');
-    }
-    return true;
   }
 
   glyph(emote: string): string {
