@@ -80,6 +80,14 @@ public class SyncBaseItem extends SyncItem {
     private double spawnProgress;
     private SyncBoxItem syncBoxItemToPick;
     private SyncBaseItem targetContainer;
+    /**
+     * How often the way to targetContainer was planned again since the load order, see putInContainer().
+     * MASTER only, not serialized.
+     */
+    private int loadReplans;
+    static final int MAX_LOAD_REPLANS = 2;
+    /** The MASTER changed this item outside a command, the next tick syncs it (BaseItemService.tick). */
+    private boolean syncRequested;
     private SyncBaseItem containedIn;
 
     @Inject
@@ -483,6 +491,7 @@ public class SyncBaseItem extends SyncItem {
             throw new IllegalArgumentException("Can not contain oneself: " + this);
         }
         targetContainer = syncItemContainerService.getSyncBaseItemSave(loadContainerCommand.getItemContainer());
+        loadReplans = 0;
         ((SyncPhysicalMovable) getAbstractSyncPhysical()).setPath(loadContainerCommand.getSimplePath());
         logContainer("load ordered", targetContainer);
     }
@@ -694,9 +703,33 @@ public class SyncBaseItem extends SyncItem {
             logContainer("loaded", container);
             stop(true);
             return false;
-        } else {
+        }
+        if (getAbstractSyncPhysical().hasDestination()) {
             return true;
         }
+        // At the end of the way, or the movement layer gave up, and still out of range. This stood
+        // there for good: the load stayed active, the unit did nothing until the player ordered again.
+        // PROD 13.12.2026 (Hawk-36, quest 498): a Badger sent 980 m to a transporter got a way short of
+        // it (the search gave up, [SlowPath] 2.8 s shortOfDestination=true), stopped on the way and was
+        // ordered twice more by hand. Like an attack (SyncWeapon) the server plans again from where the
+        // unit stands, a few times per order; the client waits for its way or its give-up.
+        if (baseItemService.getGameEngineMode() != GameEngineMode.MASTER) {
+            return true;
+        }
+        if (loadReplans >= MAX_LOAD_REPLANS || !commandService.replanLoadContainer(this, targetContainer)) {
+            return false; // the caller stops the item, stop() logs "load given up"
+        }
+        loadReplans++;
+        syncRequested = true;
+        logContainer("load replanned", targetContainer);
+        return true;
+    }
+
+    /** True once after the MASTER changed this item outside a command. */
+    public boolean consumeSyncRequest() {
+        boolean requested = syncRequested;
+        syncRequested = false;
+        return requested;
     }
 
     /**

@@ -96,6 +96,8 @@ public final class StaleTickInfoPredictor {
         SyncPhysicalAreaInfo result = new SyncPhysicalAreaInfo();
         result.setPosition(predicted);
         result.setWayPositions(nextIndex > 0 ? new ArrayList<>(wayPositions.subList(nextIndex, wayPositions.size())) : wayPositions);
+        // Counted down once a tick on the server as well (SyncPhysicalMovable.finalization)
+        result.setPlantPassageTicks((int) Math.max(0, serverInfo.getPlantPassageTicks() - ticksAhead));
         if (Double.isNaN(heading)) {
             result.setAngle(serverInfo.getAngle());
             result.setVelocity(velocity);

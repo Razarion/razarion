@@ -99,7 +99,8 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
     private boolean destinationUnreachable;
     /**
      * Ticks left in which ORCA lets this unit through small terrain objects (plants), see
-     * {@link #openPlantPassage()}. MASTER only and not serialized, like {@link #stuckDetector}.
+     * {@link #openPlantPassage()}. Opened on the MASTER only, but synchronized and counted down on
+     * both sides: ORCA is the one place where it acts, and ORCA runs in the worker too.
      */
     private int plantPassageTicks;
 
@@ -324,9 +325,6 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
      * @return true when a replan is due (crowded + no progress for STUCK_TICK_THRESHOLD ticks).
      */
     public boolean detectStuck() {
-        if (plantPassageTicks > 0) {
-            plantPassageTicks--;
-        }
         boolean madeProgress = oldPosition != null
                 && oldPosition.getDistance(getPosition()) >= STUCK_PROGRESS_DISTANCE;
         return stuckDetector.onTick(path != null, crowded, madeProgress);
@@ -431,6 +429,7 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
         super.synchronize(syncPhysicalAreaInfo);
         velocity = syncPhysicalAreaInfo.getVelocity();
         desiredMoveAngle = syncPhysicalAreaInfo.getDesiredMoveAngle();
+        plantPassageTicks = syncPhysicalAreaInfo.getPlantPassageTicks();
         if (syncPhysicalAreaInfo.getWayPositions() != null) {
             Path path = instancePath.get();
             path.synchronize(syncPhysicalAreaInfo);
@@ -452,6 +451,7 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
         SyncPhysicalAreaInfo syncPhysicalAreaInfo = super.getSyncPhysicalAreaInfo();
         syncPhysicalAreaInfo.setVelocity(velocity);
         syncPhysicalAreaInfo.setDesiredMoveAngle(desiredMoveAngle);
+        syncPhysicalAreaInfo.setPlantPassageTicks(plantPassageTicks);
         if (path != null) {
             path.fillSyncPhysicalAreaInfo(syncPhysicalAreaInfo);
         }
@@ -475,6 +475,11 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
     }
 
     public void finalization() {
+        // Counted down here, in the part of the tick master and worker both run (it used to be in the
+        // MASTER-only detectStuck, and the worker never knew about the passage)
+        if (plantPassageTicks > 0) {
+            plantPassageTicks--;
+        }
         // Fix angle - rotate towards desired move direction
         if (path != null) {
             double deltaAngle = MathHelper.negateAngle(desiredMoveAngle - getAngle());

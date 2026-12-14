@@ -23,8 +23,18 @@ public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
     private DaggerMasterBaseTest weldMasterBaseTest;
 
     public void connectToMaster(UserContext userContext, DaggerMasterBaseTest weldMasterBaseTest) {
+        connectToMaster(userContext, weldMasterBaseTest, terrain -> {
+        });
+    }
+
+    /**
+     * @param terrainSetup gives the slave the terrain the master has beyond the height map, terrain
+     *                     objects for instance - the browser worker gets them from the server too
+     */
+    public void connectToMaster(UserContext userContext, DaggerMasterBaseTest weldMasterBaseTest, java.util.function.Consumer<com.btxtech.shared.mock.TestNativeTerrainShapeAccess> terrainSetup) {
         this.weldMasterBaseTest = weldMasterBaseTest;
         setupEnvironment(weldMasterBaseTest.getStaticGameConfig(), weldMasterBaseTest.getPlanetConfig());
+        terrainSetup.accept(getTestNativeTerrainShapeAccess());
         getPlanetService().initialise(getPlanetConfig(), GameEngineMode.SLAVE, null, null, () -> {
             getPlanetService().start();
         }, null);

@@ -975,7 +975,7 @@ public class BaseItemService {
                             } catch (Throwable t) {
                                 logger.log(Level.WARNING, "Error during deactivation of active item: " + activeItem, t);
                             }
-                        } else if (master && isMovingSyncDue(activeItem)) {
+                        } else if (master && (activeItem.consumeSyncRequest() | isMovingSyncDue(activeItem))) {
                             syncService.notifySendSyncBaseItem(activeItem);
                         }
                     } catch (Throwable t) {

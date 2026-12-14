@@ -78,13 +78,18 @@ public class CommandService {
      * slope, A* "bestFitNode == null"). Every failure is logged with its unit.
      */
     public void move(IdsDto syncBaseItemIds, DecimalPosition destination) {
-        for (int syncBaseItemId : syncBaseItemIds.getIds()) {
-            try {
-                SyncBaseItem syncBaseItem = syncItemContainerService.getSyncBaseItemSave(syncBaseItemId);
-                move(syncBaseItem, destination);
-            } catch (Throwable t) {
-                logger.log(Level.SEVERE, "CommandService.move() failed for item " + syncBaseItemId + " destination=" + destination, t);
+        pathingService.beginGroupOrder();
+        try {
+            for (int syncBaseItemId : syncBaseItemIds.getIds()) {
+                try {
+                    SyncBaseItem syncBaseItem = syncItemContainerService.getSyncBaseItemSave(syncBaseItemId);
+                    move(syncBaseItem, destination);
+                } catch (Throwable t) {
+                    logger.log(Level.SEVERE, "CommandService.move() failed for item " + syncBaseItemId + " destination=" + destination, t);
+                }
             }
+        } finally {
+            pathingService.endGroupOrder();
         }
     }
 
@@ -173,13 +178,18 @@ public class CommandService {
 
     public void finalizeBuild(IdsDto builderIds, int buildingId) {
         SyncBaseItem building = syncItemContainerService.getSyncBaseItemSave(buildingId);
-        for (int builderId : builderIds.getIds()) {
-            try {
-                SyncBaseItem builder = syncItemContainerService.getSyncBaseItemSave(builderId);
-                finalizeBuild(builder, building);
-            } catch (Throwable t) {
-                logGroupCommandFailure("finalizeBuild", builderId, buildingId, t);
+        pathingService.beginGroupOrder();
+        try {
+            for (int builderId : builderIds.getIds()) {
+                try {
+                    SyncBaseItem builder = syncItemContainerService.getSyncBaseItemSave(builderId);
+                    finalizeBuild(builder, building);
+                } catch (Throwable t) {
+                    logGroupCommandFailure("finalizeBuild", builderId, buildingId, t);
+                }
             }
+        } finally {
+            pathingService.endGroupOrder();
         }
     }
 
@@ -209,13 +219,18 @@ public class CommandService {
 
     public void harvest(IdsDto harvesterIds, int resourceId) {
         SyncResourceItem resource = resourceService.getSyncResourceItem(resourceId);
-        for (int harvesterId : harvesterIds.getIds()) {
-            try {
-                SyncBaseItem harvester = syncItemContainerService.getSyncBaseItemSave(harvesterId);
-                harvest(harvester, resource);
-            } catch (Throwable t) {
-                logGroupCommandFailure("harvest", harvesterId, resourceId, t);
+        pathingService.beginGroupOrder();
+        try {
+            for (int harvesterId : harvesterIds.getIds()) {
+                try {
+                    SyncBaseItem harvester = syncItemContainerService.getSyncBaseItemSave(harvesterId);
+                    harvest(harvester, resource);
+                } catch (Throwable t) {
+                    logGroupCommandFailure("harvest", harvesterId, resourceId, t);
+                }
             }
+        } finally {
+            pathingService.endGroupOrder();
         }
     }
 
@@ -242,13 +257,18 @@ public class CommandService {
      */
     public void attack(IdsDto attackerIds, int targetId) {
         SyncBaseItem target = syncItemContainerService.getSyncBaseItemSave(targetId);
-        for (int attackerId : attackerIds.getIds()) {
-            try {
-                SyncBaseItem attacker = syncItemContainerService.getSyncBaseItemSave(attackerId);
-                attack(attacker, target, attacker.getAbstractSyncPhysical().canMove());
-            } catch (Throwable t) {
-                logGroupCommandFailure("attack", attackerId, targetId, t);
+        pathingService.beginGroupOrder();
+        try {
+            for (int attackerId : attackerIds.getIds()) {
+                try {
+                    SyncBaseItem attacker = syncItemContainerService.getSyncBaseItemSave(attackerId);
+                    attack(attacker, target, attacker.getAbstractSyncPhysical().canMove());
+                } catch (Throwable t) {
+                    logGroupCommandFailure("attack", attackerId, targetId, t);
+                }
             }
+        } finally {
+            pathingService.endGroupOrder();
         }
     }
 
@@ -279,13 +299,18 @@ public class CommandService {
 
     public void pickupBox(IdsDto pickerIds, int boxId) {
         SyncBoxItem box = boxService.getSyncBoxItem(boxId);
-        for (int pickerId : pickerIds.getIds()) {
-            try {
-                SyncBaseItem picker = syncItemContainerService.getSyncBaseItemSave(pickerId);
-                pickupBox(picker, box);
-            } catch (Throwable t) {
-                logGroupCommandFailure("pickupBox", pickerId, boxId, t);
+        pathingService.beginGroupOrder();
+        try {
+            for (int pickerId : pickerIds.getIds()) {
+                try {
+                    SyncBaseItem picker = syncItemContainerService.getSyncBaseItemSave(pickerId);
+                    pickupBox(picker, box);
+                } catch (Throwable t) {
+                    logGroupCommandFailure("pickupBox", pickerId, boxId, t);
+                }
             }
+        } finally {
+            pathingService.endGroupOrder();
         }
     }
 
@@ -305,13 +330,18 @@ public class CommandService {
 
     public void loadContainer(IdsDto containedIds, int containerId) {
         SyncBaseItem container = syncItemContainerService.getSyncBaseItemSave(containerId);
-        for (int containedId : containedIds.getIds()) {
-            try {
-                SyncBaseItem contained = syncItemContainerService.getSyncBaseItemSave(containedId);
-                loadContainer(contained, container);
-            } catch (Throwable t) {
-                logGroupCommandFailure("loadContainer", containedId, containerId, t);
+        pathingService.beginGroupOrder();
+        try {
+            for (int containedId : containedIds.getIds()) {
+                try {
+                    SyncBaseItem contained = syncItemContainerService.getSyncBaseItemSave(containedId);
+                    loadContainer(contained, container);
+                } catch (Throwable t) {
+                    logGroupCommandFailure("loadContainer", containedId, containerId, t);
+                }
             }
+        } finally {
+            pathingService.endGroupOrder();
         }
     }
 
@@ -336,6 +366,19 @@ public class CommandService {
         loadContainerCommand.setItemContainer(container.getId());
         loadContainerCommand.updateTimeStamp();
         executeCommand(loadContainerCommand);
+    }
+
+    /**
+     * MASTER only: a fresh way to the container for a unit that is to be loaded but stands out of range at
+     * the end of its way (SyncBaseItem.putInContainer). False if there is none.
+     */
+    public boolean replanLoadContainer(SyncBaseItem contained, SyncBaseItem container) {
+        SimplePath path = pathingService.setupPathToDestination(contained, container.getBaseItemType().getItemContainerType().getRange(), container);
+        if (!path.isDestinationReachable() || path.getWayPositions() == null || path.getWayPositions().isEmpty()) {
+            return false;
+        }
+        contained.getSyncPhysicalMovable().setPath(path);
+        return true;
     }
 
     public void unloadContainer(int container, DecimalPosition unloadPos) {

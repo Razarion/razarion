@@ -76,6 +76,20 @@ describe('SelectionShortcutsService selectAll', () => {
     expect(byId).toEqual([[1, 2, 3]]);
   });
 
+  // Hawk-36 (phone, 2026-12-13): Vipers on land and Hydras on a lake 900 m away. The camera went to
+  // the middle of all of them, empty ground between the two groups.
+  it('takes the camera to the biggest group, not to the empty middle between groups', () => {
+    vipers.push({id: 4, itemTypeId: 7, x: 900, y: 940}, {id: 5, itemTypeId: 7, x: 910, y: 950});
+    try {
+      rendered = [];
+      service.selectAll('attack');
+      expect(centers).toEqual([{x: 30, y: 40}]);
+      expect(byId).toEqual([[1, 2, 3, 4, 5]]);
+    } finally {
+      vipers.splice(3, 2);
+    }
+  });
+
   it('hands the selection the living own units, so a dead one can be dropped', () => {
     rendered = [1];
     service.selectAll('attack');

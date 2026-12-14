@@ -51,6 +51,12 @@ public class PathingService {
     private final TerrainService terrainService;
     private final PassabilityGrid passabilityGrid;
     private final PathingServiceTracker pathingServiceTracker = new PathingServiceTracker();
+    /** A unit this close to the start of a way planned for the same order may join that way. */
+    static final double GROUP_JOIN_RADIUS = 30;
+    /** How far ahead of the joining unit its way meets the planned one. */
+    static final double GROUP_JOIN_AHEAD = 15;
+    /** The ways planned for the current group order, see beginGroupOrder(); null outside one. */
+    private List<GroupPath> groupPaths;
 
     @Inject
     public PathingService(TerrainService terrainService, SyncItemContainerServiceImpl syncItemContainerService, PassabilityGrid passabilityGrid) {
@@ -134,7 +140,97 @@ public class PathingService {
                 totalRangeOtherTerrain);
     }
 
+    /**
+     * Starts the planning of one order for a whole group (CommandService, the IdsDto variants). Until
+     * {@link #endGroupOrder()} a unit standing near one whose way is planned already does not search the
+     * whole way again: it searches only to a way point of that way ahead of it and takes the rest over.
+     * <p>
+     * The client plans the way of every unit of an order (the server takes the ways from the commands),
+     * in the worker, one unit after the other. A long way on the phone took 3-4 s a unit there, and the
+     * worker stood still for all of them: PROD 13.12.2026, Hawk-36 sent 9 Vipers to a Badger 530 m away,
+     * the worker searched for 33 s ([SlowPath] 3.1-4.1 s each), then once more for 9 Vipers - its world
+     * stood 40 s behind the server, the Vipers died at the Badger while the player still saw them far
+     * away, and vanished.
+     */
+    public void beginGroupOrder() {
+        groupPaths = new ArrayList<>();
+    }
+
+    public void endGroupOrder() {
+        groupPaths = null;
+    }
+
     public SimplePath setupPathToDestination(DecimalPosition position, double radius, TerrainType terrainType, TerrainType targetTerrainType, DecimalPosition destination, double totalRangeOtherTerrain) {
+        if (groupPaths != null) {
+            SimplePath joined = joinGroupPath(position, radius, terrainType, targetTerrainType, destination, totalRangeOtherTerrain);
+            if (joined != null) {
+                return joined;
+            }
+        }
+        SimplePath path = searchPath(position, radius, terrainType, targetTerrainType, destination, totalRangeOtherTerrain);
+        if (groupPaths != null && path.isDestinationReachable() && path.getWayPositions() != null && !path.getWayPositions().isEmpty()) {
+            groupPaths.add(new GroupPath(position, radius, terrainType, targetTerrainType, destination, totalRangeOtherTerrain, path));
+        }
+        return path;
+    }
+
+    /**
+     * The way of a unit next to one whose way is planned already: its own search to a way point of that
+     * way GROUP_JOIN_AHEAD ahead of it, then the rest of that way. Null if there is no such way.
+     */
+    private SimplePath joinGroupPath(DecimalPosition position, double radius, TerrainType terrainType, TerrainType targetTerrainType, DecimalPosition destination, double totalRangeOtherTerrain) {
+        for (GroupPath group : groupPaths) {
+            if (!group.matches(radius, terrainType, targetTerrainType, destination, totalRangeOtherTerrain)
+                    || group.start.getDistance(position) > GROUP_JOIN_RADIUS) {
+                continue;
+            }
+            List<DecimalPosition> way = group.path.getWayPositions();
+            // The way point nearest to the unit, in the first part of the way
+            int nearest = -1;
+            double nearestDistance = Double.MAX_VALUE;
+            double length = 0;
+            DecimalPosition last = group.start;
+            for (int i = 0; i < way.size() && length <= 3 * GROUP_JOIN_RADIUS; i++) {
+                length += last.getDistance(way.get(i));
+                last = way.get(i);
+                double distance = way.get(i).getDistance(position);
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nearest = i;
+                }
+            }
+            // From there, the first one far enough ahead. Never the last: there the destination finding
+            // of the leader's own search decided, and the rest of the way is short anyway.
+            int join = -1;
+            for (int i = Math.max(nearest, 0); i < way.size() - 1; i++) {
+                if (way.get(i).getDistance(position) >= GROUP_JOIN_AHEAD) {
+                    join = i;
+                    break;
+                }
+            }
+            if (join < 0) {
+                continue;
+            }
+            SimplePath lead;
+            try {
+                lead = searchPath(position, radius, terrainType, terrainType, way.get(join), 0);
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (!lead.isDestinationReachable() || lead.isShortOfDestination() || lead.getWayPositions() == null) {
+                continue;
+            }
+            List<DecimalPosition> joined = new ArrayList<>(lead.getWayPositions());
+            joined.addAll(way.subList(join + 1, way.size()));
+            SimplePath path = new SimplePath();
+            path.setWayPositions(joined);
+            path.setShortOfDestination(group.path.isShortOfDestination());
+            return path;
+        }
+        return null;
+    }
+
+    private SimplePath searchPath(DecimalPosition position, double radius, TerrainType terrainType, TerrainType targetTerrainType, DecimalPosition destination, double totalRangeOtherTerrain) {
         double correctedRadius = PassabilityGrid.bucketRadius(radius + RADIUS_GROW);
         SimplePath path = new SimplePath();
         List<DecimalPosition> positions = new ArrayList<>();
@@ -521,8 +617,32 @@ public class PathingService {
             syncBaseItem.getSyncPhysicalMovable().finalization();
         });
     }
+
+    private static class GroupPath {
+        private final DecimalPosition start;
+        private final double radius;
+        private final TerrainType terrainType;
+        private final TerrainType targetTerrainType;
+        private final DecimalPosition destination;
+        private final double totalRangeOtherTerrain;
+        private final SimplePath path;
+
+        GroupPath(DecimalPosition start, double radius, TerrainType terrainType, TerrainType targetTerrainType, DecimalPosition destination, double totalRangeOtherTerrain, SimplePath path) {
+            this.start = start;
+            this.radius = radius;
+            this.terrainType = terrainType;
+            this.targetTerrainType = targetTerrainType;
+            this.destination = destination;
+            this.totalRangeOtherTerrain = totalRangeOtherTerrain;
+            this.path = path;
+        }
+
+        boolean matches(double radius, TerrainType terrainType, TerrainType targetTerrainType, DecimalPosition destination, double totalRangeOtherTerrain) {
+            return this.radius == radius
+                    && this.terrainType == terrainType
+                    && this.targetTerrainType == targetTerrainType
+                    && this.destination.equals(destination)
+                    && this.totalRangeOtherTerrain == totalRangeOtherTerrain;
+        }
+    }
 }
-
-
-
-

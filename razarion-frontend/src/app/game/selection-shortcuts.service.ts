@@ -4,6 +4,7 @@ import {BabylonRenderServiceAccessImpl} from './renderer/babylon-render-service-
 import {SelectionService} from './selection.service';
 import {GwtAngularService} from '../gwtangular/GwtAngularService';
 import {FirstInteractionTrackerService} from './tracking/first-interaction-tracker.service';
+import {groupCenter} from './order-follow.service';
 
 // 'other' is the catch-all: every own item not covered by the typed groups above (buildings and any
 // unit without a builder/factory/harvester role or a weapon), so the navigation can still reach them.
@@ -78,6 +79,8 @@ export class SelectionShortcutsService {
   private cachedCounts: Record<SelectionShortcutCategory, number> | null = null;
   private cachedCountsAt = 0;
   private static readonly COUNT_CACHE_MILLIS = 100;
+  /** Units this close together count as one group for the camera of selectAll(). */
+  private static readonly SELECT_ALL_GROUP_RADIUS = 60;
 
   constructor(
     private rendererService: BabylonRenderServiceAccessImpl,
@@ -225,9 +228,10 @@ export class SelectionShortcutsService {
       this.selectionService.selectOwnItems(found);
       return;
     }
-    const x = entries.reduce((sum, entry) => sum + entry.x, 0) / entries.length;
-    const y = entries.reduce((sum, entry) => sum + entry.y, 0) / entries.length;
-    this.rendererService.setViewFieldCenter(x, y);
+    // The biggest group, not the middle of all: with Vipers on land and Hydras on a lake 900 m away the
+    // middle was empty ground between them, and the camera went there (Hawk-36, phone, 2026-12-13).
+    const center = groupCenter(entries, null, null, SelectionShortcutsService.SELECT_ALL_GROUP_RADIUS)!.center;
+    this.rendererService.setViewFieldCenter(center.x, center.y);
     const unrendered = this.unrenderedUnits(entries, found.map(item => item.getId()));
     if (unrendered.length === 0 && found.length === 0) {
       return;

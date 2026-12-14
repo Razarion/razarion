@@ -1359,6 +1359,16 @@ public final class TeaVMWorkerMarshaller {
         if (!JsUtils.isNullOrUndefined(wayPositionsArr)) {
             info.setWayPositions(convertDecimalPositionList(wayPositionsArr));
         }
+        // Both were dropped here: the worker set every synced unit's desired move angle to 0 and never
+        // learned of a plant passage the server had opened (see SyncPhysicalAreaInfo.plantPassageTicks)
+        Double desiredMoveAngle = obj.getNullableDouble("desiredMoveAngle");
+        if (desiredMoveAngle != null) {
+            info.setDesiredMoveAngle(desiredMoveAngle);
+        }
+        Integer plantPassageTicks = obj.getNullableInt("plantPassageTicks");
+        if (plantPassageTicks != null) {
+            info.setPlantPassageTicks(plantPassageTicks);
+        }
         return info;
     }
 

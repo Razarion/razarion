@@ -36,6 +36,14 @@ class AStarOpenList {
         }
     }
 
+    /** Changes the order key of every node in the list. */
+    public void rekey(java.util.function.Consumer<AStarNode> update) {
+        java.util.List<AStarNode> nodes = new java.util.ArrayList<>(sortedList);
+        sortedList.clear();
+        nodes.forEach(update);
+        sortedList.addAll(nodes);
+    }
+
     public boolean isEmpty() {
         return sortedList.isEmpty();
     }

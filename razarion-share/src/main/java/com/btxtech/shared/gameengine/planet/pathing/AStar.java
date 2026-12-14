@@ -27,6 +27,21 @@ public class AStar {
     private boolean pathFound;
     private double smallestHeuristic = Double.MAX_VALUE;
     private AStarNode bestFitNode;
+    /**
+     * After this many closed nodes the search stops looking for the shortest way and takes a good one: the
+     * estimate counts GREEDY_WEIGHT times, the way is at most GREEDY_WEIGHT times as long as the shortest one (it
+     * was as long in every case measured, the way points are smoothed by sight anyway).
+     * <p>
+     * A way around a lake or a cliff made A* close everything in front of it: 100 000 nodes and more, and
+     * the search gave up short of the target. In the browser worker on a phone that took 3-4 s a unit
+     * ([SlowPath] PROD 13.12.2026, 9 Vipers 530 m to a Badger, shortOfDestination=true). Around a 560 m
+     * wall in a test 78 319 nodes before, 16 467 after, the same 590 m way (LongDetourSearchTest).
+     * Short ways close far fewer nodes than this and stay exact. Same code on server and worker, and the
+     * way travels with the command: no desync.
+     */
+    static final int GREEDY_AFTER = 10000;
+    static final double GREEDY_WEIGHT = 2.0;
+    private double heuristicWeight = 1;
 
     public AStar(PathingNodeWrapper startNode, PathingNodeWrapper destinationNode, AStarContext aStarContext) {
         this.startNode = startNode;
@@ -51,6 +66,10 @@ public class AStar {
                         + " destinationTile=" + destinationNode.getPathingNodeWrapper()
                         + " bestFitNode=" + (bestFitNode != null ? bestFitNode.getPathingNodeWrapper() : "null"));
                 return;
+            }
+            if (heuristicWeight == 1 && closedList.size() >= GREEDY_AFTER) {
+                heuristicWeight = GREEDY_WEIGHT;
+                openList.rekey(node -> node.setF(node.getG() + heuristicWeight * manhattan(node.getPathingNodeWrapper(), destinationNode.getPathingNodeWrapper())));
             }
             AStarNode current = openList.removeFirst();
             if (current.equals(destinationNode)) {
@@ -122,7 +141,7 @@ public class AStar {
                 // ([SlowPath], 24.10.2026). Among the many staircases of the same length the one
                 // closest to the straight line goes first, which keeps the path on the diagonal
                 // instead of turning it into an L.
-                successor.setF(tentativeG + manhattan(successorTilePosition, destinationNode.getPathingNodeWrapper()));
+                successor.setF(tentativeG + heuristicWeight * manhattan(successorTilePosition, destinationNode.getPathingNodeWrapper()));
                 successor.setTieBreak(heuristic);
                 openList.add(successor);
                 if (smallestHeuristic > heuristic) {
