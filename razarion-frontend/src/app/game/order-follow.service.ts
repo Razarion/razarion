@@ -497,25 +497,25 @@ const GROUP_RADIUS = 20;
  * GROUP_RADIUS, of those the nearest to the target (null: none), then the lowest id. The anchor stays
  * while it lives, so the camera does not hop between two groups of the same size as they move.
  * Returns null without units, else the centre and the anchor to pass in next time (null while the
- * units stand together). The radius is GROUP_RADIUS unless a caller wants coarser groups.
+ * units stand together).
  */
 export function groupCenter(units: { id: number, x: number, y: number }[], anchorId: number | null,
-                            target: Point | null, radius: number = GROUP_RADIUS): { center: Point, anchorId: number | null } | null {
+                            target: Point | null): { center: Point, anchorId: number | null } | null {
   if (units.length === 0) {
     return null;
   }
   const all = centre(units);
-  if (units.every(unit => distance(unit, all) <= radius)) {
+  if (units.every(unit => distance(unit, all) <= GROUP_RADIUS)) {
     return {center: all, anchorId: null};
   }
   let anchor = anchorId !== null ? units.find(unit => unit.id === anchorId) : undefined;
   if (!anchor) {
-    const neighbours = (unit: Point) => units.filter(other => distance(unit, other) <= radius).length;
+    const neighbours = (unit: Point) => units.filter(other => distance(unit, other) <= GROUP_RADIUS).length;
     const toTarget = (unit: Point) => target ? distance(unit, target) : 0;
     anchor = [...units].sort((a, b) => neighbours(b) - neighbours(a) || toTarget(a) - toTarget(b) || a.id - b.id)[0];
   }
   const around = anchor;
-  return {center: centre(units.filter(unit => distance(unit, around) <= radius)), anchorId: anchor.id};
+  return {center: centre(units.filter(unit => distance(unit, around) <= GROUP_RADIUS)), anchorId: anchor.id};
 }
 
 function centre(points: Point[]): Point {

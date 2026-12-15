@@ -1,10 +1,12 @@
 import {Injectable} from '@angular/core';
-import {BaseItemType, Diplomacy} from '../gwtangular/GwtAngularFacade';
+import {BaseItemType, Diplomacy, TerrainType} from '../gwtangular/GwtAngularFacade';
 import {BabylonRenderServiceAccessImpl} from './renderer/babylon-render-service-access-impl.service';
 import {SelectionService} from './selection.service';
 import {GwtAngularService} from '../gwtangular/GwtAngularService';
 import {FirstInteractionTrackerService} from './tracking/first-interaction-tracker.service';
-import {groupCenter} from './order-follow.service';
+import {GwtHelper} from '../gwtangular/GwtHelper';
+import {GwtInstance} from '../gwtangular/GwtInstance';
+import {biggestGroup, focusUnit} from './unit-focus';
 
 // 'other' is the catch-all: every own item not covered by the typed groups above (buildings and any
 // unit without a builder/factory/harvester role or a weapon), so the navigation can still reach them.
@@ -15,6 +17,13 @@ interface OwnItemRecord {
   baseItemTypeId: number;
   x: number;
   y: number;
+}
+
+interface OwnEntry {
+  id: number;
+  x: number;
+  y: number;
+  itemTypeId?: number;
 }
 
 /** How a category presents itself. Icon and wording included, so the two layouts cannot drift. */
@@ -79,8 +88,14 @@ export class SelectionShortcutsService {
   private cachedCounts: Record<SelectionShortcutCategory, number> | null = null;
   private cachedCountsAt = 0;
   private static readonly COUNT_CACHE_MILLIS = 100;
-  /** Units this close together count as one group for the camera of selectAll(). */
-  private static readonly SELECT_ALL_GROUP_RADIUS = 60;
+  /** The item types that live on the water, see selectAll(). */
+  private readonly waterTypeIds = new Set<number>();
+  /** What selectAll() took last, so the next press can take the other kind. */
+  private lastSelectAll: { category: SelectionShortcutCategory, water: boolean, at: number } | null = null;
+  /** A second press of selectAll() within this takes the other of land and water units. */
+  private static readonly SELECT_ALL_SWITCH_MILLIS = 3000;
+  /** A press this soon after the last is a double tap, not a wish for the other kind. */
+  private static readonly SELECT_ALL_DOUBLE_TAP_MILLIS = 400;
 
   constructor(
     private rendererService: BabylonRenderServiceAccessImpl,
@@ -132,6 +147,7 @@ export class SelectionShortcutsService {
     }
     allTypes.forEach(type => {
       const typeId = type.getId();
+      if (this.isWaterType(type)) this.waterTypeIds.add(typeId);
       const isBuilder = type.getBuilderType() != null;
       const isFactory = type.getFactoryType() != null;
       const isHarvester = type.getHarvesterType() != null;
@@ -151,6 +167,10 @@ export class SelectionShortcutsService {
   // The movable check keeps stationary armed defences out of the navigation cycle.
   private isAttackType(type: BaseItemType): boolean {
     return type.getWeaponType() != null && type.getPhysicalAreaConfig().fulfilledMovable();
+  }
+
+  private isWaterType(type: BaseItemType): boolean {
+    return GwtHelper.gwtIssueStringEnum(type.getPhysicalAreaConfig().getTerrainType(), TerrainType) === TerrainType.WATER;
   }
 
   // True when anything (own units or another player's item) is currently selected — used to enable
@@ -203,7 +223,15 @@ export class SelectionShortcutsService {
    * week resolved 6 times (2026-09-30). One tap cannot miss.
    * <p>
    * The units the camera does not show are selected by id - orders go by id, and the renderer
-   * highlights them when they come into view - and the camera goes to the middle of them all.
+   * highlights them when they come into view.
+   * <p>
+   * Land or water units, not both: an order on land sent the Hydras on the lake off as well, to
+   * whatever shore was nearest, and the player saw neither them nor where they went (Hawk-36, phone,
+   * 2026-12-13). The kind in the picture is taken, see waterWanted(); a second press within
+   * SELECT_ALL_SWITCH_MILLIS takes the other.
+   * <p>
+   * The camera stays while one of the units is in the picture. Otherwise it goes onto a unit, never
+   * to a middle between them, see focusUnit().
    * <p>
    * Until 2026-11-27 only rendered units could be taken: the camera went to the middle and after
    * 1.2 s the selection took what had arrived. On 379 the Viper of quest 364 still stands at the
@@ -213,25 +241,28 @@ export class SelectionShortcutsService {
    */
   selectAll(category: SelectionShortcutCategory): void {
     this.ensureKnownTypesPopulated();
-    const entries = this.collectOwnEntriesForCategory(category);
-    if (entries.length === 0) {
+    const all = this.collectOwnEntriesForCategory(category);
+    if (all.length === 0) {
       return;
     }
-    this.firstInteractionTracker.report('SELECT_ALL', 'category=' + category);
+    const water = this.waterWanted(category, all);
+    this.lastSelectAll = {category, water, at: Date.now()};
+    const entries = all.filter(entry => this.isWater(entry) === water);
+    this.firstInteractionTracker.report('SELECT_ALL', 'category=' + category + (water ? ' terrain=water' : ''));
     if (this.pendingSelectionTimeout !== null) {
       clearTimeout(this.pendingSelectionTimeout);
       this.pendingSelectionTimeout = null;
     }
     const wanted = new Set(entries.map(entry => entry.id));
     const found = this.rendererService.getBabylonBaseItemsByDiplomacy(Diplomacy.OWN).filter(item => wanted.has(item.getId()));
+    if (!entries.some(entry => this.inView(entry))) {
+      const unit = focusUnit(entries, this.viewCenter())!;
+      this.rendererService.setViewFieldCenter(unit.x, unit.y);
+    }
     if (found.length === entries.length) {
       this.selectionService.selectOwnItems(found);
       return;
     }
-    // The biggest group, not the middle of all: with Vipers on land and Hydras on a lake 900 m away the
-    // middle was empty ground between them, and the camera went there (Hawk-36, phone, 2026-12-13).
-    const center = groupCenter(entries, null, null, SelectionShortcutsService.SELECT_ALL_GROUP_RADIUS)!.center;
-    this.rendererService.setViewFieldCenter(center.x, center.y);
     const unrendered = this.unrenderedUnits(entries, found.map(item => item.getId()));
     if (unrendered.length === 0 && found.length === 0) {
       return;
@@ -243,6 +274,42 @@ export class SelectionShortcutsService {
         return all ? new Set(all.map(info => info.id)) : null;
       }
     });
+  }
+
+  /**
+   * Whether selectAll() takes the water units: the other kind than last time on a second press,
+   * else the kind with more units in the picture, else the one with the biggest group. Land on a tie.
+   */
+  private waterWanted(category: SelectionShortcutCategory, entries: OwnEntry[]): boolean {
+    const onWater = entries.filter(entry => this.isWater(entry));
+    const onLand = entries.filter(entry => !this.isWater(entry));
+    if (onWater.length === 0 || onLand.length === 0) {
+      return onLand.length === 0;
+    }
+    const last = this.lastSelectAll;
+    const since = last && last.category === category ? Date.now() - last.at : Number.POSITIVE_INFINITY;
+    if (last && since < SelectionShortcutsService.SELECT_ALL_SWITCH_MILLIS) {
+      return since < SelectionShortcutsService.SELECT_ALL_DOUBLE_TAP_MILLIS ? last.water : !last.water;
+    }
+    const waterInView = onWater.filter(entry => this.inView(entry)).length;
+    const landInView = onLand.filter(entry => this.inView(entry)).length;
+    if (waterInView + landInView > 0) {
+      return waterInView > landInView;
+    }
+    return biggestGroup(onWater, null).length > biggestGroup(onLand, null).length;
+  }
+
+  private isWater(entry: OwnEntry): boolean {
+    return entry.itemTypeId != null && this.waterTypeIds.has(entry.itemTypeId);
+  }
+
+  private inView(point: { x: number, y: number }): boolean {
+    return !!this.rendererService.getCurrentViewField()?.contains(GwtInstance.newDecimalPosition(point.x, point.y));
+  }
+
+  private viewCenter(): { x: number, y: number } | null {
+    const center = this.rendererService.getCurrentViewField()?.getScreenCenter();
+    return center ? {x: center.getX(), y: center.getY()} : null;
   }
 
   /**
@@ -298,7 +365,7 @@ export class SelectionShortcutsService {
     return null;
   }
 
-  private collectOwnEntriesForCategory(category: SelectionShortcutCategory): { id: number, x: number, y: number, itemTypeId?: number }[] {
+  private collectOwnEntriesForCategory(category: SelectionShortcutCategory): OwnEntry[] {
     const all = this.ownTickInfos();
     if (all) {
       const typeIds = this.knownTypeIds[category];
@@ -312,7 +379,7 @@ export class SelectionShortcutsService {
     return Array.from(this.ownItemCache.entries())
       .filter(([, record]) => record.category === category)
       .sort((a, b) => a[0] - b[0])
-      .map(([id, record]) => ({id, x: record.x, y: record.y}));
+      .map(([id, record]) => ({id, x: record.x, y: record.y, itemTypeId: record.baseItemTypeId}));
   }
 
   private updateOwnItemCache(): void {

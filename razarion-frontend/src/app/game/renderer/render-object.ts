@@ -222,14 +222,25 @@ export class RenderObject {
    * Scrubs the progress animation groups to a specific value (0 = start, 1 = end).
    * Used for factory build progress: the platform position is driven directly by the
    * server-reported build progress rather than playing at a fixed speed.
+   * Called every frame while building, so it writes the pose itself: starting the group for a single
+   * frame made a new Animatable per target each time.
    */
   setProgressAnimationValue(progress: number): void {
     this.progressAnimationGroups.forEach(group => {
+      // The snap to the rest pose (addPhasedAnimationGroup) may still be on
+      if (group.isStarted) {
+        group.stop();
+      }
       const frame = group.from + progress * (group.to - group.from);
-      // stop() first to clear any leftover _isStarted state from a previous snap call —
-      // otherwise Babylon's start() early-returns and the previous animation keeps playing.
-      group.stop();
-      group.start(false, 1.0, frame, frame);
+      group.targetedAnimations.forEach(({animation, target}) => {
+        const value = animation.evaluate(frame);
+        const current = target[animation.targetProperty];
+        if (current && typeof current.copyFrom === 'function') {
+          current.copyFrom(value);
+        } else {
+          target[animation.targetProperty] = value;
+        }
+      });
     });
   }
 

@@ -4,6 +4,7 @@ import {RadarComponent} from './radar.component';
 import {GwtAngularService} from 'src/app/gwtangular/GwtAngularService';
 import {BabylonRenderServiceAccessImpl} from 'src/app/game/renderer/babylon-render-service-access-impl.service';
 import {SelectionService} from 'src/app/game/selection.service';
+import {focusUnit} from 'src/app/game/unit-focus';
 import {QuestMarkerService} from './quest-marker.service';
 import {nearestOnOutline} from './mini-quest-marker';
 import {AttackWatchService} from './attack-watch.service';
@@ -186,16 +187,14 @@ export class MinimapNavComponent implements OnInit, OnDestroy {
     return {x: marker.x, y: marker.y};
   }
 
-  /** The middle of the selected own units - off screen ones too - or the selected other item. */
+  /** A unit of the biggest group among the selected own ones - off screen ones too - or the selected other item. */
   private selectionPoint(): MapPoint | null {
     const ids = new Set(this.selectionService.getSelectedOwnItemIds());
     if (ids.size > 0) {
-      const selected = this.ownItems().filter(item => ids.has(item.id));
-      if (selected.length > 0) {
-        return {
-          x: selected.reduce((sum, item) => sum + item.x, 0) / selected.length,
-          y: selected.reduce((sum, item) => sum + item.y, 0) / selected.length
-        };
+      // Not their middle: with units standing apart that is empty ground (2026-12-15).
+      const unit = focusUnit(this.ownItems().filter(item => ids.has(item.id)), null);
+      if (unit) {
+        return {x: unit.x, y: unit.y};
       }
     }
     const other = this.selectionService.getSelectedOtherAsBaseItem()?.getPosition();

@@ -183,7 +183,7 @@ public class SyncFactory extends SyncBaseAbility {
         }
 
         if (buildup < 1.0) {
-            double buildFactor = PlanetService.TICK_FACTOR * factoryType.getProgress() / (double) toBeBuiltType.getBuildup();
+            double buildFactor = buildFactorPerTick();
             if (buildFactor + buildup > 1.0) {
                 buildFactor = 1.0 - buildup;
             }
@@ -256,6 +256,33 @@ public class SyncFactory extends SyncBaseAbility {
             return false;
         }
         return true;
+    }
+
+    private double buildFactorPerTick() {
+        return PlanetService.TICK_FACTOR * factoryType.getProgress() / (double) toBeBuiltType.getBuildup();
+    }
+
+    /**
+     * Slave only: the progress to take over from a tick info the worker has already ticked past.
+     * <p>
+     * The slave builds on by itself, so the server's progress is behind it by the delay. Taken over as
+     * it is, the factory went back by up to 15 % whenever the delay grew, and again at the next one
+     * (playtest 2026-12-13). Where the server can be by now lies between what it reported and what it
+     * could have built since; a local progress in there is as good as the server's and stays. Outside
+     * of it - the server stands still without Razarion, or the slave fell behind - the server is right.
+     * Only for the unit the slave is building too: between two units the warm-up (negative) is sent.
+     *
+     * @param ticksAhead how many ticks the worker is ahead of the tick of the info
+     */
+    public double progressOfLateInfo(SyncBaseItemInfo syncBaseItemInfo, long ticksAhead) {
+        double serverProgress = syncBaseItemInfo.getFactoryBuildupProgress();
+        if (ticksAhead <= 0 || serverProgress <= 0 || inWarmup || toBeBuiltType == null
+                || syncBaseItemInfo.getToBeBuiltTypeId() == null || toBeBuiltType.getId() != syncBaseItemInfo.getToBeBuiltTypeId()) {
+            return serverProgress;
+        }
+        // One more: an info in time is applied before the worker's tick, a late one after it
+        double possible = Math.min(1.0, serverProgress + (ticksAhead + 1) * buildFactorPerTick());
+        return Math.max(serverProgress, Math.min(buildup, possible));
     }
 
     @Override

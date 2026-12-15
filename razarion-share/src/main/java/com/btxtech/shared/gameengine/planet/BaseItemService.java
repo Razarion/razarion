@@ -559,7 +559,11 @@ public class BaseItemService {
         // The info may be shared (tests hand one to several slaves): the prediction goes in for this
         // item only and the server's state is put back afterwards.
         SyncPhysicalAreaInfo serverPhysical = syncBaseItemInfo.getSyncPhysicalAreaInfo();
+        Double serverFactoryProgress = syncBaseItemInfo.getFactoryBuildupProgress();
         long ticksAhead = workerTick - Math.round(serverTick);
+        if (ticksAhead > 0 && serverFactoryProgress != null && syncBaseItem.getSyncFactory() != null) {
+            syncBaseItemInfo.setFactoryBuildupProgress(syncBaseItem.getSyncFactory().progressOfLateInfo(syncBaseItemInfo, ticksAhead));
+        }
         if (ticksAhead > 0 && syncBaseItem.getAbstractSyncPhysical() instanceof SyncPhysicalMovable) {
             SyncPhysicalMovable movable = (SyncPhysicalMovable) syncBaseItem.getAbstractSyncPhysical();
             syncBaseItemInfo.setSyncPhysicalAreaInfo(StaleTickInfoPredictor.predict(serverPhysical, ticksAhead, movable.getAcceleration(), movable.getMaxSpeed()));
@@ -569,6 +573,7 @@ public class BaseItemService {
             synchronizeActivateSlave(syncBaseItem, syncBaseItemInfo);
         } finally {
             syncBaseItemInfo.setSyncPhysicalAreaInfo(serverPhysical);
+            syncBaseItemInfo.setFactoryBuildupProgress(serverFactoryProgress);
         }
     }
 

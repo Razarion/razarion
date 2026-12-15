@@ -7,6 +7,7 @@ import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {ParticleSystem} from "@babylonjs/core/Particles/particleSystem";
 import {Scene} from "@babylonjs/core/scene";
+import {Observer} from "@babylonjs/core/Misc/observable";
 import {
   BabylonBaseItem,
   BaseItemType,
@@ -72,6 +73,7 @@ const TURN_ENGINE_PITCH = 0.9;
 import {Subscription} from 'rxjs';
 import {SnapSmoother} from "./snap-smoother";
 import {TickPacer} from './tick-pacer';
+import {FactoryProgressGlide} from './factory-progress-glide';
 
 // Wave-bobbing for ships: small sinusoidal Y / pitch / roll oscillation so
 // stationary water units visibly ride the surface. Three different periods
@@ -135,6 +137,9 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
   private isExploding = false;
   private damageEffect: BabylonDamageEffect | null = null;
   private factoryBuildPhase: 'idle' | 'intro' | 'progress' | 'finished' = 'idle';
+  private readonly factoryProgressGlide = new FactoryProgressGlide();
+  /** Draws the build progress every frame, only while the factory builds. */
+  private factoryProgressObserver: Observer<Scene> | null = null;
   private factoryScanEffect: BabylonBuildupEffect | null = null;
   // Preview model of the unit currently being built by this factory (null when idle).
   private factoryBuildPreviewRenderObject: RenderObject | null = null;
@@ -463,6 +468,7 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
     this.damageEffect?.dispose();
     this.damageEffect = null;
     this.factoryBuildPhase = 'idle';
+    this.stopFactoryProgressGlide();
     this.disposeFactoryScanEffect();
     this.disposeFactoryBuildPreview();
     this.nameVisibilitySubscription?.unsubscribe();
@@ -673,6 +679,7 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
       if (progress > 0 && this.factoryBuildPhase === 'idle') {
         this.factoryBuildPhase = 'progress';
         renderObject.resumeBuildAnimation();
+        this.startFactoryProgressGlide(progress);
         this.startBuildSound();
       }
 
@@ -685,7 +692,7 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
         renderObject.setBuildAnimationActive(true, () => {
           if (this.factoryBuildPhase === 'intro') {
             this.factoryBuildPhase = 'progress';
-            renderObject.setProgressAnimationValue(this.progress);
+            this.startFactoryProgressGlide(0);
             this.startFactoryScanEffect();
             this.startBuildSound();
           }
@@ -696,28 +703,54 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
         // Factory stopped (unit created or warmup cancelled).
         this.endFactoryBuildCycle();
       } else if (this.factoryBuildPhase === 'progress') {
-        renderObject.setProgressAnimationValue(progress);
+        const now = Date.now();
+        this.factoryProgressGlide.onTick(progress, now, BabylonBaseItemImpl.tickPacer.glideMillis());
         this.startFactoryScanEffect();
-        this.updateFactoryScanEffectPosition(progress);
         this.startFactoryBuildPreview(constructingBaseItemTypeId);
-        this.updateFactoryBuildPreview(progress);
-        if (progress >= 1.0) {
-          // Built. The preview stands finished in the factory until the master creates the real
-          // unit there (it may wait for the unit before to leave the spot); the hand-off above
-          // then replaces it.
-          this.factoryBuildPhase = 'finished';
-          renderObject.setBuildAnimationActive(false);
-          this.stopBuildSound();
-          this.disposeFactoryScanEffect();
-          if (this.factoryBuildPreviewBuildupEffect?.isInitialized()) {
-            this.factoryBuildPreviewBuildupEffect.complete();
-          }
-        }
+        this.drawFactoryProgress(now);
       }
       // 'finished': the master holds 1.0 until the unit is created.
     }
 
     this.handleConstructing();
+  }
+
+  private startFactoryProgressGlide(progress: number): void {
+    this.factoryProgressGlide.start(progress, Date.now());
+    if (!this.factoryProgressObserver) {
+      this.factoryProgressObserver = this.rendererService.getScene().onBeforeRenderObservable.add(() => this.drawFactoryProgress(Date.now()));
+    }
+  }
+
+  private stopFactoryProgressGlide(): void {
+    if (this.factoryProgressObserver) {
+      this.rendererService.getScene().onBeforeRenderObservable.remove(this.factoryProgressObserver);
+      this.factoryProgressObserver = null;
+    }
+  }
+
+  private drawFactoryProgress(now: number): void {
+    if (this.factoryBuildPhase !== 'progress' || this.isExploding) {
+      this.stopFactoryProgressGlide();
+      return;
+    }
+    const shown = this.factoryProgressGlide.valueAt(now);
+    this.getRenderObject().setProgressAnimationValue(shown);
+    this.updateFactoryScanEffectPosition(shown);
+    this.updateFactoryBuildPreview(shown);
+    if (this.factoryProgressGlide.isFinishedAt(now)) {
+      // Built. The preview stands finished in the factory until the master creates the real
+      // unit there (it may wait for the unit before to leave the spot); the hand-off in
+      // setConstructing then replaces it.
+      this.factoryBuildPhase = 'finished';
+      this.stopFactoryProgressGlide();
+      this.getRenderObject().setBuildAnimationActive(false);
+      this.stopBuildSound();
+      this.disposeFactoryScanEffect();
+      if (this.factoryBuildPreviewBuildupEffect?.isInitialized()) {
+        this.factoryBuildPreviewBuildupEffect.complete();
+      }
+    }
   }
 
   setFactoryRallyPoint(xOrPosition: any, y?: number): void {
@@ -786,7 +819,7 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
       this.factoryScanEffect.scanLine.position.x = footprint.centerX;
       this.factoryScanEffect.scanLine.position.z = footprint.centerZ;
     }
-    this.updateFactoryScanEffectPosition(this.progress);
+    this.updateFactoryScanEffectPosition(this.factoryProgressGlide.valueAt(Date.now()));
   }
 
   private updateFactoryScanEffectPosition(progress: number): void {
@@ -910,6 +943,7 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
   /** Ends the build cycle shown on the factory: outro, sound and scan plate off, preview gone. */
   private endFactoryBuildCycle(): void {
     this.factoryBuildPhase = 'idle';
+    this.stopFactoryProgressGlide();
     this.getRenderObject().setBuildAnimationActive(false);
     this.stopBuildSound();
     this.disposeFactoryScanEffect();

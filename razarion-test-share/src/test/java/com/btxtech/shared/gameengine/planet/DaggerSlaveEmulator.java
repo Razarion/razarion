@@ -21,6 +21,8 @@ import java.util.PriorityQueue;
 public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
     private TestClientWebSocket testClientWebSocket;
     private DaggerMasterBaseTest weldMasterBaseTest;
+    /** Tick infos on their way to a slave with a late connection, see {@link #delayTickInfos}. */
+    private java.util.List<TickInfo> tickInfosOnTheWay;
 
     public void connectToMaster(UserContext userContext, DaggerMasterBaseTest weldMasterBaseTest) {
         connectToMaster(userContext, weldMasterBaseTest, terrain -> {
@@ -59,6 +61,18 @@ public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
     public void disconnectFromMaster() {
         weldMasterBaseTest.getTestGameLogicListener().getTestWebSocket().remove(testClientWebSocket);
         weldMasterBaseTest.getWeldBean(TestSyncService.class).getTestWebSocket().remove(testClientWebSocket);
+    }
+
+    /** From now on tick infos wait until {@link #deliverTickInfos}: a connection that is late. */
+    public void delayTickInfos() {
+        tickInfosOnTheWay = new java.util.ArrayList<>();
+    }
+
+    /** Hands over what the server sent up to this tick, in order. */
+    public void deliverTickInfos(double upToServerTick) {
+        while (!tickInfosOnTheWay.isEmpty() && tickInfosOnTheWay.get(0).getTickCount() <= upToServerTick) {
+            getBaseItemService().onTickInfo(getPlanetService().getTickCount(), tickInfosOnTheWay.remove(0));
+        }
     }
 
     public boolean hasPendingReceivedTickInfos() {
@@ -101,6 +115,10 @@ public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
 
         @Override
         public void onTickInfo(TickInfo tickInfo) {
+            if (tickInfosOnTheWay != null) {
+                tickInfosOnTheWay.add(tickInfo);
+                return;
+            }
             getBaseItemService().onTickInfo(getPlanetService().getTickCount(), tickInfo);
         }
     }
