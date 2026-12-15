@@ -60,7 +60,8 @@ export class GuidanceView {
         this.itemCockpit()?.showBuildupTip(guidance.itemTypeId);
         break;
       case 'placeMarker':
-        this.renderService.showPlaceMarker(guidance.reach ? regionInReach(placeConfig, guidance.reach) : placeConfig,
+        this.renderService.showPlaceMarker(guidance.reach
+            ? regionInReach(guidance.offRegion ? null : placeConfig, guidance.reach) : placeConfig,
           this.placeMarkerConfig());
         break;
       case 'unload':

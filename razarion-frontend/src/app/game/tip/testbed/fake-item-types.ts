@@ -30,6 +30,7 @@ export const ItemTypeId = {
   FACTORY: 4,
   RADAR: 6,
   POWERPLANT: 7,
+  BADGER: 8,
   DOCKYARD: 11,
   HYDRA: 12,
   TRANSPORTER: 18,
@@ -54,7 +55,11 @@ const specs: FakeItemTypeSpec[] = [
   },
   {
     id: ItemTypeId.FACTORY, name: 'Factory', price: 35, radius: 3, speed: 0, health: 40, buildSeconds: 10,
-    fabricates: [ItemTypeId.BUILDER, ItemTypeId.HARVESTER, ItemTypeId.VIPER]
+    fabricates: [ItemTypeId.BUILDER, ItemTypeId.HARVESTER, ItemTypeId.VIPER, ItemTypeId.BADGER]
+  },
+  {
+    id: ItemTypeId.BADGER, name: 'Badger', price: 30, radius: 1.2, speed: 5, health: 30, buildSeconds: 5,
+    weapon: {range: 15, damage: 8, reloadSeconds: 1}
   },
   {id: ItemTypeId.RADAR, name: 'Radar', price: 35, radius: 2, speed: 0, health: 30, buildSeconds: 10},
   {id: ItemTypeId.POWERPLANT, name: 'Powerplant', price: 35, radius: 2, speed: 0, health: 30, buildSeconds: 10},
@@ -68,7 +73,7 @@ const specs: FakeItemTypeSpec[] = [
   },
   {
     id: ItemTypeId.TRANSPORTER, name: 'Transporter', price: 50, radius: 2, speed: 3, health: 25, buildSeconds: 8,
-    container: {range: 20, carries: [ItemTypeId.BUILDER]}
+    container: {range: 20, carries: [ItemTypeId.BUILDER, ItemTypeId.BADGER]}
   },
   {id: ItemTypeId.BOT_EXTRACTOR, name: '(Bot1) Extractor', price: 0, radius: 2, speed: 0, health: 15, buildSeconds: 0},
   {id: ItemTypeId.BOT_REFINERY, name: '(Bot1) Refinery', price: 0, radius: 3, speed: 0, health: 15, buildSeconds: 0},

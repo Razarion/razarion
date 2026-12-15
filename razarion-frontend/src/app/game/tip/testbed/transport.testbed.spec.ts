@@ -287,4 +287,79 @@ describe('Tip test bed - transport', () => {
     bed.check(bed.world.renderer.lastFlight !== null, 'the camera travelled to the lake');
     bed.check(bed.view().placeMarker, 'place marker on the lake');
   });
+
+  /*
+   * Quests 445/446, level 15: the Teslas stand on the island. On PROD the players who were stuck
+   * there had their one Badger on the mainland (09.12.2026); there was no tip at all.
+   */
+  tipCase('ISL-01 quest 445, the Badger on the island: select it and attack, nothing about ships', bed => {
+    base(bed);
+    const badger = bed.own(ItemTypeId.BADGER, 84, 44);
+    const tesla = bed.bot(ItemTypeId.BOT_TESLA, 100, 55);
+    bed.lookAt(92, 50);
+    bed.activateQuest(445);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', badger.id), '"Click to select" on the Badger');
+
+    bed.click(badger);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to attack', tesla.id), '"Click to attack" on the Tesla');
+    bed.click(tesla);
+    bed.runUntil(() => bed.questPassed, 30000, 'quest 445 passing');
+  });
+
+  tipCase('ISL-02 quest 445, the Badger on the mainland: load, sail, unload, attack', bed => {
+    const {transporter} = base(bed);
+    const badger = bed.own(ItemTypeId.BADGER, 3, -3);
+    const tesla = bed.bot(ItemTypeId.BOT_TESLA, 105, 60);
+    bed.activateQuest(445);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', badger.id), '"Click to select" on the Badger');
+    bed.click(badger);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to load', transporter.id), '"Click to load", not the arrow to the Tesla');
+
+    bed.click(transporter);
+    bed.runUntil(() => badger.containedIn === transporter.id, 20000, 'the Badger aboard');
+    bed.deselect(); // the game drops a unit that went aboard from the selection (disposeItem)
+    bed.lookAtUnit(transporter);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', transporter.id), '"Click to select" on the transporter');
+    bed.click(transporter);
+    bed.run(1500);
+    bed.check(bed.view().arrowAngle !== null, 'arrow to the island');
+
+    bed.lookAt(72, 32);
+    bed.run(1500);
+    bed.check(bed.view().placeMarker, 'the water off the island is marked');
+    const marked = bed.world.renderer.placeMarkerCenter()!;
+    bed.check(marked.x < 80 || marked.y < 40, `the mark lies off the island: ${marked.x}/${marked.y}`);
+    bed.clickTerrain(marked.x, marked.y);
+    bed.runUntil(() => bed.view().unloadHint, 60000, 'the Unload hint once the shore is in reach');
+
+    bed.clickUnload();
+    bed.run(1500);
+    bed.check(bed.view().placeMarker, 'the shore is marked while placing');
+    bed.place(82, 42);
+    bed.runUntil(() => badger.containedIn === null, 5000, 'the Badger ashore');
+    bed.lookAtUnit(badger);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', badger.id), '"Click to select" on the Badger ashore');
+    bed.click(badger);
+    bed.lookAtUnit(tesla);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to attack', tesla.id), 'and on to the Tesla');
+  });
+
+  tipCase('ISL-03 quest 445, the Badger was lost: build the next one', bed => {
+    base(bed);
+    const factory = bed.own(ItemTypeId.FACTORY, -12, 0);
+    bed.bot(ItemTypeId.BOT_TESLA, 105, 60);
+    bed.activateQuest(445);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', factory.id), '"Click to select" on the factory');
+    bed.click(factory);
+    bed.run(1500);
+    bed.check(bed.view().cockpitHintTypeId === ItemTypeId.BADGER, 'hint on the Badger button');
+  });
 });

@@ -65,6 +65,20 @@ export class TipRegion {
   }
 
   /**
+   * On the straight way from the point to the region's nearest edge, `gap` before it; the point itself
+   * when it is that close already. Nothing of the region lies between the two.
+   */
+  approachFrom(from: Point, gap: number): Point | null {
+    const edge = this.circle
+      ? towards(this.circle.center, from, this.circle.radius)
+      : this.corners && this.corners.length >= 3 ? nearestOnBoundary(from, this.corners) : null;
+    if (!edge) {
+      return null;
+    }
+    return this.distanceTo(from) <= gap ? from : towards(edge, from, gap);
+  }
+
+  /**
    * A point inside the region, nearest to the builder: any point of it will do for the quest, and the
    * arrow is a direction to walk in. Not the centre of the bounding box - for quest 386's diagonal
    * coastal band that is 75.6 units outside the region.
@@ -177,13 +191,35 @@ function insidePolygon(point: Point, corners: Point[]): boolean {
 }
 
 function distanceToSegment(point: Point, a: Point, b: Point): number {
+  return Math.sqrt(squaredDistance(point, nearestOnSegment(point, a, b)));
+}
+
+function nearestOnBoundary(point: Point, corners: Point[]): Point {
+  let best = corners[0];
+  for (let i = 0, j = corners.length - 1; i < corners.length; j = i++) {
+    const candidate = nearestOnSegment(point, corners[j], corners[i]);
+    if (squaredDistance(point, candidate) < squaredDistance(point, best)) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/** The point `distance` from `start` in the direction of `target`. */
+function towards(start: Point, target: Point, distance: number): Point {
+  const length = Math.sqrt(squaredDistance(start, target));
+  return length === 0 ? start
+    : {x: start.x + (target.x - start.x) * distance / length, y: start.y + (target.y - start.y) * distance / length};
+}
+
+function nearestOnSegment(point: Point, a: Point, b: Point): Point {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSquared = dx * dx + dy * dy;
   const t = lengthSquared > 0
     ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared))
     : 0;
-  return Math.sqrt(squaredDistance(point, {x: a.x + t * dx, y: a.y + t * dy}));
+  return {x: a.x + t * dx, y: a.y + t * dy};
 }
 
 function squaredDistance(one: Point, other: Point): number {

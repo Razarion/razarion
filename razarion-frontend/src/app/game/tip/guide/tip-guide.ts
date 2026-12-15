@@ -300,7 +300,8 @@ export class TipGuide implements ViewFieldListener {
       && viewField.contains(GwtInstance.newDecimalPosition(x, y))
       && renderService.isPromptReadable(x, y, text);
     const viewCenter = viewField ? {x: viewField.getScreenCenter().getX(), y: viewField.getScreenCenter().getY()} : {x: 0, y: 0};
-    const transport = TipGuide.isTransport(quest);
+    // An attack on an island may have to bring the attacker over first (crossingStep).
+    const transport = TipGuide.isTransport(quest) || (quest.tip === 'ATTACK' && this.region !== null);
     // While a factory goes up at the quest's water first (435, 498), the way there starts at its builder.
     const anchorTypeId = this.decision?.buildAt?.builderTypeId ?? quest.actorTypeId;
     const builder = items.find(item => item.own && item.itemTypeId === anchorTypeId) ?? null;
@@ -338,6 +339,7 @@ export class TipGuide implements ViewFieldListener {
         ? {point: this.region.pointFor(regionAnchor ? {x: regionAnchor.x, y: regionAnchor.y} : null), inView: this.region.inView(viewField)}
         : null,
       regionDistance: point => this.region ? this.region.distanceTo(point) : null,
+      regionApproach: (from, gap) => this.region ? this.region.approachFrom(from, gap) : null,
       containerTypesFor: itemTypeId => transport ? this.containerTypesFor(facade, items, itemTypeId) : [],
       containerRange: itemTypeId => {
         try {
@@ -431,6 +433,8 @@ export class TipGuide implements ViewFieldListener {
       case 'sell':
         // The building to sell, on the island the player has just left.
         return {kind: 'point', x: guidance.x, y: guidance.y};
+      case 'placeMarker':
+        return guidance.offRegion && guidance.reach ? {kind: 'point', x: guidance.reach.x, y: guidance.reach.y} : region;
       default:
         return region;
     }
@@ -489,7 +493,7 @@ export class TipGuide implements ViewFieldListener {
   /** Placing starts a build order for the selected builders - the placer is not an ActionService command. */
   private onPlacerEvent(event: BaseItemPlacerPresenterEvent): void {
     if (event === BaseItemPlacerPresenterEvent.PLACED && this.quest) {
-      if (this.quest.tip === 'UNLOAD') {
+      if (this.quest.tip === 'UNLOAD' || this.decision?.taskName === TipTaskName.SEND_UNLOAD_COMMAND) {
         // The unload placer: the order goes to the selected container, not to a builder.
         this.remember(this.deps.selectionService.getSelectedOwnItemIds(), 'unload', null);
       } else {

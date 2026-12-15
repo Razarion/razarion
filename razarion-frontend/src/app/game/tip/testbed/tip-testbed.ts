@@ -117,6 +117,10 @@ export const QUESTS: Record<number, TipQuest> = {
   // a hydra made anywhere; the region is only where the tip has the dockyard stand. Two in small.
   435: {id: 435, tip: 'FABRICATE', actorTypeId: ItemTypeId.DOCKYARD, typeCount: {typeId: ItemTypeId.HYDRA, count: 2},
     condition: {kind: 'created', typeId: ItemTypeId.HYDRA, count: 2, includeExisting: true}, region: REGION_LAKE},
+  // Level 15 (2026-12-15): the Teslas on the island in the lake, attacked by the Badger 500 landed there. The
+  // region is the island; the server counts the kill wherever the attacker stands.
+  445: {id: 445, tip: 'ATTACK', actorTypeId: ItemTypeId.BADGER, typeCount: {typeId: ItemTypeId.BOT_TESLA, count: 1},
+    condition: {kind: 'killed', typeId: ItemTypeId.BOT_TESLA, count: 1}, group: true, region: REGION_PHASE2},
   // Level 10: pick up a box with the vipers (2026-10-25).
   404: {id: 404, tip: 'BOX', actorTypeId: ItemTypeId.VIPER, typeCount: null,
     condition: {kind: 'boxPicked', count: 1}}

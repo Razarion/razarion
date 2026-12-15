@@ -91,6 +91,14 @@ export interface DecisionInput {
    * region. The region's point above is taken from the loaded container, or the unit when none is.
    */
   regionDistance: (point: Point) => number | null;
+  /**
+   * ATTACK with a region: the spot on the way from a point to the region's nearest edge that lies
+   * `gap` before it - for an island, water in front of its shore. Optional so that a caller without
+   * a crossing, the decision tests, needs not name it.
+   */
+  regionApproach?: (from: Point, gap: number) => Point | null;
+  /** Set by crossingStep: the ship sails to the water off the region, not to a point in it. */
+  crossing?: boolean;
   /** Container types that can carry the given type: the ones the player owns or can fabricate. */
   containerTypesFor: (itemTypeId: number) => number[];
   /** How far from a container of this type a unit can be put down. */
@@ -121,8 +129,11 @@ export type Guidance =
   { kind: 'prompt', itemId: number, resource: boolean, text: string, box?: boolean } |
   { kind: 'arrow', x: number, y: number } |
   { kind: 'button', itemTypeId: number } |
-  /** reach: the part of the region the unload placer takes is marked, not the whole region. */
-  { kind: 'placeMarker', reach?: { x: number, y: number, radius: number } } |
+  /**
+   * reach: the part of the region the unload placer takes is marked, not the whole region.
+   * offRegion: the spot itself is marked, it lies outside the region (crossingStep).
+   */
+  { kind: 'placeMarker', reach?: { x: number, y: number, radius: number }, offRegion?: boolean } |
   { kind: 'unload' } |
   /** The hint on the sell button; the building it sells is where the minimap marks. */
   { kind: 'sell', x: number, y: number } |
@@ -191,7 +202,11 @@ export function decide(input: DecisionInput): Decision {
 
 function decideAttack(input: DecisionInput): Decision {
   const quest = input.quest;
-  const attackers = own(input, quest.actorTypeId);
+  // With a region only the attackers in it count: the enemy stands on an island (445/446).
+  const attackers = own(input, quest.actorTypeId).filter(attacker => (input.regionDistance(attacker) ?? 0) <= 0);
+  if (attackers.length === 0 && input.regionDistance(input.viewCenter) !== null) {
+    return crossingStep(input);
+  }
   if (attackers.length === 0) {
     // The last one died on the way (Q1): build another, then attack again.
     const factory = ownOfTypes(input, input.factoriesFor(quest.actorTypeId));
@@ -225,6 +240,18 @@ function decideAttack(input: DecisionInput): Decision {
   const target = marked ?? nearestTo(targets, centroid(selected));
   return pointAt(input, target, false, PROMPT.ATTACK, TipTaskName.SEND_ATTACK_COMMAND,
     TipStallReason.AWAIT_ATTACK_CLICK, TipStallReason.ENEMY_OUT_OF_VIEW);
+}
+
+/**
+ * ATTACK with a region (445/446, level 15): the enemies stand on the island in the lake, and no
+ * attacker is there. The level allows one Badger; 500 lands it, and when it is lost the next one
+ * comes out of the factory on the mainland, with no way over but the transporter. Without a tip the
+ * players drove it to the Uplinks next to their base or switched between the two quests until they
+ * left (PROD 09.12.2026). So: load it, sail to the island's shore, put it down - the steps of
+ * 498-500, for whichever of them is next.
+ */
+function crossingStep(input: DecisionInput): Decision {
+  return decideTransport({...input, quest: {...input.quest, tip: 'UNLOAD'}, crossing: true});
 }
 
 // --- BUILD ------------------------------------------------------------------------------------------
@@ -679,6 +706,19 @@ function sailStep(input: DecisionInput, ship: TipItemState, selected: boolean): 
   if (!selected) {
     return selectStep(input, [ship]);
   }
+  // The region is the island itself: a tap on it is no order for a ship. Half its unload range off
+  // the shore it is near enough to put the unit down wherever in the marked circle it stops.
+  const water = input.crossing
+    ? input.regionApproach?.(ship, input.containerRange(ship.itemTypeId) * CROSSING_GAP) : null;
+  if (water) {
+    return input.onScreen(water.x, water.y)
+      ? {
+        guidance: {kind: 'placeMarker', reach: {...water, radius: CROSSING_TARGET_RADIUS}, offRegion: true},
+        taskName: TipTaskName.SEND_MOVE_COMMAND,
+        reason: TipStallReason.AWAIT_MOVE_CLICK
+      }
+      : {guidance: {kind: 'arrow', ...water}, taskName: TipTaskName.SEND_MOVE_COMMAND, reason: TipStallReason.TARGET_OUT_OF_VIEW};
+  }
   const region = input.region;
   if (region && region.inView) {
     // The spot of the region nearest to the ship, not the whole region: 486's is the water along the
@@ -699,6 +739,9 @@ function sailStep(input: DecisionInput, ship: TipItemState, selected: boolean): 
 
 /** SAIL: how much of the region around its point nearest the ship is marked as the place to tap. */
 const SAIL_TARGET_RADIUS = 20;
+/** Crossing: how far off the shore the ship is sent, as a part of its unload range, and the circle marked there. */
+const CROSSING_GAP = 0.6;
+const CROSSING_TARGET_RADIUS = 5;
 
 // --- SELL -----------------------------------------------------------------------------------------
 

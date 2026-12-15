@@ -938,6 +938,7 @@ export class FakeRenderer {
   /** Where the "go there" chip beside the arrow would take the camera; null without a chip. */
   outOfViewTarget: { x: number, y: number } | null = null;
   placeMarkerShown = false;
+  private placeMarkerConfig: any = null;
   /** Where the last camera flight went (flyViewFieldCenter), null without one. */
   lastFlight: { x: number, y: number } | null = null;
   /** The label over a builder on its way or a site going up, as the player sees it; null when down. */
@@ -1134,6 +1135,16 @@ export class FakeRenderer {
 
   showPlaceMarker(placeConfig: any, _markerConfig: any): void {
     this.placeMarkerShown = !!placeConfig;
+    this.placeMarkerConfig = placeConfig;
+  }
+
+  /** The middle of the marked polygon, where a player would tap; null when nothing is marked. */
+  placeMarkerCenter(): { x: number, y: number } | null {
+    const corners: any[] | undefined = this.placeMarkerConfig?.getPolygon2D()?.toCornersAngular();
+    return corners?.length ? {
+      x: corners.reduce((sum, corner) => sum + corner.getX(), 0) / corners.length,
+      y: corners.reduce((sum, corner) => sum + corner.getY(), 0) / corners.length
+    } : null;
   }
 
   setBaseItemPlacerCallback(callback: ((event: BaseItemPlacerPresenterEvent) => void) | null): void {
