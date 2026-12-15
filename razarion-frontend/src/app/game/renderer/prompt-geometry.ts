@@ -59,6 +59,26 @@ export function promptOffsets(assemblyLengthPx: number, itemReachPx: number | nu
 export const PROMPT_REACH_MARGIN = 10;
 /** How far the prompt floats away from there and back, when sized to the item. */
 export const PROMPT_REACH_FLOAT = 35;
+/** The change of the camera's scale at the item, as a fraction, that sizes a running float anew. */
+export const PROMPT_SCALE_TOLERANCE = 0.05;
+
+/**
+ * Whether a running prompt has to be floated anew, sized to its item again. Only the camera
+ * decides that - zooming changes how big the item is on screen - and not the item's own model:
+ * the dish on top of the Spire turns, its bounding box swings with it, and re-sizing on every
+ * swing restarted the float from its near end four times a second, so the arrow twitched
+ * (local test of the L10 Spire camps, 2026-12-15). The scale is the length on screen of a fixed
+ * upright line at the item; null where it cannot be measured.
+ */
+export function promptScaleChanged(sizedAt: number | null, now: number | null): boolean {
+  if ((sizedAt === null) !== (now === null)) {
+    return true;
+  }
+  if (sizedAt === null || now === null || sizedAt <= 0) {
+    return false;
+  }
+  return Math.abs(now - sizedAt) / sizedAt > PROMPT_SCALE_TOLERANCE;
+}
 
 /** Length of the assembly across the item when it sits beside it: arrow, gap, label. */
 export function promptAssemblyLengthBeside(bubbleWidthPx: number): number {

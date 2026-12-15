@@ -83,6 +83,8 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
      * client.
      */
     private DecimalPosition lastReplanPosition;
+    /** Where the current stuck window started, see {@link #detectStuck()}. MASTER only, not synchronized. */
+    private DecimalPosition stuckAnchor;
     /** Closest distance reached to the final way point so far, NaN while not on it. */
     private double bestApproachDistance = Double.NaN;
     /** Consecutive ticks on the final way point that failed to beat bestApproachDistance. */
@@ -304,6 +306,7 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
         this.path = instancePath.get();
         this.path.init(path);
         stuckDetector.onFreshCommand();
+        stuckAnchor = null;
         resetApproachTracking();
     }
 
@@ -314,6 +317,7 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
         this.path.init(path);
         lastReplanPosition = getPosition();
         stuckDetector.onReplan();
+        stuckAnchor = null;
         // A replan is a new route to the same goal - the old approach history says nothing about
         // whether this one can arrive.
         resetApproachTracking();
@@ -322,11 +326,26 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
     /**
      * Server-side stuck detection. Call once per tick after movement has been applied.
      *
+     * Progress is the net way since the anchor, not this tick's step: a unit got
+     * {@link #STUCK_TICK_THRESHOLD} x {@link #STUCK_PROGRESS_DISTANCE} away from where the anchor was set.
+     * A unit driving on at that pace still counts as moving; one that shakes on the spot does not.
+     * <p>
+     * Local test 2026-12-15 (L11, 9 Vipers to an Uplink camp): one Viper of the group stood between three
+     * plants 0.25-0.4 m apart from its edge, its next way point behind two of them. ORCA pushed it to
+     * and fro by 0.1-0.2 m a tick, every tick counted as progress, and it stood there - crowded, at
+     * 1 m/s - for minutes without a single replan, so the plant passage never opened either.
+     *
      * @return true when a replan is due (crowded + no progress for STUCK_TICK_THRESHOLD ticks).
      */
     public boolean detectStuck() {
-        boolean madeProgress = oldPosition != null
-                && oldPosition.getDistance(getPosition()) >= STUCK_PROGRESS_DISTANCE;
+        DecimalPosition position = getPosition();
+        boolean madeProgress;
+        if (stuckAnchor == null || stuckAnchor.getDistance(position) >= STUCK_PROGRESS_DISTANCE * STUCK_TICK_THRESHOLD) {
+            stuckAnchor = position;
+            madeProgress = true;
+        } else {
+            madeProgress = false;
+        }
         return stuckDetector.onTick(path != null, crowded, madeProgress);
     }
 
@@ -387,6 +406,7 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
         path = null;
         preferredVelocity = null;
         stuckDetector.onFreshCommand();
+        stuckAnchor = null;
         resetApproachTracking();
     }
 

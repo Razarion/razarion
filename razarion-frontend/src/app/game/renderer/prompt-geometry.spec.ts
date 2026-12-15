@@ -1,4 +1,4 @@
-import {LONGEST_PROMPT_TEXT, PROMPT_CLEARANCE_FRACTION, PROMPT_GEOMETRY, PROMPT_HEIGHT_PX, promptAssemblyWidthPx, promptFitsAt, promptOffsets} from './prompt-geometry';
+import {LONGEST_PROMPT_TEXT, PROMPT_CLEARANCE_FRACTION, PROMPT_GEOMETRY, PROMPT_HEIGHT_PX, promptAssemblyWidthPx, promptFitsAt, promptOffsets, promptScaleChanged} from './prompt-geometry';
 
 /**
  * Where the quest tips may put a prompt, on the screen it was getting wrong: a phone in portrait,
@@ -133,5 +133,35 @@ describe('promptOffsets', () => {
 
   it('treats a model that does not reach toward the prompt as one at the anchor', () => {
     expect(promptOffsets(PROMPT_HEIGHT_PX, -5).near - half).toBe(10);
+  });
+});
+
+/**
+ * The arrow over the L10 Spire twitched: the Spire's dish turns, and its bounding box restarted
+ * the float four times a second (local test 2026-12-15). Only the camera refloats it now.
+ */
+describe('promptScaleChanged', () => {
+  it('keeps the float while the camera stands still', () => {
+    expect(promptScaleChanged(120, 120)).toBeFalse();
+  });
+
+  it('keeps the float for small changes of a scrolling camera', () => {
+    expect(promptScaleChanged(120, 124)).toBeFalse();
+    expect(promptScaleChanged(120, 116)).toBeFalse();
+  });
+
+  it('refloats when the player zooms', () => {
+    expect(promptScaleChanged(120, 140)).toBeTrue();
+    expect(promptScaleChanged(120, 100)).toBeTrue();
+  });
+
+  it('refloats when the scale appears or goes', () => {
+    expect(promptScaleChanged(null, 120)).toBeTrue();
+    expect(promptScaleChanged(120, null)).toBeTrue();
+  });
+
+  it('keeps the float while nothing can be measured', () => {
+    expect(promptScaleChanged(null, null)).toBeFalse();
+    expect(promptScaleChanged(0, 50)).toBeFalse();
   });
 });

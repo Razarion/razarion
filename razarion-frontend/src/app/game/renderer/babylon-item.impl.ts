@@ -36,7 +36,7 @@ import {StackPanel} from '@babylonjs/gui/2D/controls/stackPanel';
 import {Image} from '@babylonjs/gui/2D/controls/image';
 import {Control} from '@babylonjs/gui/2D/controls/control';
 import {GwtHelper} from '../../gwtangular/GwtHelper';
-import {isTouchDevice, promptAssemblyLengthBeside, promptAssemblyWidthPx, promptFitsAt, promptOffsets, PROMPT_GEOMETRY, PROMPT_HEIGHT_PX, PROMPT_IDEAL_HEIGHT_PX, PromptSide} from './prompt-geometry';
+import {isTouchDevice, promptAssemblyLengthBeside, promptAssemblyWidthPx, promptFitsAt, promptOffsets, PROMPT_GEOMETRY, PROMPT_HEIGHT_PX, PROMPT_IDEAL_HEIGHT_PX, promptScaleChanged, PromptSide} from './prompt-geometry';
 
 export class BabylonItemImpl implements BabylonItem {
   private static readonly HIGHLIGHT_HOVER_INTENSITY = 0.55;
@@ -49,9 +49,10 @@ export class BabylonItemImpl implements BabylonItem {
   private static readonly ARROW_OF: Record<PromptSide, string> = {
     above: 'down', below: 'up', left: 'right', right: 'left'
   };
-  /** How often a running prompt measures its item again, and the change in ideal px that counts. */
+  /** How often a running prompt checks whether the camera's scale at its item changed. */
   private static readonly PROMPT_REACH_CHECK_FRAMES = 15;
-  private static readonly PROMPT_REACH_TOLERANCE = 6;
+  /** The upright line whose length on screen is the camera's scale at the item - see promptScale. */
+  private static readonly PROMPT_SCALE_PROBE_METERS = 10;
   /**
    * Not readonly: models are no longer all present when the game starts (see
    * BabylonModelService.init), so an item created during the window gets an empty placeholder and
@@ -90,6 +91,8 @@ export class BabylonItemImpl implements BabylonItem {
   /** The item's reach the running float was sized to, and the assembly length - see animateSelectPrompt. */
   private selectPromptReach: number | null = null;
   private selectPromptAssemblyLength = 0;
+  /** The camera's scale at the item when the running float was sized - see promptScale. */
+  private selectPromptScale: number | null = null;
   /**
    * The same dispatch the mesh's own pick triggers use. Kept reachable so a click that landed on
    * the ground inside this item's footprint can be routed here instead of becoming a move onto a
@@ -638,6 +641,7 @@ export class BabylonItemImpl implements BabylonItem {
     const sign = side === 'below' || side === 'right' ? 1 : -1;
     const reach = this.promptReach(side);
     this.selectPromptReach = reach;
+    this.selectPromptScale = this.promptScale();
     this.selectPromptAssemblyLength = assemblyLength;
     const {near, far} = promptOffsets(assemblyLength, reach);
     slide.setKeys([
@@ -714,6 +718,31 @@ export class BabylonItemImpl implements BabylonItem {
     return reach * PROMPT_IDEAL_HEIGHT_PX / engine.getRenderHeight();
   }
 
+  /**
+   * The camera's scale at the item: the length on screen, in render pixels, of an upright line of
+   * PROMPT_SCALE_PROBE_METERS at its anchor. It changes with zoom and camera angle and not with
+   * what the item's model does, which is the point - see promptScaleChanged. Null when the anchor
+   * is not in front of the camera.
+   */
+  private promptScale(): number | null {
+    const scene = this.rendererService.getScene();
+    const camera = scene.activeCamera;
+    if (!camera) {
+      return null;
+    }
+    const engine = scene.getEngine();
+    const viewport = camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight());
+    const transform = scene.getTransformMatrix();
+    const foot = this.getContainer().getAbsolutePosition();
+    const head = foot.add(new Vector3(0, BabylonItemImpl.PROMPT_SCALE_PROBE_METERS, 0));
+    const a = Vector3.Project(foot, Matrix.Identity(), transform, viewport);
+    const b = Vector3.Project(head, Matrix.Identity(), transform, viewport);
+    if (a.z <= 0 || a.z >= 1 || b.z <= 0 || b.z >= 1) {
+      return null;
+    }
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  }
+
   private projectPromptAnchor(): { x: number, y: number } | null {
     const scene = this.rendererService.getScene();
     const camera = scene.activeCamera;
@@ -758,13 +787,11 @@ export class BabylonItemImpl implements BabylonItem {
           refit();
         }
         // Zooming changes how big the item is on screen, so the arrow's tip follows it now and
-        // then. Only on a real change: restarting the float every time would make it jitter.
+        // then. Only when the camera changed, not the model: restarting the float on every swing
+        // of an animated part (the Spire's turning dish) made the arrow twitch.
         if (++reachFrames >= BabylonItemImpl.PROMPT_REACH_CHECK_FRAMES) {
           reachFrames = 0;
-          const reach = this.promptReach(this.selectPromptSide);
-          const last = this.selectPromptReach;
-          if ((reach === null) !== (last === null)
-            || (reach !== null && last !== null && Math.abs(reach - last) > BabylonItemImpl.PROMPT_REACH_TOLERANCE)) {
+          if (promptScaleChanged(this.selectPromptScale, this.promptScale())) {
             this.animateSelectPrompt(stackPanel, this.selectPromptSide, this.selectPromptAssemblyLength);
           }
         }
