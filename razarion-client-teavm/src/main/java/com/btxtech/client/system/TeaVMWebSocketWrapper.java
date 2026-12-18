@@ -24,8 +24,22 @@ public class TeaVMWebSocketWrapper {
      * page's own, so the run only pings again instead of judging the socket.
      */
     private static final int HEARTBEAT_MAX_GAP = 2 * HEARTBEAT_INTERVAL;
+    /**
+     * How long an order may go without anything coming back before the page pings, and how long
+     * that ping then gets. An idle world sends nothing, so silence alone proves nothing; but right
+     * after an order the player waits for his unit, and the heartbeat took 20-40 s to notice a dead
+     * socket (PROD 1.-15.12.2026: 27 sessions). A slow line only costs a ping; a reconnect needs the
+     * ping unanswered as well.
+     */
+    private static final int ORDER_REPLY_WAIT = 1000;
+    private static final int ORDER_PING_TIMEOUT = 3000;
 
     private final SimpleExecutorService simpleExecutorService;
+    /**
+     * Attempts since the server last said anything. Not since the socket last opened: a server that
+     * accepts the connection and closes it at once had the page reconnect for ever (PROD 2026-12-05,
+     * 22 minutes). After MAX_RETRIES the page gives up and reloads once the server answers.
+     */
     private int retries;
     private String url;
     private Runnable openCallback;
@@ -36,6 +50,7 @@ public class TeaVMWebSocketWrapper {
     private String heartbeatPing;
     private SimpleScheduledFuture heartbeatTimer;
     private long lastHeartbeatRun;
+    private SimpleScheduledFuture orderCheck;
     /**
      * When the open connection was lost, 0 while it is up - for the [Reconnect] lines, which the
      * worker wrote for its game connection until the page took over the one connection.
@@ -85,7 +100,61 @@ public class TeaVMWebSocketWrapper {
         }
     }
 
+    /**
+     * Sends something the server reacts to - an order - and makes sure that the socket is alive:
+     * nothing back within {@link #ORDER_REPLY_WAIT} gets a ping, and an unanswered ping a new socket.
+     */
+    public void sendOrder(String text) {
+        send(text);
+        InnerWebSocket current = innerWebSocket;
+        if (heartbeatPing == null || orderCheck != null || current == null || !current.isOpen()) {
+            return;
+        }
+        long sentAt = System.currentTimeMillis();
+        orderCheck = simpleExecutorService.schedule(ORDER_REPLY_WAIT, () -> pingAfterOrder(current, sentAt),
+                SimpleExecutorService.Type.CONNECTION_HEARTBEAT);
+    }
+
+    private void pingAfterOrder(InnerWebSocket socket, long sentAt) {
+        orderCheck = null;
+        try {
+            long now = System.currentTimeMillis();
+            // Late by far: the page was asleep, not the line (see HEARTBEAT_MAX_GAP)
+            if (socket != innerWebSocket || !socket.isOpen() || socket.lastReceivedAt >= sentAt
+                    || now - sentAt > 2 * ORDER_REPLY_WAIT) {
+                return;
+            }
+            socket.ping(now);
+            orderCheck = simpleExecutorService.schedule(ORDER_PING_TIMEOUT, () -> judgeOrderPing(socket, sentAt, now),
+                    SimpleExecutorService.Type.CONNECTION_HEARTBEAT);
+        } catch (Throwable t) {
+            JsConsole.warn("TeaVMWebSocketWrapper.pingAfterOrder(): " + t.getMessage());
+        }
+    }
+
+    private void judgeOrderPing(InnerWebSocket socket, long sentAt, long pingAt) {
+        orderCheck = null;
+        try {
+            long now = System.currentTimeMillis();
+            if (socket != innerWebSocket || !socket.isOpen() || socket.lastReceivedAt >= pingAt
+                    || now - pingAt > 2 * ORDER_PING_TIMEOUT) {
+                return;
+            }
+            // console.warn reaches the server log (app.component.ts), so this can be counted.
+            JsConsole.warn("[OrderCheck] nothing back " + (now - sentAt) + " ms after an order, reconnecting");
+            socket.abandon();
+            markLost("order check");
+            createNewSocket();
+        } catch (Throwable t) {
+            JsConsole.warn("TeaVMWebSocketWrapper.judgeOrderPing(): " + t.getMessage());
+        }
+    }
+
     public void close() {
+        if (orderCheck != null) {
+            orderCheck.cancel();
+            orderCheck = null;
+        }
         if (heartbeatTimer != null) {
             heartbeatTimer.cancel();
             heartbeatTimer = null;
@@ -124,6 +193,10 @@ public class TeaVMWebSocketWrapper {
                 return;
             }
             if (gap <= HEARTBEAT_MAX_GAP && current.pingUnanswered()) {
+                if (now - current.pingSentAt < ORDER_PING_TIMEOUT) {
+                    // The ping of an order check, still in its time: that check judges it
+                    return;
+                }
                 // console.warn reaches the server log (app.component.ts), so this can be counted.
                 // The url without its query: that holds the bearer token.
                 String endpoint = url.contains("?") ? url.substring(0, url.indexOf('?')) : url;
@@ -250,6 +323,7 @@ public class TeaVMWebSocketWrapper {
                     return;
                 }
                 lastReceivedAt = System.currentTimeMillis();
+                retries = 0;
                 JsMessageEvent messageEvent = (JsMessageEvent) evt;
                 messageEventCallback.accept(messageEvent);
             });
@@ -262,7 +336,6 @@ public class TeaVMWebSocketWrapper {
                 if (timedOut) {
                     return;
                 }
-                retries = 0;
                 open = true;
                 if (lostAt > 0) {
                     JsConsole.warn("[Reconnect] connection back after " + (System.currentTimeMillis() - lostAt) + " ms");

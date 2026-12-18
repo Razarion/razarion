@@ -33,8 +33,21 @@ public class RazarionServerWebSocketConfiguration implements WebSocketConfigurer
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         // The one connection of a game page, and of the recorder (ClientConnectionService)
         registry.addHandler(clientConnectionService, CommonUrl.CONNECTION_WEB_SOCKET_ENDPOINT)
-                .addInterceptors(new HttpSessionHandshakeInterceptor(), new AuthHandshakeInterceptor(jwtDecoder))
+                .addInterceptors(httpSessionInterceptor(), new AuthHandshakeInterceptor(jwtDecoder))
                 .setAllowedOrigins("*");
+    }
+
+    /**
+     * With a session of its own when the request brings none that is still valid: a guest is known by
+     * his http session, and the one of a phone laid aside for half an hour has expired. The handshake
+     * then came without a session id, the server closed the socket with 1011 and the page reconnected
+     * at once - twice a second, for up to 22 minutes (PROD, 9 times 1.-15.12.2026). With a new session
+     * UserService recognises him by his cookie.
+     */
+    static HttpSessionHandshakeInterceptor httpSessionInterceptor() {
+        HttpSessionHandshakeInterceptor interceptor = new HttpSessionHandshakeInterceptor();
+        interceptor.setCreateSession(true);
+        return interceptor;
     }
 
     @Bean

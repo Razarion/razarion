@@ -5,6 +5,7 @@ import {CockpitDisplayService} from '../cockpit/cockpit-display.service';
 import {UserService} from '../../auth/user.service';
 import {ProgressSaveService} from '../progress/progress-save.service';
 import {RemoteLogging} from '../../backend/remote-logging';
+import {ReloadBrake} from './reload-brake';
 
 /**
  * Shows what the old GWT ServerRestartDialog did, but driven by the automated deployment instead
@@ -153,7 +154,8 @@ export class ServerRestartComponent implements ServerRestartPresenter, OnDestroy
         signal: AbortSignal.timeout(ServerRestartComponent.HEALTH_TIMEOUT_MS)
       })
         .then(response => {
-          if (response.ok) {
+          if (response.ok && ReloadBrake.mayReload(Date.now())) {
+            ReloadBrake.onReload(Date.now());
             this.stopHealthPolling();
             this.stopDownTimer();
             window.location.reload();

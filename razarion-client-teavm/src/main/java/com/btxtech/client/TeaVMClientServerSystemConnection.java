@@ -120,7 +120,8 @@ public class TeaVMClientServerSystemConnection extends AbstractServerSystemConne
                     break;
                 case "send":
                     if (text != null) {
-                        webSocketWrapper.send(text);
+                        // Game packets are the orders, and the questions the worker waits on
+                        webSocketWrapper.sendOrder(text);
                     }
                     break;
                 default:
