@@ -58,8 +58,12 @@ export class SaveProgressComponent {
     }
   }
 
+  continuePlaying(): void {
+    this.progressSaveService.close('BUTTON');
+  }
+
   passwordLogin(): void {
-    this.cockpitDisplayService.showSaveProgressDialog = false;
+    this.progressSaveService.close('LOGIN');
     this.cockpitDisplayService.showLoginDialog = true;
   }
 }

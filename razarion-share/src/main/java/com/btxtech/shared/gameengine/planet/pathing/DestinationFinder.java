@@ -80,7 +80,7 @@ public class DestinationFinder {
 
     private boolean isFree(PathingNodeWrapper pathingNodeWrapper) {
         for (Index index : subNodeIndexScope) {
-            if (!pathingAccess.isTerrainTypeAllowed(terrainType, pathingNodeWrapper.getNodeIndex().add(index))) {
+            if (!pathingAccess.isDriveTerrainTypeAllowed(terrainType, pathingNodeWrapper.getNodeIndex().add(index))) {
                 return false;
             }
         }

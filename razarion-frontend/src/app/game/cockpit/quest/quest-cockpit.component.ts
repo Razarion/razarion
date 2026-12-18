@@ -89,7 +89,7 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
   private questProgressInfo?: QuestProgressInfo;
   /** The "sell everything there" button of a quest that clears a region; GameComponent reads it too. */
   readonly clearRegion = inject(ClearRegionService);
-  /** "Save your progress" waits for quest 405 to be passed. */
+  /** "Save your progress" waits for quest 492 to be passed. */
   private readonly progressSaveService = inject(ProgressSaveService);
 
   constructor(private gwtAngularService: GwtAngularService,

@@ -14,13 +14,6 @@ public class SyncPhysicalAreaInfo {
     private DecimalPosition velocity;
     private List<DecimalPosition> wayPositions;
     private double desiredMoveAngle;
-    /**
-     * Ticks left in which ORCA lets the unit through plants (SyncPhysicalMovable.openPlantPassage). The
-     * server opens the passage for a unit stuck in plants; without it the worker kept the unit wedged
-     * while the server drove it out, and every sync put it metres forward (PROD [SyncSnap] 13.12.2026:
-     * 11 of 11 snaps with the worker standing and the server driving were in clusters of plants).
-     */
-    private int plantPassageTicks;
 
     public DecimalPosition getPosition() {
         return position;
@@ -64,15 +57,6 @@ public class SyncPhysicalAreaInfo {
 
     public SyncPhysicalAreaInfo setDesiredMoveAngle(double desiredMoveAngle) {
         this.desiredMoveAngle = desiredMoveAngle;
-        return this;
-    }
-
-    public int getPlantPassageTicks() {
-        return plantPassageTicks;
-    }
-
-    public SyncPhysicalAreaInfo setPlantPassageTicks(int plantPassageTicks) {
-        this.plantPassageTicks = plantPassageTicks;
         return this;
     }
 

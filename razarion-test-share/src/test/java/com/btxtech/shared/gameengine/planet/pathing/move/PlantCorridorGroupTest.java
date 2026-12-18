@@ -1,6 +1,7 @@
 package com.btxtech.shared.gameengine.planet.pathing.move;
 
 import com.btxtech.shared.datatypes.DecimalPosition;
+import com.btxtech.shared.datatypes.Index;
 import com.btxtech.shared.datatypes.UserContext;
 import com.btxtech.shared.datatypes.Vertex;
 import com.btxtech.shared.dto.FallbackConfig;
@@ -14,6 +15,9 @@ import com.btxtech.shared.gameengine.datatypes.workerdto.IdsDto;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.model.SyncPhysicalMovable;
 import com.btxtech.shared.gameengine.planet.terrain.DaggerTerrainServiceTestBase;
+import com.btxtech.shared.gameengine.planet.terrain.TerrainUtil;
+import com.btxtech.shared.gameengine.planet.terrain.container.TerrainAnalyzer;
+import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -98,6 +102,57 @@ public class PlantCorridorGroupTest extends DaggerTerrainServiceTestBase {
     public void vipersOnTheWayToTheNextUplink() {
         // The replan of the identical path: from the bushes at 756/638 on to 869/739
         driveGroup(prod(750, 625), 9, prod(869.63, 739.56));
+    }
+
+    /**
+     * Local test 2026-12-15: a Viper from (747,346) to (758,757) stopped in front of plants four times, 50 s
+     * instead of 33 s. A* did not see most of the plants (no node centre inside), ORCA did.
+     */
+    @Test
+    public void aViperDrivesThroughPlantsWithoutStopping() {
+        UserContext userContext = createLevel1UserContext();
+        PlayerBaseFull playerBase = getBaseItemService().createHumanBase(0, userContext.getLevelId(), Collections.emptyMap(), userContext.getUserId(), userContext.getName());
+        SyncBaseItem unit = spawn(prod(805, 535), playerBase);
+        tickPlanetService();
+        DecimalPosition destination = prod(758, 757);
+        getCommandService().move(new IdsDto().ids(Collections.singletonList(unit.getId())), destination);
+        tickPlanetService(); // the order is executed in the next tick
+        SyncPhysicalMovable movable = unit.getSyncPhysicalMovable();
+        boolean underWay = false;
+        int ticks = 0;
+        while (movable.hasDestination() && ticks < MAX_TICKS) {
+            tickPlanetService();
+            ticks++;
+            double speed = movable.getVelocity() != null ? movable.getVelocity().magnitude() : 0;
+            underWay |= speed > 10;
+            if (underWay && movable.getPosition().getDistance(destination) > 40) {
+                Assert.assertTrue("stopped at " + movable.getPosition().add(-OFFSET_X, -OFFSET_Y) + " speed " + speed + " tick " + ticks, speed > 3);
+            }
+        }
+        Assert.assertTrue("remaining " + movable.getPosition().getDistance(destination), movable.getPosition().getDistance(destination) < 2);
+    }
+
+    /** Units drive through plants and round rocks; a place to build on is free of both. */
+    @Test
+    public void plantsBlockBuildingOnlyRocksBlockDrivingToo() {
+        TerrainAnalyzer terrainAnalyzer = getTerrainService().getTerrainAnalyzer();
+        int plants = 0;
+        int rocks = 0;
+        for (TerrainObjectPosition position : positions) {
+            double radius = getTerrainService().getTerrainAnalyzer().getTerrainShapeManager().getTerrainTypeService()
+                    .getTerrainObjectConfig(position.getTerrainObjectConfigId()).getRadius();
+            Index node = TerrainUtil.terrainPositionToNodeIndex(position.getPosition());
+            if (radius >= 1.25) {
+                rocks++;
+                Assert.assertEquals(TerrainType.BLOCKED, terrainAnalyzer.getDriveTerrainType(node));
+                Assert.assertEquals(TerrainType.BLOCKED, terrainAnalyzer.getTerrainType(node));
+                Assert.assertFalse(terrainAnalyzer.getObstacles(position.getPosition(), 0.5).isEmpty());
+            } else if (terrainAnalyzer.getTerrainType(node) == TerrainType.BLOCKED && terrainAnalyzer.getDriveTerrainType(node) == TerrainType.LAND) {
+                plants++;
+            }
+        }
+        Assert.assertTrue("rocks " + rocks, rocks > 0);
+        Assert.assertTrue("plants " + plants, plants > 50);
     }
 
     private void driveGroup(DecimalPosition center, int count, DecimalPosition destination) {

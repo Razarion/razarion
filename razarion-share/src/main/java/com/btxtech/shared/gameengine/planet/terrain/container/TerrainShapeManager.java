@@ -155,7 +155,7 @@ public class TerrainShapeManager {
     public boolean isSightBlocked(Line line, TerrainType terrainType) {
         return GeometricUtil.rasterizeLine(line, (int) TerrainUtil.NODE_SIZE)
                 .stream()
-                .map(nodeIndex -> terrainAnalyzer.getTerrainType(nodeIndex))
+                .map(nodeIndex -> terrainAnalyzer.getDriveTerrainType(nodeIndex))
                 .anyMatch(nodeTerrainType -> nodeTerrainType != terrainType);
     }
 

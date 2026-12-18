@@ -15,6 +15,12 @@ public enum UserActivityType {
     GAME_SESSION_STARTED,
     /** "Save your progress" was put in front of the player; detail says where (e.g. LEVEL_9, MENU). */
     PROGRESS_SAVE_OFFERED,
+    /**
+     * "Save your progress" closed without a link asked for; detail how: BUTTON ("Continue playing"), X
+     * (the cross or Escape) or LOGIN (on to the password login). Since 2026-12-18: of the players who
+     * stopped the moment the offer came, the data could not tell whether they had closed it at all.
+     */
+    PROGRESS_SAVE_CLOSED,
     /** A save or sign-in link was mailed; detail SAVE, RESAVE or SIGN_IN. */
     PROGRESS_LINK_SENT,
     /** The player went off to Facebook from "Save progress". */

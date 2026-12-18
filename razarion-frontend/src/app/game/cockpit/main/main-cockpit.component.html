@@ -274,7 +274,7 @@
 </p-dialog>
 
 <p-dialog [header]="progressSaveService.saved ? 'Progress saved' : 'Save your progress'" appendTo="body" [modal]="true"
-          [(visible)]="mainCockpitService.showSaveProgressDialog">
+          [(visible)]="mainCockpitService.showSaveProgressDialog" (onHide)="progressSaveService.onDialogHidden()">
   @if (mainCockpitService.showSaveProgressDialog) {
     <save-progress></save-progress>
   }

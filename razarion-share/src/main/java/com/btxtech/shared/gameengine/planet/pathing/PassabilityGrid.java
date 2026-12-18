@@ -133,7 +133,7 @@ public class PassabilityGrid {
                 if (sx < 0 || sy < 0 || sx >= xCount || sy >= yCount) {
                     return false;
                 }
-                if (!TerrainType.isAllowed(terrainType, analyzer.getTerrainType(new Index(sx, sy)))) {
+                if (!TerrainType.isAllowed(terrainType, analyzer.getDriveTerrainType(new Index(sx, sy)))) {
                     return false;
                 }
             }

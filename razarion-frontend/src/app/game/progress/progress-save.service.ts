@@ -17,11 +17,14 @@ export type ProgressLinkResult = 'SENT' | 'INVALID_EMAIL' | 'TOO_MANY' | 'REGIST
  * quest 405 (unlock an item), the first of level 11: 405 went from 97 to 79 % (30/38,
  * 2026-12-04..09), every one of the 8 who stopped there had the window. Now it comes once 405 is passed,
  * as 419 (build 9 Vipers) begins - a quest of waiting for the factory, nothing to find on screen.
- * Level 12 is no place either: it opens with an unlock as well (417).
+ * There 2026-12-15..18 10 of 53 stopped the moment it came (before 4 of 77), 419 went from 90 to 74 %.
+ * And it brings little: since 2026-11-17 509 players got the offer, 131 gave an address, 32 opened
+ * the link, 6 of them came back another day - mostly players far on (now level 11-17). So it comes to
+ * those who stayed: once quest 492, the last of level 12, is passed, as level 13 begins.
  */
-export const PROGRESS_OFFER_LEVEL = 11;
-/** On {@link PROGRESS_OFFER_LEVEL}, the offer waits until this quest is no longer the one shown. */
-export const PROGRESS_OFFER_AFTER_QUEST = 405;
+export const PROGRESS_OFFER_LEVEL = 13;
+/** The last quest of the level before {@link PROGRESS_OFFER_LEVEL}: passing it opens that level. */
+export const PROGRESS_OFFER_AFTER_QUEST = 492;
 /** A page that opens on the level or later. */
 const OFFER_DELAY_MILLIS = 45000;
 /** Passing the quest or reaching a later level: after the splash ("Quest passed" and the next quest, 3 s). */
@@ -45,13 +48,12 @@ export class ProgressSaveService {
   private offerTimer: ReturnType<typeof setTimeout> | null = null;
   private stateLoaded = false;
   private lastLevel: number | null = null;
-  /** The level this page opened on. */
-  private firstLevel: number | null = null;
-  /** The quest in the quest panel, null for none or not known yet. */
-  private questId: number | null = null;
   /** Whether {@link PROGRESS_OFFER_AFTER_QUEST} was in the quest panel on this page. */
   private sawGateQuest = false;
   private blocked: () => boolean = () => false;
+  /** How the open dialog is being closed, see {@link #close}; null = the cross or Escape. */
+  private closedHow: string | null = null;
+  private linkRequested = false;
 
   constructor(private httpClient: HttpClient,
               private cockpitDisplayService: CockpitDisplayService,
@@ -79,6 +81,7 @@ export class ProgressSaveService {
   }
 
   async requestLink(email: string): Promise<ProgressLinkResult> {
+    this.linkRequested = true;
     try {
       const answer = await firstValueFrom(this.httpClient.post<{ result: ProgressLinkResult }>('/rest/progress/request-link', {email}));
       return answer?.result ?? 'FAILED';
@@ -88,12 +91,34 @@ export class ProgressSaveService {
     }
   }
 
+  /** Closes the dialog from inside it; how: BUTTON ("Continue playing") or LOGIN. */
+  close(how: string): void {
+    this.closedHow = how;
+    this.cockpitDisplayService.showSaveProgressDialog = false;
+  }
+
+  /**
+   * The dialog is gone, however it was closed: recorded unless a link was asked for (that one is
+   * recorded already, PROGRESS_LINK_SENT). Tells whether players who stop at the offer closed it at all.
+   */
+  onDialogHidden(): void {
+    const how = this.closedHow ?? 'X';
+    this.closedHow = null;
+    if (this.linkRequested) {
+      this.linkRequested = false;
+      return;
+    }
+    this.httpClient.post('/rest/progress/closed', null, {params: {how}}).subscribe({error: () => undefined});
+  }
+
   /** Off to Facebook and back - the game page is left for that moment, the progress is on the server. */
   continueWithFacebook(): void {
     window.location.href = '/rest/progress/facebook/start';
   }
 
   open(where: string): void {
+    this.closedHow = null;
+    this.linkRequested = false;
     this.cockpitDisplayService.showSaveProgressDialog = true;
     this.httpClient.post('/rest/progress/offered', null, {params: {where}}).subscribe({error: () => undefined});
   }
@@ -104,43 +129,25 @@ export class ProgressSaveService {
   }
 
   /**
-   * Once per browser, and only once there is something to lose. Passing quest 405 - the first of level
-   * 11 - the offer comes as soon as the "Quest passed" splash is gone, between two quests, where nothing
-   * is half done. A page that opens past that quest offers it a while after loading.
+   * Once per browser, and only once there is something to lose. Passing quest 492 opens level 13, and
+   * the offer comes as soon as the level-up splash is gone. A page that opens on level 13 or later
+   * offers it a while after loading.
    */
   onLevel(levelNumber: number): void {
     const previous = this.lastLevel;
     this.lastLevel = levelNumber;
-    if (this.firstLevel === null) {
-      this.firstLevel = levelNumber;
-    }
     this.consider(previous !== null && levelNumber > previous);
   }
 
   /** The quest the quest panel shows now, null for none. */
   onQuest(questId: number | null): void {
-    this.questId = questId;
     if (questId === PROGRESS_OFFER_AFTER_QUEST) {
       this.sawGateQuest = true;
     }
-    this.consider(this.sawGateQuest);
   }
 
-  /**
-   * Whether the player is past quest 405: a later level, or level 11 with another quest shown. On a
-   * page that came up from level 10, the other quest counts only once 405 was there - the level-up
-   * arrives while the panel still shows 404.
-   */
   private get due(): boolean {
-    const level = this.lastLevel;
-    if (level === null || level < PROGRESS_OFFER_LEVEL) {
-      return false;
-    }
-    if (level > PROGRESS_OFFER_LEVEL) {
-      return true;
-    }
-    return this.questId !== null && this.questId !== PROGRESS_OFFER_AFTER_QUEST
-      && (this.sawGateQuest || this.firstLevel === PROGRESS_OFFER_LEVEL);
+    return this.lastLevel !== null && this.lastLevel >= PROGRESS_OFFER_LEVEL;
   }
 
   /** @param justNow the player got there on this page - right after the splash, not a while after loading */

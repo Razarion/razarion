@@ -62,6 +62,11 @@ public class ProgressController {
         progressSaveService.onOffered(where != null && where.length() <= 32 ? where : null);
     }
 
+    @PostMapping("closed")
+    public void closed(@RequestParam(value = "how", required = false) String how) {
+        progressSaveService.onClosed(how != null && how.length() <= 16 ? how : null);
+    }
+
     /** The link from the mail. Lands on the game, which tells the player how it went. */
     @GetMapping("link/{token}")
     public ResponseEntity<Void> link(@PathVariable("token") String token) {

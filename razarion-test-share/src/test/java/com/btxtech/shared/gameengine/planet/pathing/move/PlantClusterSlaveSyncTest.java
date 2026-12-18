@@ -24,7 +24,8 @@ import java.util.List;
 /**
  * The worker drives a unit out of a cluster of plants the way the server does.
  * <p>
- * The server lets a unit stuck in plants brush through them for 3 s (SyncPhysicalMovable.openPlantPassage).
+ * Until 2026-12-15 plants stopped a unit, and the server let a stuck one brush through them for 3 s; since
+ * then units drive through plants, on the server and in the worker alike. What happened before:
  * The worker did not know about it: its ORCA kept the unit wedged, standing, while the server drove it out,
  * and every sync put it metres forward. PROD 13.12.2026 (Hawk-36): all 11 [SyncSnap] lines with the worker
  * standing (localSpeed 0, crowded) and the server driving (serverVel 4-9 m/s) were in clusters of plants -
@@ -43,8 +44,8 @@ public class PlantClusterSlaveSyncTest extends DaggerTerrainServiceTestBase {
             {559.80, 394.70}, {561.50, 395.70}, {559.60, 401.60}, {561.80, 399.70}, {559.60, 396.70}, {560.30, 398.50}};
     /**
      * The slave here applies the tick info of a tick one tick later than the master ran it, so a Viper at
-     * full speed is 1.7 m apart without any divergence. [SyncSnap] reports from 3 m; without the synced
-     * plant passage the worker fell 11.6 m behind.
+     * full speed is 1.7 m apart without any divergence. [SyncSnap] reports from 3 m; when only the
+     * server let the units through the plants, the worker fell 11.6 m behind.
      */
     private static final double MAX_GAP = 3;
     private final List<TerrainObjectPosition> positions = new ArrayList<>();

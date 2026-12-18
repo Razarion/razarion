@@ -43,7 +43,7 @@ public class TerrainDestinationFinderUtil {
         Index destination = TerrainUtil.terrainPositionToNodeIndex(destinationPosition);
         for (Index index : indices) {
             Index scanPosition = index.add(destination);
-            if (terrainAnalyzer.isTerrainTypeAllowed(terrainType, scanPosition)) {
+            if (terrainAnalyzer.isDriveTerrainTypeAllowed(terrainType, scanPosition)) {
                 allowedNodeIndices.add(scanPosition);
             }
         }
@@ -52,7 +52,7 @@ public class TerrainDestinationFinderUtil {
             PathingNodeWrapper pathingNodeWrapper = terrainAnalyzer.getPathingNodeWrapper(allowedIndex);
             if (pathingNodeWrapper.isFree(terrainType)) {
                 DecimalPosition aStarPosition = pathingNodeWrapper.getCenter();
-                if (terrainAnalyzer.isTerrainTypeAllowed(terrainType, aStarPosition, radius)) {
+                if (terrainAnalyzer.isDriveTerrainTypeAllowed(terrainType, aStarPosition, radius)) {
                     if (!callback.test(aStarPosition)) {
                         return;
                     }

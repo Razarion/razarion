@@ -33,8 +33,6 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
     private static final double STUCK_PROGRESS_DISTANCE = 0.05; // meters per tick
     private static final int STUCK_TICK_THRESHOLD = 15;         // 1.5s at 100ms ticks
     private static final int MAX_REPLANS = 3;                   // give up (stop) after this many replans
-    /** How long a stuck unit may drive through plants, see {@link #openPlantPassage()}: 3 s. */
-    private static final int PLANT_PASSAGE_TICKS = 30;
     /**
      * Orbit break-off. On the LAST way point only, the closest distance ever reached to that point
      * is remembered; a tick that does not beat it by at least {@link #APPROACH_PROGRESS_DISTANCE}
@@ -99,13 +97,6 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
      * from hasDestination() alone cancelled builds that were about to finish.
      */
     private boolean destinationUnreachable;
-    /**
-     * Ticks left in which ORCA lets this unit through small terrain objects (plants), see
-     * {@link #openPlantPassage()}. Opened on the MASTER only, but synchronized and counted down on
-     * both sides: ORCA is the one place where it acts, and ORCA runs in the worker too.
-     */
-    private int plantPassageTicks;
-
     @Inject
     public SyncPhysicalMovable(SyncItemContainerServiceImpl syncItemContainerService, Provider<Path> instancePath) {
         super(syncItemContainerService);
@@ -333,7 +324,7 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
      * Local test 2026-12-15 (L11, 9 Vipers to an Uplink camp): one Viper of the group stood between three
      * plants 0.25-0.4 m apart from its edge, its next way point behind two of them. ORCA pushed it to
      * and fro by 0.1-0.2 m a tick, every tick counted as progress, and it stood there - crowded, at
-     * 1 m/s - for minutes without a single replan, so the plant passage never opened either.
+     * 1 m/s - for minutes without a single replan. (Units drive through plants since then.)
      *
      * @return true when a replan is due (crowded + no progress for STUCK_TICK_THRESHOLD ticks).
      */
@@ -347,25 +338,6 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
             madeProgress = false;
         }
         return stuckDetector.onTick(path != null, crowded, madeProgress);
-    }
-
-    /**
-     * Lets the unit drive through small terrain objects for {@link #PLANT_PASSAGE_TICKS}: called by the
-     * stuck replan when plants are next to it.
-     * <p>
-     * PROD 2026-11-15: six Vipers stood in a cluster of ferns and banana plants (0.4-0.55 m), several of
-     * them a few centimetres inside a plant. A* frees the nodes around a stuck start, so the way out ran
-     * between two plants 1.3 m apart, which a Viper (2 m wide) does not fit through; ORCA kept them off
-     * the plants, and every replan gave the same way. They did not move a metre for minutes. Plants are
-     * decoration a unit may brush through; trees and rocks are not touched by this.
-     */
-    public void openPlantPassage() {
-        plantPassageTicks = PLANT_PASSAGE_TICKS;
-    }
-
-    /** Whether ORCA leaves out the small terrain objects for this unit in the current tick. */
-    public boolean isPlantPassageOpen() {
-        return plantPassageTicks > 0;
     }
 
     public boolean isReplanBudgetExhausted() {
@@ -449,7 +421,6 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
         super.synchronize(syncPhysicalAreaInfo);
         velocity = syncPhysicalAreaInfo.getVelocity();
         desiredMoveAngle = syncPhysicalAreaInfo.getDesiredMoveAngle();
-        plantPassageTicks = syncPhysicalAreaInfo.getPlantPassageTicks();
         if (syncPhysicalAreaInfo.getWayPositions() != null) {
             Path path = instancePath.get();
             path.synchronize(syncPhysicalAreaInfo);
@@ -471,7 +442,6 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
         SyncPhysicalAreaInfo syncPhysicalAreaInfo = super.getSyncPhysicalAreaInfo();
         syncPhysicalAreaInfo.setVelocity(velocity);
         syncPhysicalAreaInfo.setDesiredMoveAngle(desiredMoveAngle);
-        syncPhysicalAreaInfo.setPlantPassageTicks(plantPassageTicks);
         if (path != null) {
             path.fillSyncPhysicalAreaInfo(syncPhysicalAreaInfo);
         }
@@ -495,11 +465,6 @@ public class SyncPhysicalMovable extends AbstractSyncPhysical {
     }
 
     public void finalization() {
-        // Counted down here, in the part of the tick master and worker both run (it used to be in the
-        // MASTER-only detectStuck, and the worker never knew about the passage)
-        if (plantPassageTicks > 0) {
-            plantPassageTicks--;
-        }
         // Fix angle - rotate towards desired move direction
         if (path != null) {
             double deltaAngle = MathHelper.negateAngle(desiredMoveAngle - getAngle());

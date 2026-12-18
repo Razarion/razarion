@@ -56,7 +56,7 @@ public class PathingNodeWrapper {
         if (!terrainAnalyzer.isNodeInBoundary(neighborNodeIndex)) {
             return;
         }
-        TerrainType neighborTerrainType = terrainAnalyzer.getTerrainType(neighborNodeIndex);
+        TerrainType neighborTerrainType = terrainAnalyzer.getDriveTerrainType(neighborNodeIndex);
         if (aStarContext.isAllowed(neighborTerrainType) || isWayOutOfForeignGround(aStarContext, neighborNodeIndex)) {
             northNodeHandler.accept(new PathingNodeWrapper(neighborNodeIndex, neighborTerrainType, terrainAnalyzer));
         }

@@ -50,12 +50,16 @@ public class TerrainAnalyzer {
     /**
      * Per tile bitmask (one bit per node, row-major) of the nodes blocked by terrain objects.
      * Built lazily per tile by stamping every blocking circle once, instead of scanning all
-     * objects of the tile for every single node - see {@link #buildBlockedNodeMask(Index)}.
+     * objects of the tile for every single node - see {@link #buildBlockedNodeMask}.
      */
     private final Map<Index, byte[]> blockedNodeMasks = new HashMap<>();
     private int lastMaskTileX = Integer.MIN_VALUE;
     private int lastMaskTileY = Integer.MIN_VALUE;
     private byte[] lastMask;
+    /** As {@link #blockedNodeMasks}, without the plants: what blocks a driving unit, see {@link #getDriveTerrainType}. */
+    private final Map<Index, byte[]> driveBlockedNodeMasks = new HashMap<>();
+    /** Ground under the nodes only plants block. Few, so a map will do. */
+    private final Map<Index, TerrainType> groundUnderPlants = new HashMap<>();
     /**
      * The blocking terrain object circles, each filed under every cell of {@link #OBSTACLE_CELL_SIZE}
      * its circle touches, row-major, null = no circle. Built on the first {@link #getObstacles} call
@@ -140,6 +144,46 @@ public class TerrainAnalyzer {
     }
 
     /**
+     * The terrain type as a driving unit meets it: plants - terrain objects below
+     * {@link ObstacleTerrainObject#PLANT_MAX_RADIUS} - are decoration it drives through, trees and rocks
+     * block. Everything that plans or follows a way asks here, and {@link #getObstacles} leaves the same
+     * plants out for ORCA. {@link #getTerrainType} stays the answer for a place to build or to stand on.
+     * <p>
+     * A node blocks if its centre lies in an object, and 77 % of the plants (0.4-0.85 m on 1 m nodes) lie
+     * between the centres: A* led the way right through them, ORCA, which knows the exact circles since
+     * 2026-11-03, stopped the unit in front of each. Local test 2026-12-15, a Viper from (747,346) to
+     * (758,757): 50 s instead of 33 s, with four stops.
+     */
+    public TerrainType getDriveTerrainType(Index terrainNodeIndex) {
+        if (terrainShapeManager == null || !isBlockedByTerrainObject(terrainNodeIndex) || isDriveBlockedByTerrainObject(terrainNodeIndex)) {
+            return getTerrainType(terrainNodeIndex);
+        }
+        TerrainType ground = groundUnderPlants.get(terrainNodeIndex);
+        if (ground == null) {
+            ground = analyzeGround(terrainNodeIndex);
+            groundUnderPlants.put(terrainNodeIndex, ground);
+        }
+        return ground;
+    }
+
+    public boolean isDriveTerrainTypeAllowed(TerrainType terrainType, Index nodeIndex) {
+        return TerrainType.isAllowed(terrainType, getDriveTerrainType(nodeIndex));
+    }
+
+    /** {@link #isTerrainTypeAllowed(TerrainType, DecimalPosition, double)} for a driving unit. */
+    public boolean isDriveTerrainTypeAllowed(TerrainType terrainType, DecimalPosition terrainPosition, double radius) {
+        if (!terrainType.isAreaCheck()) {
+            return isDriveTerrainTypeAllowed(terrainType, terrainPositionToNodeIndex(terrainPosition));
+        }
+        for (Index node : areaCheckNodes(terrainPosition, radius)) {
+            if (!isDriveTerrainTypeAllowed(terrainType, node)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Forgets every terrain type worked out so far. For a height map that arrived after the game
      * started: a type read from a stand-in height would otherwise stay wrong for the life of the
      * planet. The blocked-node masks stay - they come from the terrain objects, not the heights.
@@ -147,6 +191,7 @@ public class TerrainAnalyzer {
     public void clearTerrainTypeCache() {
         terrainTypeTiles = null;
         terrainTypeOffGrid.clear();
+        groundUnderPlants.clear();
     }
 
     private TerrainType analyze(Index terrainNodeIndex) {
@@ -157,7 +202,11 @@ public class TerrainAnalyzer {
         } else if (isBlockedByLocalNodeMask(terrainNodeIndex)) {
             return TerrainType.BLOCKED;
         }
+        return analyzeGround(terrainNodeIndex);
+    }
 
+    /** The terrain type from the heights alone. */
+    private TerrainType analyzeGround(Index terrainNodeIndex) {
         double blHeight = getHeightNodeAt(terrainNodeIndex);
         double brHeight = getHeightNodeAt(terrainNodeIndex.add(1, 0));
         double trHeight = getHeightNodeAt(terrainNodeIndex.add(1, 1));
@@ -232,6 +281,22 @@ public class TerrainAnalyzer {
         return (mask[bit >> 3] & (1 << (bit & 7))) != 0;
     }
 
+    /** Only for nodes {@link #isBlockedByTerrainObject} says yes to, so the node is on the map. */
+    private boolean isDriveBlockedByTerrainObject(Index terrainNodeIndex) {
+        Index terrainTileIndex = nodeIndexToTileIndex(terrainNodeIndex);
+        byte[] mask = driveBlockedNodeMasks.get(terrainTileIndex);
+        if (mask == null) {
+            mask = buildBlockedNodeMask(terrainTileIndex, false);
+            driveBlockedNodeMasks.put(terrainTileIndex, mask);
+        }
+        if (mask.length == 0) {
+            return false;
+        }
+        Index local = terrainNodeIndex.sub(tileIndexToNodeIndex(terrainTileIndex));
+        int bit = local.getY() * NODE_X_COUNT + local.getX();
+        return (mask[bit >> 3] & (1 << (bit & 7))) != 0;
+    }
+
     private byte[] getBlockedNodeMask(int tileX, int tileY) {
         if (tileX == lastMaskTileX && tileY == lastMaskTileY) {
             return lastMask;
@@ -239,7 +304,7 @@ public class TerrainAnalyzer {
         Index terrainTileIndex = new Index(tileX, tileY);
         byte[] mask = blockedNodeMasks.get(terrainTileIndex);
         if (mask == null) {
-            mask = buildBlockedNodeMask(terrainTileIndex);
+            mask = buildBlockedNodeMask(terrainTileIndex, true);
             blockedNodeMasks.put(terrainTileIndex, mask);
         }
         lastMaskTileX = tileX;
@@ -259,7 +324,7 @@ public class TerrainAnalyzer {
      * blocking circle reaching across a tile border does not block on the other side. That quirk
      * is shared with the pathing and deliberately left untouched here.
      */
-    private byte[] buildBlockedNodeMask(Index terrainTileIndex) {
+    private byte[] buildBlockedNodeMask(Index terrainTileIndex, boolean plants) {
         TerrainShapeTile terrainShapeTile = terrainShapeManager.getTerrainShapeTile(terrainTileIndex);
         if (terrainShapeTile == null || terrainShapeTile.getNativeTerrainShapeObjectLists() == null) {
             return NO_BLOCKED_NODES;
@@ -268,7 +333,7 @@ public class TerrainAnalyzer {
         byte[] mask = null;
         for (NativeTerrainShapeObjectList nativeTerrainShapeObjectList : terrainShapeTile.getNativeTerrainShapeObjectLists()) {
             double radius = terrainShapeManager.getTerrainTypeService().getTerrainObjectConfig(nativeTerrainShapeObjectList.terrainObjectConfigId).getRadius();
-            if (radius <= 0.0) {
+            if (radius <= 0.0 || (!plants && ObstacleTerrainObject.isPlant(radius))) {
                 continue;
             }
             for (NativeTerrainShapeObjectPosition position : nativeTerrainShapeObjectList.terrainShapeObjectPositions) {
@@ -426,7 +491,8 @@ public class TerrainAnalyzer {
     }
 
     /**
-     * The blocking terrain objects whose circle comes closer to position than radius, for ORCA.
+     * The trees and rocks whose circle comes closer to position than radius, for ORCA. Plants are left
+     * out, as they are for A* - see {@link #getDriveTerrainType}.
      * <p>
      * This returned nothing for years (TODO), so ORCA kept units apart from each other only: a group
      * pushing through a wood shoved its units right into trees and rocks. The way point choice in
@@ -490,7 +556,7 @@ public class TerrainAnalyzer {
                 }
                 for (NativeTerrainShapeObjectList nativeTerrainShapeObjectList : terrainShapeTile.getNativeTerrainShapeObjectLists()) {
                     double objectRadius = terrainShapeManager.getTerrainTypeService().getTerrainObjectConfig(nativeTerrainShapeObjectList.terrainObjectConfigId).getRadius();
-                    if (objectRadius <= 0.0) {
+                    if (objectRadius <= 0.0 || ObstacleTerrainObject.isPlant(objectRadius)) {
                         continue;
                     }
                     for (NativeTerrainShapeObjectPosition objectPosition : nativeTerrainShapeObjectList.terrainShapeObjectPositions) {
@@ -518,6 +584,7 @@ public class TerrainAnalyzer {
         return cells;
     }
 
+    /** Whether a unit can drive straight to the target, see {@link #getDriveTerrainType}. */
     public boolean isInSight(DecimalPosition start, double radius, DecimalPosition target, TerrainType terrainType) {
         if (start.equals(target)) {
             return true;
@@ -534,7 +601,7 @@ public class TerrainAnalyzer {
     }
 
     public PathingNodeWrapper getPathingNodeWrapper(Index nodeIndex) {
-        return new PathingNodeWrapper(nodeIndex, getTerrainType(nodeIndex), this);
+        return new PathingNodeWrapper(nodeIndex, getDriveTerrainType(nodeIndex), this);
     }
 
     public PathingNodeWrapper getPathingNodeWrapper(DecimalPosition terrainPosition) {

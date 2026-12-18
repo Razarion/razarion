@@ -128,6 +128,19 @@ public class UserActivityService {
         }
     }
 
+    public void onProgressSaveClosed(String userId, String detail) {
+        try {
+            var userActivity = new UserActivity()
+                    .userActivityType(UserActivityType.PROGRESS_SAVE_CLOSED)
+                    .serverTime(new Date())
+                    .userId(userId)
+                    .detail(detail);
+            mongoTemplate.save(userActivity, USER_ACTIVITY);
+        } catch (Exception e) {
+            logger.warn(e.getMessage(), e);
+        }
+    }
+
     public void onProgressFacebookStarted(String userId) {
         try {
             var userActivity = new UserActivity()

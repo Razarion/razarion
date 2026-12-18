@@ -9,7 +9,7 @@ import java.util.Objects;
  * 20.09.2016.
  */
 public class ObstacleTerrainObject extends Obstacle {
-    /** See {@link #isPlant()}. */
+    /** See {@link #isPlant}. */
     public static final double PLANT_MAX_RADIUS = 1.0;
     private final Circle2D circle;
 
@@ -22,11 +22,12 @@ public class ObstacleTerrainObject extends Obstacle {
     }
 
     /**
-     * Small enough to be a plant rather than a tree or a rock: ferns, banana plants and palm bushes on
-     * PLANET 117 are 0.4-0.85 m, trees and rocks from 1.5 m on.
+     * Small enough to be a plant rather than a rock a unit has to drive round: ferns, banana plants, palms
+     * and pebbles on PLANET 117 are 0.25-0.85 m, the rocks from 1.25 m on. Units drive through plants
+     * (TerrainAnalyzer.getDriveTerrainType); nothing is built on them.
      */
-    public boolean isPlant() {
-        return circle.getRadius() < PLANT_MAX_RADIUS;
+    public static boolean isPlant(double radius) {
+        return radius < PLANT_MAX_RADIUS;
     }
 
     @Override

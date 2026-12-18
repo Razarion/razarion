@@ -264,6 +264,13 @@ public class ProgressSaveService {
         }
     }
 
+    public void onClosed(String how) {
+        String userId = userService.getUserIdFromContextOrNull();
+        if (userId != null) {
+            userActivityService.onProgressSaveClosed(userId, how);
+        }
+    }
+
     enum Limit {
         NONE, ADDRESS, IP, PLAYER, OVERALL
     }
