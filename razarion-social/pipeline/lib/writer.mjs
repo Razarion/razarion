@@ -9,8 +9,11 @@
 // "Recorded in the game's own engine" - and on X their reach per post fell to a twentieth of the
 // hand-written ones before them, which were in the first person and asked the reader something.
 // A tone is chosen per post and kept in the ledger, so which one carries can be measured. On X the
-// text is always the first-person question (2026-11-29): its reach had fallen to 6 a post in every
-// tone, and the summer's hand-written posts that reached 500-1000 were all of that kind.
+// text always ends on a question to the reader (2026-11-29): its reach had fallen to 6 a post in
+// every tone, and the summer's hand-written posts that reached 500-1000 were all of that kind.
+// Not personal (2026-12-18): the posts used to speak as "the solo developer" and wrote lines like
+// "I make this game alone, so seeing someone ... is a good moment". The game and what happens in
+// it are the subject - never the person who makes it, nor how anybody feels about it.
 //
 // What the model may say is fenced in twice. The instructions allow only what the facts contain,
 // and the answer is checked here: every number in it must be one of the numbers it was given,
@@ -23,16 +26,16 @@ import { tmpdir } from 'node:os';
 import { xLength } from './entries.mjs';
 
 export const TONES = {
-  question: 'First person, as the solo developer. Casual and direct. Ends with one genuine question to the reader that is easy to answer in a comment.',
+  question: 'Casual and direct, talking to the reader about what is shown. Ends with one genuine question to the reader that is easy to answer in a comment.',
   'matter-of-fact': 'Third person, calm and concrete. Says what is shown and why it is interesting. No question, no exclamation marks.',
-  'behind-the-scenes': 'First person, as the solo developer. What I built or noticed, and why it matters to a player. Honest, a little nerdy.',
+  'behind-the-scenes': 'What was built or changed in the game, how it works, and why it matters to a player. Concrete, a little nerdy.',
   punchy: 'Short and energetic. One strong opening line, then the essentials. At most one exclamation mark.',
 };
 
 const MODEL = 'sonnet';
 const TIMEOUT_MS = 180_000;
 
-const SYSTEM = `You write social media posts for Razarion, an open-source multiplayer real-time strategy game that runs in a browser tab: one persistent world shared by all players, no download, no account needed. It is made by a solo developer.
+const SYSTEM = `You write social media posts for Razarion, an open-source multiplayer real-time strategy game that runs in a browser tab: one persistent world shared by all players, no download, no account needed.
 
 Rules - breaking any of them makes the post unusable:
 - State only what the "facts" and "reference" fields say. Never invent numbers, features, plans, dates, events or anything about other players.
@@ -41,16 +44,20 @@ Rules - breaking any of them makes the post unusable:
 - Never name a player, a base or a bot.
 - No links and no URLs anywhere - the pipeline adds them. No hashtags - the pipeline adds them.
 - "reference" is the plain template version of this post. It shows what has to get across - do not copy its wording, its order or its lists. Pick the one or two facts that make the point and leave the rest to the picture.
+- Not personal: never write about who makes the game (no "I make this alone", "solo developer", "one-person project", "made by one developer") and never about anyone's feelings ("a good moment", "makes my day", "proud", "love seeing"). The game and what happens in it are the subject.
 - English. Write like a person, not like an ad. Do not end with the same slogan every time, and never write "Recorded in the game's own engine".
 
 Answer with one JSON object and nothing else:
 {"hook": "...", "x": "...", "instagram": "...", "facebook": "...", "youtube_title": "...", "youtube_description": "..."}
 - hook: the line written over the first seconds of the video, read before anything happens - at most 7 words and 45 characters. It makes the viewer want to see what comes: the situation or the stakes, not the outcome. No emoji, no hashtag, no full stop at the end.
-- x: at most 240 characters. Whatever the tone: first person, as the solo developer, ending with one genuine question to the reader that is easy to answer in a reply.
+- x: at most 240 characters. Whatever the tone: ending with one genuine question to the reader that is easy to answer in a reply.
 - instagram: one to three short paragraphs.
 - facebook: like instagram, may be a little longer.
 - youtube_title: at most 70 characters, no clickbait, no emoji.
 - youtube_description: one to three sentences.`;
+
+// Talk about the maker or about feelings - the model slips back into it now and then.
+const PERSONAL = /\b(alone|solo|by myself|on my own|one[- ](person|man|developer|dev)|single developer|indie dev(eloper)?|my (game|project)|i (make|made|build|built|develop|developed) (this|the) game|good moment|makes? my day|proud|love seeing|i love)\b/i;
 
 const PROMISE = /\b(next (post|time|week)|stay tuned|coming soon|tomorrow|i'?ll (show|run|post|share|reveal)|we'?ll (show|run|post|share|reveal)|answer (in|next|below soon)|before i run)\b/i;
 
@@ -77,6 +84,8 @@ export function checkWritten(written, allowedSource) {
   if (/(^|\s)#\w/.test(all)) problems.push('There is a hashtag in the text. Remove it.');
   const promise = all.match(PROMISE);
   if (promise) problems.push(`"${promise[0]}" promises something nobody has planned. Remove it.`);
+  const personal = all.match(PERSONAL);
+  if (personal) problems.push(`"${personal[0]}" is personal. Write about the game and what happens in it, not about who makes it or how anyone feels.`);
   if (xLength(written.x) > 240) problems.push(`x is ${xLength(written.x)} characters, at most 240.`);
   if (written.youtube_title.length > 70) problems.push(`youtube_title is ${written.youtube_title.length} characters, at most 70.`);
   const hook = written.hook.trim();

@@ -6,7 +6,8 @@
 //   node assemble_showcase.mjs --story terrain-1 --check     # only list what the story needs
 //   node assemble_showcase.mjs --story bot-1 --thumbnail     # only the thumbnail of the story
 //
-// The story is written here, in the first person - the posts that do well are Beat's own voice.
+// The story is written here. Not personal (2026-12-18): the game is the subject, not the person
+// who makes it - no "my RTS", no "I tried", nothing about anyone's feelings.
 // Each segment is rendered to the same format first (1920x1080, 30 fps, a silent audio track so
 // that a music bed can be laid under it later) and then joined without another encode.
 
@@ -48,8 +49,8 @@ const LAB_WALL = (state) => labTake(`20261021-1713-wall-grass-foot-${state}-land
  */
 const STORIES = {
   'terrain-1': [
-    { clip: take('20261007-1810-island-reveal-01-none-landscape'), from: 2, to: 6.5, title: 'My island looked boring.' },
-    { clip: take('20261008-1833-island-final-01-all-landscape'), from: 6.5, to: 11, title: 'So I changed it, one thing at a time.' },
+    { clip: take('20261007-1810-island-reveal-01-none-landscape'), from: 2, to: 6.5, title: 'The island looked boring.' },
+    { clip: take('20261008-1833-island-final-01-all-landscape'), from: 6.5, to: 11, title: 'Then it changed, one thing at a time.' },
     { card: ['Razarion devlog', 'Terrain: light, clouds, relief, wind, paths and the ground itself'], seconds: 3.5 },
     { card: ['1 · From above', 'Same camera, same island - one improvement more every few seconds'], seconds: 3 },
     { clip: cut('ch-island-reveal') },
@@ -70,7 +71,7 @@ const STORIES = {
   // Opens on the finished bases - the picture that makes people stay - and only then shows where
   // they came from.
   'bot-1': [
-    { clip: take('20261011-0748-garrison-final-reveal-05-all-landscape'), from: 3, to: 8, title: 'My RTS bot bases look like this now.' },
+    { clip: take('20261011-0748-garrison-final-reveal-05-all-landscape'), from: 3, to: 8, title: 'The bot bases in Razarion look like this now.' },
     { clip: take('20261011-0755-platform-final-reveal-05-all-landscape'), from: 4, to: 8.5 },
     { clip: take('20261011-0748-garrison-final-reveal-01-none-landscape'), from: 3, to: 8, title: 'A week ago: grey parking lots.' },
     { card: ['Razarion devlog', 'Bot bases: markings, a logo, clouds and a bed of gravel'], seconds: 3.5 },
@@ -101,7 +102,7 @@ const STORIES = {
   // Before: the takes of dcb48d423, the cliffs and boulders as they were; now: the same camera plans
   // on the shared rock material.
   'rock-1': [
-    { clip: take(`${ROCK_NOW.pond}-pond-rock-final-01-all-landscape`), from: 3, to: 8, title: 'Cliffs and boulders in my RTS - one stone now.' },
+    { clip: take(`${ROCK_NOW.pond}-pond-rock-final-01-all-landscape`), from: 3, to: 8, title: 'Cliffs and boulders in Razarion - one stone now.' },
     { clip: take('20261011-1102-pond-rock-before-01-all-landscape'), from: 3, to: 8, title: 'Before: two kinds of rock that did not match.' },
     { card: ['Razarion devlog', 'Rocks: one stone for cliffs and boulders, moss, and the light of the ground'], seconds: 3.5 },
     { image: graphic('rock-one-stone'), seconds: 7 },
@@ -125,7 +126,7 @@ const STORIES = {
   // Before: the takes of 856ade507, sand by height alone; now: the shore strip, wet sand, the sea floor,
   // the lagoon and caustics (record_showcase.mjs --label beach-lagoon, state 01-all).
   'beach-1': [
-    { clip: take(`${BEACH_NOW.cove}-cove-beach-lagoon-01-all-landscape`), from: 3, to: 8, title: 'The beaches in my RTS, now.' },
+    { clip: take(`${BEACH_NOW.cove}-cove-beach-lagoon-01-all-landscape`), from: 3, to: 8, title: 'The beaches in Razarion, now.' },
     { clip: take(`${BEACH_BEFORE.shore}-shore-beach-before-01-all-landscape`), from: 3, to: 8, title: 'Before: the surf broke on grass.' },
     { card: ['Razarion devlog', 'Beaches: sand along every waterline, wet sand, and a turquoise lagoon'], seconds: 3.5 },
     { card: ['1 · Grass in the sea', 'Most of the coast rises out of the water within a metre or two - too steep for sand by height alone'], seconds: 4.5 },
@@ -146,7 +147,7 @@ const STORIES = {
   // A devlog of an experiment that did not make it: the lab stays, the cliff walls are parked on a
   // branch. The wall takes are of the lab with the experiments switched (terrain-mountains branch).
   'lab-1': [
-    { clip: LAB_WALL('03-cliffStep+grassFoot'), from: 2, to: 7, title: 'I tried to give the cliffs in my RTS a real wall.' },
+    { clip: LAB_WALL('03-cliffStep+grassFoot'), from: 2, to: 7, title: 'An experiment: cliffs in Razarion with a real wall.' },
     { clip: LAB_WALL('01-none'), from: 2, to: 7, title: 'Today they are painted onto the ground.' },
     { card: ['Razarion devlog', 'A terrain lab - and cliffs that went back in the drawer'], seconds: 3.5 },
     { card: ['1 · A lab for the terrain', 'The game\'s own renderer over the starting island, without the game: sliders, switches, one reload'], seconds: 4.5 },
