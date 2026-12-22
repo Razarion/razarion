@@ -36,7 +36,6 @@ import {GroundPaths} from "./ground-paths";
 import {GroundZone} from "./ground-zone";
 import {prewarmPebbles} from "./bot-ground-gravel-material";
 import {ShadowGenerator} from "@babylonjs/core/Lights/Shadows/shadowGenerator";
-import {InputBlock} from "@babylonjs/core/Materials/Node/Blocks/Input/inputBlock";
 import {NodeMaterial} from "@babylonjs/core/Materials/Node/nodeMaterial";
 import {InternalTexture} from "@babylonjs/core/Materials/Textures/internalTexture";
 import {Color3} from "@babylonjs/core/Maths/math.color";
@@ -87,6 +86,7 @@ import {RenderTelemetry, RenderTelemetrySceneStats} from "./render-telemetry";
 import {AdaptiveResolution} from "./adaptive-resolution";
 import {ParkedMeshFilter} from "./parked-mesh-filter";
 import {OutOfViewJump, TIP_OVERLAY_ATTRIBUTE} from './out-of-view-jump';
+import {GroundDirectionTrail, layoutTrail, TrailLayout} from './ground-direction-trail';
 import {whenStartModelsReady} from './boot-gate';
 import {ShadowQuality} from "./shadow-quality";
 import {TextureMemory} from "./texture-memory";
@@ -204,7 +204,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   public touchCameraControl!: TouchCameraControl;
   private viewFieldListeners: ViewFieldListener[] = [];
   private viewField?: ViewField;
-  private outOfViewPlane?: Mesh;
+  private directionTrail?: GroundDirectionTrail;
   private placeMarkerMesh?: Mesh;
   private placeMarkerMaterial?: NodeMaterial;
   /** Live acknowledgement pulses on attack/harvest targets. They remove themselves when done. */
@@ -1626,48 +1626,61 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     if (!this.uiSettingsService.tipsVisible) {
       markerConfig = null;
     }
-    if (markerConfig && target) {
-      this.outOfViewJump.show(target, angle, (x, y) => {
-        this.firstInteractionTrackerService.report('ARROW_JUMP');
-        const center = this.arrowJumpFraming ? this.arrowJumpFraming(x, y) : {x, y};
-        this.setViewFieldCenter(center.x, center.y);
-      });
-    } else {
+    if (!markerConfig || !target) {
+      this.directionTrail?.dispose();
       this.outOfViewJump.hide();
+      return;
     }
-    if (markerConfig) {
-      if (!markerConfig.outOfViewNodesMaterialId) {
-        console.warn("No outOfViewNodesMaterialId set");
-        return;
+    // Chevrons on the ground leading toward the target. Too close to the view centre for a trail
+    // (a target hidden under the HUD, say) there are none, and the chip alone is left.
+    const layout = this.layoutDirectionTrail(target);
+    if (layout) {
+      if (!this.directionTrail) {
+        this.directionTrail = new GroundDirectionTrail(this.scene);
       }
-      if (!this.outOfViewPlane) {
-        this.outOfViewPlane = MeshBuilder.CreatePlane("Out of view plane", {size: markerConfig.outOfViewSize}, this.scene);
-        this.outOfViewPlane.parent = this.camera;
-        this.outOfViewPlane.position.z = markerConfig.outOfViewDistanceFromCamera;
-        this.outOfViewPlane.rotation.x = this.camera.rotation.x;
-        this.outOfViewPlane.isPickable = false;
-        let nodeMaterial = <NodeMaterial>this.babylonModelService.getBabylonMaterial(markerConfig.outOfViewNodesMaterialId!);
-        // nodeMaterial = nodeMaterial.clone(`Out of view plane outOfViewNodesMaterialId: ${markerConfig.outOfViewNodesMaterialId}`);
-        nodeMaterial.ignoreAlpha = false; // Can not be saved in the NodeEditor
-        this.outOfViewPlane.material = nodeMaterial;
-        let angleBlock = <InputBlock>(<NodeMaterial>this.outOfViewPlane.material).getBlockByName("angle");
-        if (!angleBlock) {
-          console.warn(`No angle block found in outOfViewNodesMaterialId: ${markerConfig.outOfViewNodesMaterialId}`);
-        } else {
-          angleBlock.value = angle;
-        }
-      } else {
-        let angleBlock = <InputBlock>(<NodeMaterial>this.outOfViewPlane.material).getBlockByName("angle");
-        if (angleBlock) {
-          angleBlock.value = angle;
-        }
-      }
+      this.directionTrail.show(layout, (x, y) => this.getTerrainHeightAt(x, y), this.centerTerrainHeight ?? 0);
     } else {
-      if (this.outOfViewPlane) {
-        this.outOfViewPlane.dispose();
-        this.outOfViewPlane = undefined;
-      }
+      this.directionTrail?.dispose();
     }
+    this.outOfViewJump.show(target, angle, (x, y) => {
+      this.firstInteractionTrackerService.report('ARROW_JUMP');
+      const center = this.arrowJumpFraming ? this.arrowJumpFraming(x, y) : {x, y};
+      this.setViewFieldCenter(center.x, center.y);
+    }, layout ? this.groundToCanvasCss(layout.end.x, layout.end.y) : null);
+  }
+
+  /** The chevrons from the view centre toward the target, inside the view field. */
+  private layoutDirectionTrail(target: { x: number, y: number }): TrailLayout | null {
+    const viewField = this.getCurrentViewField();
+    if (!viewField) {
+      return null;
+    }
+    const corners = [viewField.getBottomLeft(), viewField.getBottomRight(), viewField.getTopRight(), viewField.getTopLeft()]
+      .map(corner => ({x: corner.getX(), y: corner.getY()}));
+    const center = viewField.getScreenCenter();
+    return layoutTrail({x: center.getX(), y: center.getY()}, target, corners);
+  }
+
+  /** A ground point in CSS pixels relative to the canvas, unclamped; null behind the camera. */
+  private groundToCanvasCss(x: number, y: number): { x: number, y: number } | null {
+    const engine = this.scene.getEngine();
+    const canvas = engine.getRenderingCanvas();
+    const camera = this.scene.activeCamera;
+    const width = engine.getRenderWidth();
+    const height = engine.getRenderHeight();
+    if (!canvas || !camera || width <= 0 || height <= 0) {
+      return null;
+    }
+    const projected = Vector3.Project(
+      new Vector3(x, this.centerTerrainHeight ?? 0, y),
+      Matrix.Identity(),
+      this.scene.getTransformMatrix(),
+      camera.viewport.toGlobal(width, height));
+    if (projected.z <= 0 || projected.z >= 1) {
+      return null;
+    }
+    const rect = canvas.getBoundingClientRect();
+    return {x: projected.x * rect.width / width, y: projected.y * rect.height / height};
   }
 
   /**

@@ -31,8 +31,11 @@ export class OutOfViewJump {
 
   /**
    * @param angle the arrow's angle - 0 is east, counter-clockwise, north up the picture
+   * @param anchor where the chip goes, in CSS pixels from the canvas' top left: just past the end of
+   *               the trail on the ground. Without one it sits on the ray along the angle.
    */
-  show(target: { x: number, y: number }, angle: number, onJump: (x: number, y: number) => void): void {
+  show(target: { x: number, y: number }, angle: number, onJump: (x: number, y: number) => void,
+       anchor: { x: number, y: number } | null = null): void {
     const canvas = this.canvas();
     if (!canvas) {
       return;
@@ -45,7 +48,7 @@ export class OutOfViewJump {
       // the place is computed from the canvas' own rectangle either way.
       document.body.appendChild(this.element);
     }
-    this.place(canvas, angle);
+    this.place(canvas, angle, anchor);
   }
 
   hide(): void {
@@ -97,11 +100,21 @@ export class OutOfViewJump {
     return button;
   }
 
-  /** On the ray from the picture's centre along the arrow, past its tip, kept inside the picture. */
-  private place(canvas: HTMLCanvasElement, angle: number): void {
+  /**
+   * At the anchor, or on the ray from the picture's centre along the arrow; either way kept inside
+   * the picture.
+   */
+  private place(canvas: HTMLCanvasElement, angle: number, anchor: { x: number, y: number } | null): void {
     const canvasRect = canvas.getBoundingClientRect();
     const halfWidth = Math.max(0, canvasRect.width / 2 - OutOfViewJump.EDGE_MARGIN_PX * 1.6);
     const halfHeight = Math.max(0, canvasRect.height / 2 - OutOfViewJump.EDGE_MARGIN_PX);
+    if (anchor) {
+      const x = Math.min(Math.max(anchor.x - canvasRect.width / 2, -halfWidth), halfWidth);
+      const y = Math.min(Math.max(anchor.y - canvasRect.height / 2, -halfHeight), halfHeight);
+      this.element!.style.left = `${canvasRect.left + canvasRect.width / 2 + x}px`;
+      this.element!.style.top = `${canvasRect.top + canvasRect.height / 2 + y}px`;
+      return;
+    }
     const dx = Math.cos(angle);
     const dy = -Math.sin(angle); // north is up the picture
     const scale = Math.min(
