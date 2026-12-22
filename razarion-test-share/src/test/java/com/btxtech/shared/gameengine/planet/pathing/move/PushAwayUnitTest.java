@@ -13,7 +13,7 @@ import org.junit.Test;
 public class PushAwayUnitTest extends ScenarioBaseTest {
     @Test
     public void singlePushAway1() {
-        testScenario(new Scenario("PushAwayUnitTest_singlePushAway1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 140), new DecimalPosition(100, 140));
@@ -24,7 +24,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void singlePushAway2() {
-        testScenario(new Scenario("PushAwayUnitTest_singlePushAway2.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 140), new DecimalPosition(100, 140));
@@ -35,7 +35,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void doublePushAway1() {
-        testScenario(new Scenario("PushAwayUnitTest_doublePushAway1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 140), new DecimalPosition(100, 140));
@@ -47,7 +47,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void doublePushAway2() {
-        testScenario(new Scenario("PushAwayUnitTest_doublePushAway2.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 140), new DecimalPosition(100, 140));
@@ -59,7 +59,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void multiplePushAway1() {
-        testScenario(new Scenario("PushAwayUnitTest_multiplePushAway1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(100, 142), new DecimalPosition(160, 142));
@@ -70,7 +70,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void multiplePushAway1R() {
-        testScenario(new Scenario("PushAwayUnitTest_multiplePushAway1R.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemGroup(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, 2, new DecimalPosition(140, 144), null);
@@ -81,7 +81,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void multiplePushAway2() {
-        testScenario(new Scenario("PushAwayUnitTest_multiplePushAway2.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(100, 144), new DecimalPosition(160, 144));
@@ -92,7 +92,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void multiplePushAway2R() {
-        testScenario(new Scenario("PushAwayUnitTest_multiplePushAway2R.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemGroup(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, 5, new DecimalPosition(140, 144), null);
@@ -103,7 +103,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void multiplePushAway3() {
-        testScenario(new Scenario("PushAwayUnitTest_multiplePushAway3.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemGroup(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, 2, new DecimalPosition(100, 146), new DecimalPosition(170, 144));
@@ -114,7 +114,7 @@ public class PushAwayUnitTest extends ScenarioBaseTest {
 
     @Test
     public void multiplePushAway3R() {
-        testScenario(new Scenario("PushAwayUnitTest_multiplePushAway3R.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemGroup(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, 5, new DecimalPosition(140, 144), null);

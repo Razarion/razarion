@@ -21,6 +21,11 @@ import java.util.List;
  * reached, the next one is current.
  */
 public class PathBlockedNodeTest extends ScenarioBaseTest {
+    /** Needs the blocked ground of the bundled height map, not the level scenario land. */
+    @Override
+    protected void onTerrainSetup(com.btxtech.shared.mock.TestNativeTerrainShapeAccess terrainShapeAccess) {
+    }
+
 
     /**
      * A* let a stuck unit out only through nodes closer than its grown radius - the margin the

@@ -15,7 +15,7 @@ public class NoneMovableUnitTest extends ScenarioBaseTest {
 
     @Test
     public void oneNoneMovable11Movable1() {
-        testScenario(new Scenario("NoneMovableUnitTest_oneNoneMovable11Movable1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItem(FallbackConfig.FACTORY_ITEM_TYPE_ID, new DecimalPosition(350, 280), null);
@@ -27,7 +27,7 @@ public class NoneMovableUnitTest extends ScenarioBaseTest {
     @Test
     @Ignore // Can not be solved with ORCA veoloicty Opstale http://gamma.cs.unc.edu/ORCA/
     public void twoNoneMovable11Movable1() {
-        testScenario(new Scenario("NoneMovableUnitTest_twoNoneMovable11Movable1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItem(FallbackConfig.FACTORY_ITEM_TYPE_ID, new DecimalPosition(350, 290), null);
@@ -40,7 +40,7 @@ public class NoneMovableUnitTest extends ScenarioBaseTest {
     @Test
     @Ignore // Can not be solved with ORCA veoloicty Opstale http://gamma.cs.unc.edu/ORCA/
     public void twoNoneMovable11Movable2() {
-        testScenario(new Scenario("NoneMovableUnitTest_twoNoneMovable11Movable2.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItem(FallbackConfig.FACTORY_ITEM_TYPE_ID, new DecimalPosition(357, 287), null);
@@ -52,7 +52,7 @@ public class NoneMovableUnitTest extends ScenarioBaseTest {
 
     @Test
     public void oneNoneMovable125Movable1() {
-        testScenario(new Scenario("NoneMovableUnitTest_singleMovableTwoNoneMovable2.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItem(FallbackConfig.FACTORY_ITEM_TYPE_ID, new DecimalPosition(350, 280), null);

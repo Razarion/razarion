@@ -167,15 +167,62 @@ public class PathWayPointTest {
     }
 
     /**
-     * A unit pushed aside by ORCA can end up with its way point behind an obstacle. Without the walk
-     * back it would drive into that obstacle instead of following its path.
+     * After a sync the server steps back to a way point it had already passed: the current one went
+     * out of sight behind a building, a terrain object or the crowd ({@code retreatToVisible}). The
+     * worker has to step back to the same one. When the sync carried the path only from the current
+     * way point on, the worker did not know that point, kept driving towards the hidden one and
+     * jumped at the next sync (2026-12-22, groups next to a factory and next to terrain objects).
      */
     @Test
-    public void aWayPointOutOfSightIsGivenUp() {
+    public void theSlaveFollowsARetreatOfTheServer() {
+        Path master = createPath(straightLine(300));
+        TestPhysical unit = new TestPhysical(new DecimalPosition(0, 0));
+        master.setupCurrentWayPoint(unit);
+        Assert.assertEquals(new DecimalPosition(40, 0), master.getCurrentWayPoint());
+
+        SyncPhysicalAreaInfo syncPhysicalAreaInfo = new SyncPhysicalAreaInfo();
+        master.fillSyncPhysicalAreaInfo(syncPhysicalAreaInfo);
+        Path slave = createPath(straightLine(5));
+        slave.synchronize(syncPhysicalAreaInfo);
+
+        // the current way point goes out of sight on both sides
+        terrainAnalyzer.visible = target -> target.getX() <= 37;
+        master.setupCurrentWayPoint(unit);
+        slave.setupCurrentWayPoint(unit);
+
+        Assert.assertEquals(new DecimalPosition(37, 0), master.getCurrentWayPoint());
+        Assert.assertEquals(master.getCurrentWayPoint(), slave.getCurrentWayPoint());
+    }
+
+    /**
+     * A unit pushed aside by ORCA can end up with its way point behind an obstacle. Without the walk
+     * back it would drive into that obstacle instead of following its path. The walk back goes up to
+     * MAX_RETREAT_STEPS way points within one tick.
+     */
+    @Test
+    public void aWayPointOutOfSightIsReplacedByAVisibleOneBehind() {
         Path path = createPath(straightLine(20));
         TestPhysical unit = new TestPhysical(new DecimalPosition(0, 0));
         path.setupCurrentWayPoint(unit);
         Assert.assertEquals(new DecimalPosition(20, 0), path.getCurrentWayPoint());
+
+        terrainAnalyzer.visible = target -> target.getX() <= 15;
+        path.setupCurrentWayPoint(unit);
+
+        Assert.assertEquals(new DecimalPosition(15, 0), path.getCurrentWayPoint());
+    }
+
+    /**
+     * Nothing in sight within MAX_RETREAT_STEPS: the way point stays where it was. A step back taken
+     * blindly helps no one - from a blocked node nothing is in sight, and the unit circled round the
+     * way point under its body for minutes (84af0228c, 2026-12-06). The stuck detection takes over.
+     * The search stays bounded in every tick.
+     */
+    @Test
+    public void aWayPointOutOfSightBeyondTheRetreatStepsIsKept() {
+        Path path = createPath(straightLine(20));
+        TestPhysical unit = new TestPhysical(new DecimalPosition(0, 0));
+        path.setupCurrentWayPoint(unit);
 
         terrainAnalyzer.visible = target -> target.getX() <= 5;
         for (int tick = 0; tick < 3; tick++) {
@@ -183,10 +230,8 @@ public class PathWayPointTest {
             path.setupCurrentWayPoint(unit);
             Assert.assertTrue("isInSight() calls in one tick: " + (terrainAnalyzer.isInSightCount - before),
                     terrainAnalyzer.isInSightCount - before <= MAX_RETREAT_STEPS + 1);
+            Assert.assertEquals(new DecimalPosition(20, 0), path.getCurrentWayPoint());
         }
-
-        Assert.assertTrue("way point still out of sight: " + path.getCurrentWayPoint(),
-                path.getCurrentWayPoint().getX() <= 5);
     }
 
     private Path createPath(List<DecimalPosition> wayPositions) {

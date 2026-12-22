@@ -83,10 +83,28 @@ public class StaleTickInfoTest extends BaseBasicTest {
     }
 
     @Test
-    public void stopsShortOfTheEndByTheBrakingDistance() {
-        // 10 m/s, 5 m/s²: braking distance 10 m, 30 m to go -> at most 20 m
-        SyncPhysicalAreaInfo predicted = StaleTickInfoPredictor.predict(driving(new DecimalPosition(0, 0), 10, new DecimalPosition(30, 0)), 40, 5, 10);
+    public void brakesTowardsTheEndLikeTheEngine() {
+        // 10 m/s, 5 m/s²: braking distance 10 m, 30 m to go - 20 m at full speed in 2 s, then braking
+        SyncPhysicalAreaInfo info = driving(new DecimalPosition(0, 0), 10, new DecimalPosition(30, 0));
+        SyncPhysicalAreaInfo predicted = StaleTickInfoPredictor.predict(info, 20, 5, 10);
         TestHelper.assertDecimalPosition(null, new DecimalPosition(20, 0), predicted.getPosition(), 0.0001);
+
+        predicted = StaleTickInfoPredictor.predict(info, 30, 5, 10);
+        Assert.assertTrue("braking: " + predicted.getPosition(), predicted.getPosition().getX() > 26 && predicted.getPosition().getX() < 29);
+        Assert.assertTrue("slower: " + predicted.getVelocity(), predicted.getVelocity().magnitude() < 7);
+
+        predicted = StaleTickInfoPredictor.predict(info, 50, 5, 10);
+        Assert.assertTrue("at the end: " + predicted.getPosition(), predicted.getPosition().getX() > 29.5 && predicted.getPosition().getX() <= 30);
+    }
+
+    /** Within the braking distance it was not predicted at all: a late info put the unit back by its delay. */
+    @Test
+    public void predictsWithinTheBrakingDistance() {
+        SyncPhysicalAreaInfo info = driving(new DecimalPosition(0, 0), 10, new DecimalPosition(8, 0));
+        SyncPhysicalAreaInfo predicted = StaleTickInfoPredictor.predict(info, 1, 5, 10);
+        // brakes to 9.5 m/s, 0.95 m in the tick
+        TestHelper.assertDecimalPosition(null, new DecimalPosition(0.95, 0), predicted.getPosition(), 0.0001);
+        TestHelper.assertDecimalPosition(null, new DecimalPosition(9.5, 0), predicted.getVelocity(), 0.0001);
     }
 
     @Test

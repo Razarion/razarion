@@ -23,6 +23,8 @@ public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
     private DaggerMasterBaseTest weldMasterBaseTest;
     /** Tick infos on their way to a slave with a late connection, see {@link #delayTickInfos}. */
     private java.util.List<TickInfo> tickInfosOnTheWay;
+    /** Non-null: tick infos go here instead of straight into the slave, see testframework.LinkedGame. */
+    private java.util.function.Consumer<TickInfo> tickInfoSink;
 
     public void connectToMaster(UserContext userContext, DaggerMasterBaseTest weldMasterBaseTest) {
         connectToMaster(userContext, weldMasterBaseTest, terrain -> {
@@ -60,7 +62,7 @@ public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
 
     public void disconnectFromMaster() {
         weldMasterBaseTest.getTestGameLogicListener().getTestWebSocket().remove(testClientWebSocket);
-        weldMasterBaseTest.getWeldBean(TestSyncService.class).getTestWebSocket().remove(testClientWebSocket);
+        weldMasterBaseTest.getTestShareDagger().testSyncService().getTestWebSocket().remove(testClientWebSocket);
     }
 
     /** From now on tick infos wait until {@link #deliverTickInfos}: a connection that is late. */
@@ -73,6 +75,16 @@ public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
         while (!tickInfosOnTheWay.isEmpty() && tickInfosOnTheWay.get(0).getTickCount() <= upToServerTick) {
             getBaseItemService().onTickInfo(getPlanetService().getTickCount(), tickInfosOnTheWay.remove(0));
         }
+    }
+
+    /** From now on the master's tick infos go to this sink, not to the slave. */
+    public void setTickInfoSink(java.util.function.Consumer<TickInfo> tickInfoSink) {
+        this.tickInfoSink = tickInfoSink;
+    }
+
+    /** The slave's own: a command given here goes to the server only, as in the browser. */
+    public CommandService getCommandService() {
+        return getTestShareDagger().commandService();
     }
 
     public boolean hasPendingReceivedTickInfos() {
@@ -101,13 +113,13 @@ public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
         @Override
         public void onSyncItemRemoved(SyncItem serverSyncItem, boolean explode) {
             // System.out.println("--- onSyncItemRemoved");
-            SyncItem syncItem = getWeldBean(SyncItemContainerServiceImpl.class).getSyncItem(serverSyncItem.getId());
+            SyncItem syncItem = getSyncItemContainerService().getSyncItem(serverSyncItem.getId());
             if (syncItem instanceof SyncBaseItem) {
-                getWeldBean(BaseItemService.class).onSlaveSyncBaseItemDeleted((SyncBaseItem) syncItem, new SyncItemDeletedInfo().setExplode(explode));
+                getBaseItemService().onSlaveSyncBaseItemDeleted((SyncBaseItem) syncItem, new SyncItemDeletedInfo().setExplode(explode));
             } else if (syncItem instanceof SyncResourceItem) {
-                getWeldBean(ResourceService.class).removeSyncResourceItem((SyncResourceItem) syncItem);
+                getResourceService().removeSyncResourceItem((SyncResourceItem) syncItem);
             } else if (syncItem instanceof SyncBoxItem) {
-                getWeldBean(BoxService.class).removeSyncBoxSlave((SyncBoxItem) syncItem);
+                getBoxService().removeSyncBoxSlave((SyncBoxItem) syncItem);
             } else {
                 throw new IllegalArgumentException("GameEngineWorker.onServerSyncItemDeleted(): unknown type: " + syncItem);
             }
@@ -115,6 +127,10 @@ public class DaggerSlaveEmulator extends AbstractDaggerIntegrationTest {
 
         @Override
         public void onTickInfo(TickInfo tickInfo) {
+            if (tickInfoSink != null) {
+                tickInfoSink.accept(tickInfo);
+                return;
+            }
             if (tickInfosOnTheWay != null) {
                 tickInfosOnTheWay.add(tickInfo);
                 return;

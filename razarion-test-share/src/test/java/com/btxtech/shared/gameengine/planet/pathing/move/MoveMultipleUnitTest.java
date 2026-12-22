@@ -14,7 +14,7 @@ public class MoveMultipleUnitTest extends ScenarioBaseTest {
 
     @Test
     public void move4East1() {
-        testScenario(new Scenario("MoveMultipleUnitTest_move4East1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 158), new DecimalPosition(100, 160));
@@ -28,7 +28,7 @@ public class MoveMultipleUnitTest extends ScenarioBaseTest {
 
     @Test
     public void move6East1() {
-        testScenario(new Scenario("MoveMultipleUnitTest_move6East1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 158), new DecimalPosition(100, 160));
@@ -45,7 +45,7 @@ public class MoveMultipleUnitTest extends ScenarioBaseTest {
 
     @Test
     public void  move25East1() {
-        testScenario(new Scenario("MoveMultipleUnitTest_move25East1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemGroup(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, 5, new DecimalPosition(40, 160), new DecimalPosition(160, 160));

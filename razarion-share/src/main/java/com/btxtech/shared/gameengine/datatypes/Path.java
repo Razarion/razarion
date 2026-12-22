@@ -37,6 +37,12 @@ public class Path {
      * eight way points back is a case for the stuck detection, not for a longer search.
      */
     private static final int MAX_RETREAT_STEPS = 8;
+    /**
+     * Way points behind the current one that a sync carries along, so the slave can step back as far
+     * as the server does: one full {@link #retreatToVisible} and room for a second one in a later
+     * tick before the next sync.
+     */
+    private static final int SYNC_WAY_POINTS_BEHIND = 2 * MAX_RETREAT_STEPS;
     private static final int UNSET_INDEX = -1;
     /**
      * How far a building centre may lie outside the rectangle of a sight segment and still reach into it:
@@ -67,9 +73,9 @@ public class Path {
     private DecimalPosition currentWayPoint;
     /**
      * Position of {@link #currentWayPoint} in {@link #wayPositions}, {@link #UNSET_INDEX} while it
-     * has not been derived yet. Deliberately not part of {@link SyncPhysicalAreaInfo}: master and
-     * slave must both re-derive it from the way points and the item position, otherwise the
-     * prediction in the worker would depend on a value the server happens to send.
+     * has not been derived yet. Part of {@link SyncPhysicalAreaInfo}: the slave does not predict, the
+     * server's state is the truth, and a slave that re-derives the index by distance picks another
+     * way point whenever the server's is not the nearest one - after a retreat, on a hairpin.
      */
     private int currentWayPointIndex = UNSET_INDEX;
 
@@ -280,21 +286,33 @@ public class Path {
 
     public void synchronize(SyncPhysicalAreaInfo syncPhysicalAreaInfo) {
         wayPositions = syncPhysicalAreaInfo.getWayPositions();
-        // The incoming list is a different one - any index into the old list points at an unrelated
-        // way point now.
-        currentWayPointIndex = UNSET_INDEX;
+        // The incoming list is a different one - an index into the old list points at an unrelated
+        // way point now. The server's index into the new one is taken over; without one (a path the
+        // server has not driven yet, a predicted info) it is derived by distance.
+        Integer index = syncPhysicalAreaInfo.getCurrentWayPointIndex();
+        currentWayPointIndex = index != null && index >= 0 && index < wayPositions.size() ? index : UNSET_INDEX;
     }
 
     /**
-     * Only the part of the path still ahead, from the current way point on. The slave re-derives its
-     * way point by distance ({@link #nearestWayPointIndex}); on a path that comes back past itself a
-     * unit pushed a little aside is nearer to the way out than to the way back, and with the whole
-     * list the slave took a way point on the way out, turned and drove the old part again until the
-     * next sync put it back (local play test 2026-11-03, a hydra sent next to its harbour).
+     * The part of the path still ahead plus {@link #SYNC_WAY_POINTS_BEHIND} way points behind the
+     * current one, and the index of the current one in that list.
+     * <p>
+     * Not the whole list without the index: the slave re-derived its way point by distance, and on a
+     * path that comes back past itself a unit pushed a little aside is nearer to the way out than to
+     * the way back - it turned and drove the old part again until the next sync put it back (local
+     * play test 2026-11-03, a hydra sent next to its harbour). Not only the part ahead either: when
+     * the server steps back ({@link #retreatToVisible}) the slave did not know that way point, drove
+     * on towards the hidden one and jumped at the next sync (2026-12-22, groups at a factory and round
+     * terrain objects, up to 5 m on a desktop).
      */
     public void fillSyncPhysicalAreaInfo(SyncPhysicalAreaInfo syncPhysicalAreaInfo) {
-        syncPhysicalAreaInfo.setWayPositions(currentWayPointIndex > 0
-                ? new ArrayList<>(wayPositions.subList(currentWayPointIndex, wayPositions.size()))
-                : wayPositions);
+        if (currentWayPointIndex == UNSET_INDEX) {
+            syncPhysicalAreaInfo.setWayPositions(wayPositions);
+            syncPhysicalAreaInfo.setCurrentWayPointIndex(null);
+            return;
+        }
+        int from = Math.max(0, currentWayPointIndex - SYNC_WAY_POINTS_BEHIND);
+        syncPhysicalAreaInfo.setWayPositions(from > 0 ? new ArrayList<>(wayPositions.subList(from, wayPositions.size())) : wayPositions);
+        syncPhysicalAreaInfo.setCurrentWayPointIndex(currentWayPointIndex - from);
     }
 }

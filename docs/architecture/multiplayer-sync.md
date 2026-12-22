@@ -4,23 +4,23 @@ This document describes how units and game state are kept in sync across multipl
 
 ## Overview
 
-Razarion uses **local prediction for your own commands + position-sync for everything else**:
+Razarion is **server-authoritative without local prediction of commands**:
 
-1. **Local prediction**: the browser that issued a command runs it immediately, so the unit reacts
-   without waiting for the round trip
-2. **Position Sync (TickInfo)**: the server periodically sends authoritative position snapshots,
-   which is how every *other* player's actions arrive
+1. **Commands go to the server**: the browser that issues a command sends it and does nothing else
+   with it; the unit starts moving when the server's TickInfo arrives (one round trip)
+2. **Position Sync (TickInfo)**: the server sends the state of items that changed, and of moving
+   human units every `MOVING_SYNC_TICKS` (2 s). In between, the worker runs the same engine
+   (ORCA, paths) on its copy of the world
 
 ```
 Browser A (Sender)                Server (MASTER)              Browser B (Receiver)
      |                                |                              |
      |--- MoveCommand -------------->|                              |
-     | (execute locally,             | (execute on MASTER)          |
-     |  skip syncs 2 ticks)          |                              |
+     | (not executed locally)        | (execute on MASTER)          |
      |                               |-- tick: ORCA, movement -->   |
      |                               |                              |
      |<-- TickInfo (positions) ------|------- TickInfo ----------->|
-     | (skip if within 2 ticks)      |                              | (apply positions)
+     | (apply, simulate in between)  |                              | (apply, simulate in between)
 ```
 
 ### A third arrow used to be here
@@ -43,8 +43,8 @@ prediction of what somebody else did.
 ## Client Modes
 
 - **MASTER** (Server): Executes all game logic, is authoritative for positions. Sends TickInfo to all clients.
-- **SLAVE** (Browser): Executes its *own* player's commands locally for responsiveness. Accepts
-  server TickInfo to correct drift, and learns about other players only from it.
+- **SLAVE** (Browser): Sends its player's commands to the server and simulates between TickInfos.
+  Learns about everything, its own commands included, from TickInfo.
 
 ## Reconnecting: the snapshot replaces the world, it does not add to it
 
@@ -94,16 +94,9 @@ code with the exact production message, `no syncPhysicalArea|null`.
 
 ### 1. Player Issues a Command (Browser A)
 
-`CommandService.executeCommand()` in SLAVE mode:
-- Executes the command **locally** for immediate visual feedback (no round-trip delay)
-- Marks the unit with `skipSyncTicks = 2` so that stale TickInfo from the server doesn't cause teleportation
-- Sends the command to the server via WebSocket
-
-```
-CommandService (SLAVE)
-  -> executes locally, sets skipSyncTicks = 2
-  -> gameLogicService.onSlaveCommandSent(item, cmd)  // sends to server
-```
+`CommandService.executeCommand()` in SLAVE mode only hands the command to
+`gameLogicService.onSlaveCommandSent()`, which sends it to the server. The worker does not run it:
+the unit gets its path with the next TickInfo that carries it.
 
 ### 2. Server Receives Command
 
@@ -144,22 +137,58 @@ Items are registered for TickInfo via `syncService.notifySendSyncBaseItem()` whe
 
 ### 5. Client Applies TickInfo
 
-`SyncPhysicalMovable.synchronize()`:
-- If `skipSyncTicks > 0`: **Skip** this sync (own command was just issued, TickInfo is stale)
-- Otherwise: Apply server position, velocity, and path as authoritative values
-- Sets `tickSynchronized = true` so `implementPosition()` skips local movement for this tick (avoiding double-movement)
+`AbstractServerGameConnection` → `BaseItemService.onTickInfo()` → `SyncPhysicalMovable.synchronize()`
+takes the server's position, angle, velocity and path as they are. The path comes as the way points
+still ahead plus up to 16 behind the current one, and the index of the current one
+(`Path.fillSyncPhysicalAreaInfo`): the worker steps back with the server when its way point goes out
+of sight (`Path.retreatToVisible`). Without them it drove on towards the hidden way point and jumped
+at the next sync - groups next to a factory or terrain objects, up to 10 m on a desktop (fixed
+2026-12-22).
 
-## Anti-Teleportation: skipSyncTicks
+## Tick Alignment: when a TickInfo is applied
 
-When a player issues a command, there's a brief window where the server's TickInfo still reflects the **old** state (before the command arrived). Applying this stale data would cause the unit to "teleport" back.
+The TickInfo of tick N is the server's state **after** tick N. The worker's own tick count runs on
+its own timer; how a TickInfo meets it decides whether it is applied exactly:
 
-Solution: `SyncPhysicalMovable.skipSyncTicks`
-- Set to `2` when a local command is issued (`markLocalCommand()`)
-- Decremented each tick in `setupPreferredVelocity()`
-- Reset to `0` on `stop()` (accept syncs immediately when unit stops)
-- While `> 0`, `synchronize()` returns early (ignores server TickInfo)
+- **Ahead of the worker** (N > worker tick): queued, and taken in at the start of worker tick N + 1,
+  before that tick is simulated (`PlanetService.run` → `processPendingReceivedTickInfos(tickCount - 1)`).
+  Until 2026-12-22 it was taken in before tick N, and the worker simulated tick N once more from
+  there - a tick ahead of its own count, and put back by a tick by the next info that came late.
+- **On time** (N = worker tick): applied as it is.
+- **Late** (N < worker tick): `StaleTickInfoPredictor` drives the unit along its way points for the
+  missing ticks, speeding up and braking like the engine, but without ORCA. In a group that is not
+  exact, and the error grows between two syncs.
+- **More than 5 ticks behind** (`MAX_TICKS_BEHIND`): the worker jumps to the server's tick
+  (`catchUpWithServerTick`); units without a TickInfo since then stay where the worker left them.
 
-After 2 ticks, the server TickInfo reflects the new command state, and syncs resume to correct any ORCA drift.
+### Jitter buffer: `SlaveTickPacer`
+
+Since 2026-12-22 the worker keeps itself just behind the server, so that TickInfos are on time
+instead of late. `PlanetService.onServerTickInfo` records the margin of each TickInfo (its tick minus
+the worker's at arrival); `PlanetService.run` asks the pacer how many ticks to run:
+
+- a late TickInfo (margin < 0) makes the worker skip that many runs (at most 3): it stands 100 ms
+  each and falls back behind the server;
+- a window of at least 2 s and 5 TickInfos whose smallest margin was 2 or more makes it run one tick
+  twice, so the delay shrinks again when the network gets faster;
+- after the world arrives (`INITIAL_SLAVE_SYNC_INFO`) the worker starts two ticks behind.
+
+The price is the margin: on a mobile network an order shows up to 100-200 ms later than before. A
+worker that gets no TickInfo (nothing changes on the planet) keeps its pace.
+
+`LinkedGame` (razarion-test-share) runs a server and a worker on one virtual clock with a network
+and a worker that loses ticks; `SyncStutterTest` measures what the player sees, `GroupSyncJumpTest`
+guards groups at no jump on a desktop and a mobile network, `WorkerPacingTest` the worker's lag as
+the network changes. Measured 2026-12-22, largest correction, before → after the fixes of that day:
+
+| Scenario | desktop | mobile network | phone under load |
+|---|---|---|---|
+| one unit, 120 m | 0 → 0 | 0.17 m → 0 | 1.5 m → 0 |
+| 9 units past a factory | 5.5 m → 0 | 7.2 m → 0 | 1.5 m → 0 |
+| 25 units round terrain objects | 10.2 m → 0 | 15.0 m → 0 | 8.5 m → 11.0 m |
+
+Left: a worker more than 5 ticks behind (phone under load in the test) jumps to the server's tick,
+and the crowd diverges afterwards.
 
 ## One Connection per Page
 
@@ -194,8 +223,11 @@ The recorder joins on `/connection` too (`GAME_JOIN` with an empty uuid). It get
 | `razarion-share/.../BaseItemService.java` | Command execution and item lifecycle |
 | `razarion-share/.../SyncService.java` | Abstract TickInfo accumulation and dispatch |
 | `razarion-share/.../PlanetService.java` | `initialSlaveSyncItemInfo()` — applies the snapshot, replacing on reconnect |
+| `razarion-share/.../SlaveTickPacer.java` | Keeps the worker's tick just behind the server's (jitter buffer) |
 | `razarion-share/.../SyncItemContainerServiceImpl.java` | `initAndAddSlave()` — refuses a taken id without touching what is there |
-| `razarion-share/.../SyncPhysicalMovable.java` | `synchronize()`, `skipSyncTicks`, movement physics |
+| `razarion-share/.../SyncPhysicalMovable.java` | `synchronize()`, movement physics |
+| `razarion-share/.../Path.java` | Way point following; `fillSyncPhysicalAreaInfo()` / `synchronize()` carry the way point index |
+| `razarion-share/.../StaleTickInfoPredictor.java` | Brings a late TickInfo up to the worker's tick |
 | `razarion-share/.../AbstractServerGameConnection.java` | Client-side WebSocket handler. Deliberately has no case for command packets - see above |
 
 ### Client (TeaVM)
@@ -211,9 +243,8 @@ The ORCA (Optimal Reciprocal Collision Avoidance) algorithm runs on both server 
 - `ItemVelocityCalculator` iterates neighbors sorted by distance + ID
 - Same unit positions + velocities = same ORCA output
 
-However, clients may diverge from the server because:
-- Commands arrive at different ticks (network latency)
-- Floating-point timing differences
+However, clients diverge from the server when a TickInfo is applied with a prediction (late, see
+*Tick Alignment*) or after a catch-up: the neighbours then differ, and ORCA in a crowd amplifies it.
 
 TickInfo corrects this drift periodically.
 

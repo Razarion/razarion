@@ -13,7 +13,7 @@ import org.junit.Test;
 public class TwoMovingUnitTest extends ScenarioBaseTest {
     @Test
     public void frontal1() {
-        testScenario(new Scenario("TwoMovingUnitTest_frontal1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 160), new DecimalPosition(100, 160));
@@ -24,7 +24,7 @@ public class TwoMovingUnitTest extends ScenarioBaseTest {
 
     @Test
     public void frontal2() {
-        testScenario(new Scenario("TwoMovingUnitTest_frontal2.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 160), new DecimalPosition(100, 160));
@@ -35,7 +35,7 @@ public class TwoMovingUnitTest extends ScenarioBaseTest {
 
     @Test
     public void parallel1() {
-        testScenario(new Scenario("TwoMovingUnitTest_parallel1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 158), new DecimalPosition(100, 160));
@@ -46,7 +46,7 @@ public class TwoMovingUnitTest extends ScenarioBaseTest {
 
     @Test
     public void perpendicular1() {
-        testScenario(new Scenario("TwoMovingUnitTest_perpendicular1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(190, 100), new DecimalPosition(250, 100));
@@ -58,7 +58,7 @@ public class TwoMovingUnitTest extends ScenarioBaseTest {
 
     @Test
     public void row1() {
-        testScenario(new Scenario("TwoMovingUnitTest_row1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40, 160), new DecimalPosition(100, 160));

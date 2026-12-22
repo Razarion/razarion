@@ -1,7 +1,11 @@
 package com.btxtech.shared;
 
 import com.btxtech.shared.gameengine.InitializeService;
+import com.btxtech.shared.gameengine.InventoryTypeService;
 import com.btxtech.shared.gameengine.ItemTypeService;
+import com.btxtech.shared.gameengine.datatypes.Path;
+import com.btxtech.shared.gameengine.planet.BoxService;
+import com.btxtech.shared.gameengine.planet.energy.EnergyService;
 import com.btxtech.shared.gameengine.planet.BaseItemService;
 import com.btxtech.shared.gameengine.planet.CommandService;
 import com.btxtech.shared.gameengine.planet.GameLogicService;
@@ -60,4 +64,13 @@ public interface TestShareDagger {
     QuestService questService();
 
     ResourceService resourceService();
+
+    BoxService boxService();
+
+    EnergyService energyService();
+
+    InventoryTypeService inventoryTypeService();
+
+    /** A new instance each call, as SyncPhysicalMovable gets it. */
+    Path path();
 }

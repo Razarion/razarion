@@ -61,6 +61,7 @@ public class PlanetService implements Runnable { // Only available in worker. On
     private final SimpleScheduledFuture scheduledFuture;
     private final Collection<PlanetTickListener> tickListeners = new ArrayList<>();
     private final PlanetServiceTracker planetServiceTracker = new PlanetServiceTracker();
+    private final SlaveTickPacer slaveTickPacer = new SlaveTickPacer();
     private boolean pause;
     private PlanetConfig planetConfig;
     private long tickCount;
@@ -107,6 +108,7 @@ public class PlanetService implements Runnable { // Only available in worker. On
     public void start() {
         planetServiceTracker.clear();
         tickCount = 0;
+        slaveTickPacer.reset();
         lastTickStartMillis = 0; // the time since the last run of the previous planet is no standstill
         scheduledFuture.start();
     }
@@ -140,6 +142,33 @@ public class PlanetService implements Runnable { // Only available in worker. On
             lastTickStartMillis = 0; // a pause is not a standstill
             return;
         }
+        if (gameEngineMode == GameEngineMode.MASTER) {
+            tick();
+            return;
+        }
+        for (int ticks = slaveTickPacer.ticksForThisRun(); ticks > 0; ticks--) {
+            tick();
+        }
+    }
+
+    /**
+     * SLAVE: a tick info of the server arrived, for {@link SlaveTickPacer}. Before it is applied, at
+     * the worker's tick count of its arrival.
+     */
+    public void onServerTickInfo(long serverTick) {
+        slaveTickPacer.onTickInfo(serverTick, tickCount);
+    }
+
+    /**
+     * SLAVE: the world came over the network ({@link SlaveTickPacer#startBehind}). Called by the game
+     * connection after the initial sync, not by {@link #initialSlaveSyncItemInfo}: a slave fed in lock
+     * step has no network to wait for.
+     */
+    public void startBehindServer() {
+        slaveTickPacer.startBehind();
+    }
+
+    private void tick() {
         try {
             SynchronizationSendingContext synchronizationSendingContext = null;
             if (gameEngineMode == GameEngineMode.MASTER) {
@@ -156,7 +185,12 @@ public class PlanetService implements Runnable { // Only available in worker. On
             // Apply server corrections BEFORE local tick to minimize SLAVE desync
             tickCount++;
             if (gameEngineMode != GameEngineMode.MASTER) {
-                baseItemService.processPendingReceivedTickInfos(tickCount);
+                // The tick info of tick N is the server's state after tick N: it is the start of tick
+                // N + 1. Taken in before tick N, the worker drove tick N once more from there and was a
+                // tick ahead of its own count - an info that came after the worker's tick (40-160 ms
+                // mobile network) was taken as it is and put the unit back by a tick, each unit of a
+                // group at another time (LinkedGame 2026-12-22: corrections up to 15 m).
+                baseItemService.processPendingReceivedTickInfos(tickCount - 1);
             }
             questService.tick();
             planetServiceTracker.afterQuestService();
@@ -271,6 +305,7 @@ public class PlanetService implements Runnable { // Only available in worker. On
      */
     public void initialSlaveSyncItemInfo(InitialSlaveSyncItemInfo initialSlaveSyncItemInfo) {
         this.tickCount = (long) initialSlaveSyncItemInfo.getTickCount();
+        slaveTickPacer.reset();
         if (!syncItemContainerService.isEmpty()) {
             baseItemService.clearSlave();
             resourceService.clearSlave();
@@ -288,6 +323,7 @@ public class PlanetService implements Runnable { // Only available in worker. On
 
     public void setTickCount(long tickCount) {
         this.tickCount = tickCount;
+        slaveTickPacer.reset();
     }
 
     public GameEngineMode getGameEngineMode() {

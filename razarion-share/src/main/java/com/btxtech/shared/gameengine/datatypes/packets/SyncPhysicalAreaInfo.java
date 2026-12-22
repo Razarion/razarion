@@ -14,6 +14,20 @@ public class SyncPhysicalAreaInfo {
     private DecimalPosition velocity;
     private List<DecimalPosition> wayPositions;
     private double desiredMoveAngle;
+    /**
+     * Index of the server's current way point in {@link #wayPositions}; null when the server has not
+     * chosen one yet, then the slave derives it by distance.
+     */
+    private Integer currentWayPointIndex;
+
+    public Integer getCurrentWayPointIndex() {
+        return currentWayPointIndex;
+    }
+
+    public SyncPhysicalAreaInfo setCurrentWayPointIndex(Integer currentWayPointIndex) {
+        this.currentWayPointIndex = currentWayPointIndex;
+        return this;
+    }
 
     public DecimalPosition getPosition() {
         return position;
@@ -67,6 +81,7 @@ public class SyncPhysicalAreaInfo {
                 ", angle=" + angle +
                 ", velocity=" + velocity +
                 ", wayPositions=" + wayPositions +
+                ", currentWayPointIndex=" + currentWayPointIndex +
                 '}';
     }
 }

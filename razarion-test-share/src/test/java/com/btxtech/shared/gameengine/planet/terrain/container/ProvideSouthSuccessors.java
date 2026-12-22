@@ -8,6 +8,7 @@ import com.btxtech.shared.gameengine.planet.gui.userobject.PositionMarker;
 import com.btxtech.shared.gameengine.planet.pathing.AStarContext;
 import com.btxtech.shared.gameengine.planet.terrain.DaggerTerrainServiceTestBase;
 import javafx.scene.paint.Color;
+import org.junit.Ignore;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ public class ProvideSouthSuccessors extends DaggerTerrainServiceTestBase {
         setupTerrainTypeService(null, terrainObjectConfigs, null, terrainObjectPositions, null, null);
     }
 
+    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void testProvideSouthSuccessors() {
         setup();

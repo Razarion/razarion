@@ -44,11 +44,16 @@ public class DaggerTerrainServiceTestBase extends DaggerMasterBaseTest {
         }
         setupEnvironment(staticGameConfig, planetConfig);
         getTestNativeTerrainShapeAccess().setBotConfigs(botConfigs);
+        onTerrainSetup(getTestNativeTerrainShapeAccess());
         getTestNativeTerrainShapeAccess().setPlanetConfig(planetConfig);
         getPlanetService().initialise(getPlanetConfig(), GameEngineMode.MASTER, setupMasterPlanetConfig(), null, () -> getPlanetService().start(), null);
         if (getAlarmService().hasAlarms()) {
             throw new RuntimeException("Setup Terrain failed. Check AlarmService and Log");
         }
+    }
+
+    /** Called before the planet is set up: the place to change the ground, see TestNativeTerrainShapeAccess#useFlatGround. */
+    protected void onTerrainSetup(com.btxtech.shared.mock.TestNativeTerrainShapeAccess terrainShapeAccess) {
     }
 
     protected TerrainShapeManager getTerrainShape() {

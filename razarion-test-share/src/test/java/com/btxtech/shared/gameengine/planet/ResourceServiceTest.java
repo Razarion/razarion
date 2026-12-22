@@ -32,7 +32,7 @@ public class ResourceServiceTest extends DaggerMasterBaseTest {
         Assert.assertEquals(5, getTestGameLogicListener().getResourceCreated().size());
         Assert.assertEquals(0, getTestGameLogicListener().getResourceDeleted().size());
         getTestGameLogicListener().clearAll();
-        getWeldBean(ResourceService.class).reloadResourceRegions(resourceRegionConfigs);
+        getResourceService().reloadResourceRegions(resourceRegionConfigs);
         Assert.assertEquals(5, getTestGameLogicListener().getResourceCreated().size());
         Assert.assertEquals(5, getTestGameLogicListener().getResourceDeleted().size());
     }

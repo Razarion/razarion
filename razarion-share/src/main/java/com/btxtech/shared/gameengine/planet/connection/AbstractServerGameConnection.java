@@ -213,6 +213,7 @@ public abstract class AbstractServerGameConnection {
                 gameEngineWorker.onServerBaseHumanPlayerIdChanged((PlayerBaseInfo) param);
                 break;
             case TICK_INFO:
+                planetService.onServerTickInfo((long) ((TickInfo) param).getTickCount());
                 catchUpWithServerTick((TickInfo) param);
                 baseItemService.onTickInfo(planetService.getTickCount(), (TickInfo) param);
                 break;
@@ -236,6 +237,7 @@ public abstract class AbstractServerGameConnection {
                 break;
             case INITIAL_SLAVE_SYNC_INFO:
                 gameEngineWorker.onInitialSlaveSyncItemInfo((InitialSlaveSyncItemInfo) param);
+                planetService.startBehindServer();
                 break;
             case TICK_COUNT_RESPONSE:
                 planetService.setTickCount((long) ((double) param));

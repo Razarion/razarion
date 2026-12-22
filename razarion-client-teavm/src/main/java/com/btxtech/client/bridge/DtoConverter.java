@@ -555,6 +555,7 @@ public class DtoConverter {
         setMethodIntBool(obj, "isAbleToContain", (itemTypeId) ->
                 type.getItemContainerType().isAbleToContain(itemTypeId));
         setGetterDouble(obj, "getRange", () -> type.getItemContainerType().getRange());
+        setGetterInt(obj, "getMaxCount", () -> type.getItemContainerType().getMaxCount());
         return obj;
     }
 

@@ -447,6 +447,9 @@ export interface ItemContainerType {
 
   /** How far from the container a unit can be unloaded (SyncItemContainer.allowedUnload). */
   getRange(): number;
+
+  /** How many units fit in at once (SyncItemContainer.load turns away the rest). */
+  getMaxCount(): number;
 }
 
 export interface FactoryType {

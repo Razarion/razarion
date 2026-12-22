@@ -38,6 +38,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import org.junit.Assert;
+import org.junit.Rule;
+import org.junit.rules.Timeout;
 
 import java.io.File;
 import java.io.IOException;
@@ -54,6 +56,12 @@ import java.util.stream.Collectors;
  * on 23.08.2017.
  */
 public class AbstractDaggerIntegrationTest {
+    /**
+     * A test that hangs fails after this instead of holding the whole suite: MoveTest and
+     * SyncItemPositionTest ran forever, so `mvn test` on razarion-test-share never finished.
+     */
+    @Rule
+    public Timeout timeout = Timeout.seconds(60);
     private TestShareDagger testShareDagger;
     private BaseItemService baseItemService;
     private TestGameLogicListener testGameLogicListener;
@@ -86,11 +94,6 @@ public class AbstractDaggerIntegrationTest {
         return testShareDagger;
     }
 
-    @Deprecated
-    public <T> T getWeldBean(Class<T> clazz) {
-        throw new UnsupportedOperationException("... Use Dagger ...");
-    }
-
     public TestSimpleExecutorService getTestSimpleExecutorService() {
         return testShareDagger.testSimpleExecutorService();
     }
@@ -108,7 +111,7 @@ public class AbstractDaggerIntegrationTest {
     }
 
     public EnergyService getEnergyService() {
-        return getWeldBean(EnergyService.class);
+        return testShareDagger.energyService();
     }
 
     public ResourceService getResourceService() {
@@ -120,11 +123,11 @@ public class AbstractDaggerIntegrationTest {
     }
 
     public BoxService getBoxService() {
-        return getWeldBean(BoxService.class);
+        return testShareDagger.boxService();
     }
 
     public InventoryTypeService getInventoryTypeService() {
-        return getWeldBean(InventoryTypeService.class);
+        return testShareDagger.inventoryTypeService();
     }
 
     public TerrainService getTerrainService() {
@@ -341,7 +344,16 @@ public class AbstractDaggerIntegrationTest {
         System.out.println("---------------------------------------------------------------");
     }
 
+    /**
+     * Opens the JavaFX debug view and blocks until it is closed - only with
+     * {@code -Drazarion.testDisplay=true}. In a normal run it does nothing: the view can be launched
+     * once per JVM, and every further test that called it failed with "Application launch must not be
+     * called more than once".
+     */
     public void showDisplay(Object... userObject) {
+        if (!Boolean.getBoolean("razarion.testDisplay")) {
+            return;
+        }
         TestDisplay.show(userObject, testShareDagger);
     }
 

@@ -18,8 +18,10 @@ import java.util.List;
  * of driving units with the worker ahead of the server, 30-430 a day per 100 sessions since 20.11.2026).
  * <p>
  * The unit is driven along the server's own way points, speeding up to its top speed, the way the server
- * drove it in the meantime: straight towards the first way point, then from one to the next. It stops short of the
- * end by the braking distance - from there the server's stop is the better answer than a guess.
+ * drove it in the meantime: straight towards the first way point, then from one to the next, braking within the
+ * braking distance of the end as the engine does. Until 2026-12-22 it stopped short of the end by the braking
+ * distance and did not predict at all within it - 29 m, the last 2 s of every drive of a 17 m/s unit: a late
+ * info there put the unit back by its delay (mobile network, LinkedGame: 1.5 m per tick late).
  * Anything that is not a drive (no velocity, no way points) is taken over as it is.
  */
 public final class StaleTickInfoPredictor {
@@ -51,23 +53,30 @@ public final class StaleTickInfoPredictor {
         DecimalPosition position = serverInfo.getPosition();
         DecimalPosition velocity = serverInfo.getVelocity();
         List<DecimalPosition> wayPositions = serverInfo.getWayPositions();
+        // The sync carries way points behind the server's current one too (Path.fillSyncPhysicalAreaInfo)
+        Integer currentIndex = serverInfo.getCurrentWayPointIndex();
+        if (wayPositions != null && currentIndex != null && currentIndex > 0 && currentIndex < wayPositions.size()) {
+            wayPositions = wayPositions.subList(currentIndex, wayPositions.size());
+        }
         if (position == null || velocity == null || velocity.equalsDeltaZero() || wayPositions == null || wayPositions.isEmpty()) {
             return serverInfo;
         }
         if (!facesItsWay(serverInfo.getAngle(), position, wayPositions)) {
             return serverInfo;
         }
-        // Tick by tick as the engine does it: speed up, then move
+        // Tick by tick as the engine does it (SyncPhysicalMovable.setupPreferredVelocity): brake when the
+        // end is within the braking distance, otherwise speed up; then move.
         double speed = velocity.magnitude();
         double topSpeed = Math.max(speed, maxSpeed);
+        double totalLength = remainingLength(position, wayPositions);
         double distance = 0;
-        for (long tick = Math.min(ticksAhead, MAX_PREDICTED_TICKS); tick > 0; tick--) {
-            speed = Math.min(speed + acceleration * PlanetService.TICK_FACTOR, topSpeed);
-            distance += speed * PlanetService.TICK_FACTOR;
+        for (long tick = Math.min(ticksAhead, MAX_PREDICTED_TICKS); tick > 0 && distance < totalLength; tick--) {
+            boolean brake = acceleration > 0 && totalLength - distance <= speed * speed / (2.0 * acceleration);
+            speed = brake
+                    ? Math.max(speed - acceleration * PlanetService.TICK_FACTOR, 0)
+                    : Math.min(speed + acceleration * PlanetService.TICK_FACTOR, topSpeed);
+            distance = Math.min(distance + speed * PlanetService.TICK_FACTOR, totalLength);
         }
-        double brakingDistance = acceleration > 0 ? speed * speed / (2.0 * acceleration) : 0;
-        double maxDistance = remainingLength(position, wayPositions) - brakingDistance;
-        distance = Math.min(distance, maxDistance);
         if (distance <= 0) {
             return serverInfo;
         }
@@ -90,7 +99,7 @@ public final class StaleTickInfoPredictor {
             nextIndex++;
         }
         if (nextIndex >= wayPositions.size()) {
-            nextIndex = wayPositions.size() - 1; // only on rounding: the end is kept free by the braking distance
+            nextIndex = wayPositions.size() - 1; // it braked to a stand at the end
         }
 
         SyncPhysicalAreaInfo result = new SyncPhysicalAreaInfo();

@@ -26,6 +26,19 @@ public class TestGameLogicListener implements GameLogicListener {
     private final MapList<String, QuestProgressInfo> questProgresses = new MapList<>();
     private final TestWebSocket testWebSocket = new TestWebSocket();
     private RuntimeException throwOnSpawnSyncItemStart;
+    /** Where a SLAVE engine sends its player's commands - the game connection of the browser. Null: dropped, as before. */
+    private java.util.function.Consumer<com.btxtech.shared.gameengine.datatypes.command.BaseCommand> slaveCommandSink;
+
+    public void setSlaveCommandSink(java.util.function.Consumer<com.btxtech.shared.gameengine.datatypes.command.BaseCommand> slaveCommandSink) {
+        this.slaveCommandSink = slaveCommandSink;
+    }
+
+    @Override
+    public void onSlaveCommandSent(SyncBaseItem syncBaseItemSave, com.btxtech.shared.gameengine.datatypes.command.BaseCommand baseCommand) {
+        if (slaveCommandSink != null) {
+            slaveCommandSink.accept(baseCommand);
+        }
+    }
 
     /** The next spawn announcement throws this, as the server's send to the clients once did. */
     public void setThrowOnSpawnSyncItemStart(RuntimeException throwOnSpawnSyncItemStart) {

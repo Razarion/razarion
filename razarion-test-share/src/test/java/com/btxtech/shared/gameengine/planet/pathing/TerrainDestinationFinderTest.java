@@ -9,12 +9,14 @@ import com.btxtech.shared.gameengine.planet.gui.userobject.TestCaseGenerator;
 import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
 import javafx.scene.paint.Color;
 import org.junit.Assert;
+import org.junit.Ignore;
 import org.junit.Test;
 
 /**
  * Created by Beat
  * on 14.02.2018.
  */
+@Ignore("Generated in 2017 with the TestCaseGenerator on the old test height map (replaced 2026-05-21): the clicked spots - water, coast, near blocked - are other ground today. The finder is still used by PathingService; needs cases on today's map (2026-12-22)")
 public class TerrainDestinationFinderTest extends AStarBaseTest {
     @Test
     public void land1() {

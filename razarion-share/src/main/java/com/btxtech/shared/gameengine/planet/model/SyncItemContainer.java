@@ -84,20 +84,25 @@ public class SyncItemContainer extends SyncBaseAbility {
         }
     }
 
-    public void load(SyncBaseItem syncBaseItem) {
+    /**
+     * @return false if the container is full and turned the unit away (or this is not the MASTER)
+     */
+    public boolean load(SyncBaseItem syncBaseItem) {
         if (baseItemService.getGameEngineMode() != GameEngineMode.MASTER) {
-            return;
+            return false;
         }
 
         checkAbleToContainThrow(syncBaseItem);
-        if (containedItems.size() < itemContainerType.getMaxCount()) {
-            containedItems.add(syncBaseItem);
-            setupMaxContainingRadius();
-            syncBaseItem.setContained(getSyncBaseItem());
-            syncService.notifySendSyncBaseItem(getSyncBaseItem());
-            syncService.notifySendSyncBaseItem(syncBaseItem);
-            gameLogicService.onSyncItemLoaded(getSyncBaseItem(), syncBaseItem);
+        if (containedItems.size() >= itemContainerType.getMaxCount()) {
+            return false;
         }
+        containedItems.add(syncBaseItem);
+        setupMaxContainingRadius();
+        syncBaseItem.setContained(getSyncBaseItem());
+        syncService.notifySendSyncBaseItem(getSyncBaseItem());
+        syncService.notifySendSyncBaseItem(syncBaseItem);
+        gameLogicService.onSyncItemLoaded(getSyncBaseItem(), syncBaseItem);
+        return true;
     }
 
     public void executeCommand(UnloadContainerCommand unloadContainerCommand) throws WrongOperationSurfaceException {

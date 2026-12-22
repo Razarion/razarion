@@ -26,6 +26,8 @@ export interface OwnItemCockpitModel {
   itemTypeDescr: string;
   buildupItems: BuildupItemModel[] | null;
   containerCount: number | null;
+  /** How many units the selected container holds at most - shown as "3 / 10", null if no container. */
+  containerMaxCount: number | null;
   containerId: number | null;
   canSell: boolean;
   buildupProgress: number | null;
@@ -269,6 +271,7 @@ export class ItemCockpitService {
       itemTypeDescr: baseItemType.getDescription(),
       buildupItems: this.createBuildupItems(baseItemType),
       containerCount: null,
+      containerMaxCount: null,
       containerId: null,
       canSell,
       buildupProgress: currentBuildup < 1.0 ? currentBuildup : null,
@@ -283,6 +286,7 @@ export class ItemCockpitService {
       const containerId = items[0].getId();
       model.containerId = containerId;
       model.containerCount = 0; // Initial; will be updated by watch
+      model.containerMaxCount = baseItemType.getItemContainerType()!.getMaxCount();
       this.itemCockpitBridge.watchContainerCount(containerId, (count: number) => {
         this.zone.run(() => {
           model.containerCount = count;
@@ -425,6 +429,7 @@ export class ItemCockpitService {
           itemTypeDescr: baseItemType.getDescription(),
           buildupItems: null,
           containerCount: null,
+          containerMaxCount: null,
           containerId: null,
           canSell,
           buildupProgress: null,

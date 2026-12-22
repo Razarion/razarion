@@ -8,33 +8,37 @@ import com.btxtech.shared.gameengine.planet.BaseItemService;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.model.SyncPhysicalMovable;
 import com.btxtech.shared.gameengine.planet.pathing.PathingService;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Created by Beat
- * on 12.04.2018.
+ * The units of a move scenario and where each is meant to go - see {@link ScenarioBaseTest}.
+ * <p>
+ * Until 2026-12-22 a scenario was compared, tick by tick, with a recorded run in a JSON file. Every
+ * change to pathing changed the recording, the files were not renewed, and of 35 scenarios not one
+ * was green; the files only said "different", never "wrong". Now a scenario states what must hold.
+ * <p>
+ * Created by Beat on 12.04.2018.
  */
 public class Scenario {
-    private String fileName;
-    private Class theClass;
     private PlayerBaseFull playerBase1;
     private ItemTypeService itemTypeService;
     private BaseItemService baseItemService;
     private PathingService pathingService;
-    private List<SyncBaseItem> createdSyncBaseItems = new ArrayList<>();
-    private Runnable saveCallback;
+    private final List<SyncBaseItem> createdSyncBaseItems = new ArrayList<>();
+    private final List<Goal> goals = new ArrayList<>();
 
-    public Scenario(String fileName, Class theClass) {
-        this.fileName = fileName;
-        this.theClass = theClass;
+    /** A unit and where it has to end up. */
+    public record Goal(SyncBaseItem syncBaseItem, DecimalPosition destination) {
+        /**
+         * @param groupSize how many were sent to the same point: they stand around it, ring after ring
+         */
+        double tolerance(int groupSize) {
+            double radius = syncBaseItem.getAbstractSyncPhysical().getRadius();
+            return radius * (2.5 * Math.sqrt(groupSize) + 1) + 0.5;
+        }
     }
 
     final public void setup(PlayerBaseFull playerBase1, ItemTypeService itemTypeService, BaseItemService baseItemService, PathingService pathingService) {
@@ -44,44 +48,42 @@ public class Scenario {
         this.pathingService = pathingService;
     }
 
-    public void setSaveCallback(Runnable saveCallback) {
-        this.saveCallback = saveCallback;
-    }
-
     // Override in subclasses
     protected void createSyncItems() {
 
     }
 
+    public List<Goal> getGoals() {
+        return goals;
+    }
+
+    public List<SyncBaseItem> getCreatedSyncBaseItems() {
+        return createdSyncBaseItems;
+    }
+
+    /** Straight to the destination, no A*. */
     final protected SyncBaseItem createSyncBaseItemSimplePath(int baseItemTypeId, DecimalPosition position, DecimalPosition destination) {
-        try {
-            SyncBaseItem syncBaseItem = baseItemService.spawnSyncBaseItem(itemTypeService.getBaseItemType(baseItemTypeId), position, 0, playerBase1, true);
-            if (syncBaseItem.getAbstractSyncPhysical().canMove() && destination != null) {
-                SimplePath path = new SimplePath();
-                path.setWayPositions(Collections.singletonList(destination));
-                ((SyncPhysicalMovable) syncBaseItem.getAbstractSyncPhysical()).setPath(path);
-            }
-            createdSyncBaseItems.add(syncBaseItem);
-            return syncBaseItem;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        SyncBaseItem syncBaseItem = spawn(baseItemTypeId, position);
+        if (syncBaseItem.getAbstractSyncPhysical().canMove() && destination != null) {
+            SimplePath path = new SimplePath();
+            path.setWayPositions(Collections.singletonList(destination));
+            ((SyncPhysicalMovable) syncBaseItem.getAbstractSyncPhysical()).setPath(path);
+            goals.add(new Goal(syncBaseItem, destination));
         }
+        return syncBaseItem;
     }
 
     final protected SyncBaseItem createSyncBaseItem(int baseItemTypeId, DecimalPosition position, DecimalPosition destination) {
-        try {
-            SyncBaseItem syncBaseItem = baseItemService.spawnSyncBaseItem(itemTypeService.getBaseItemType(baseItemTypeId), position, 0, playerBase1, true);
-            if (syncBaseItem.getAbstractSyncPhysical().canMove() && destination != null) {
-                SimplePath path = pathingService.setupPathToDestination(syncBaseItem, destination);
-                ((SyncPhysicalMovable) syncBaseItem.getAbstractSyncPhysical()).setPath(path);
-            }
-            createdSyncBaseItems.add(syncBaseItem);
-            return syncBaseItem;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        SyncBaseItem syncBaseItem = spawn(baseItemTypeId, position);
+        if (syncBaseItem.getAbstractSyncPhysical().canMove() && destination != null) {
+            SimplePath path = pathingService.setupPathToDestination(syncBaseItem, destination);
+            ((SyncPhysicalMovable) syncBaseItem.getAbstractSyncPhysical()).setPath(path);
+            goals.add(new Goal(syncBaseItem, destination));
         }
+        return syncBaseItem;
     }
 
+    /** edgeCount x edgeCount units 4 m apart around start, all to the same destination. */
     final protected void createSyncBaseItemGroup(int baseItemTypeId, int edgeCount, DecimalPosition start, DecimalPosition destination) {
         for (int x = -edgeCount / 2; x < Math.round(edgeCount / 2.0); x++) {
             for (int y = -edgeCount / 2; y < Math.round(edgeCount / 2.0); y++) {
@@ -90,34 +92,13 @@ public class Scenario {
         }
     }
 
-    public String getFileName() {
-        return fileName;
-    }
-
-    public ScenarioTicks readExpectedTicks() throws IOException {
-        InputStream inputStream = theClass.getResourceAsStream(fileName);
-        if (inputStream == null) {
-            throw new IOException("PATH IS WRONG: Resource does not exist: " + theClass.getProtectionDomain().getCodeSource().getLocation().getPath() + fileName);
-        }
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        return objectMapper.readValue(inputStream, ScenarioTicks.class);
-    }
-
-    public void save(String saveDir, ScenarioTicks expectedScenarioTicks) {
+    private SyncBaseItem spawn(int baseItemTypeId, DecimalPosition position) {
         try {
-            File savePath = new File(saveDir, fileName);
-            System.out.println("Save expected text case values to: " + savePath);
-            new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(savePath, expectedScenarioTicks);
-        } catch (Throwable t) {
-            t.printStackTrace();
-        }
-
-    }
-
-    public void onSave() {
-        if (saveCallback != null) {
-            saveCallback.run();
+            SyncBaseItem syncBaseItem = baseItemService.spawnSyncBaseItem(itemTypeService.getBaseItemType(baseItemTypeId), position, 0, playerBase1, true);
+            createdSyncBaseItems.add(syncBaseItem);
+            return syncBaseItem;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
     }
 }

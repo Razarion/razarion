@@ -8,6 +8,7 @@ import com.btxtech.shared.gameengine.datatypes.PlayerBaseFull;
 import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
 import com.btxtech.shared.gameengine.planet.DaggerSlaveEmulator;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
+import org.junit.Ignore;
 import org.junit.Test;
 
 import java.util.Collections;
@@ -55,6 +56,7 @@ public class AttackTest extends BaseBasicTest {
         // showDisplay();
     }
 
+    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void waterLandAttack() {
         setup();
@@ -91,6 +93,7 @@ public class AttackTest extends BaseBasicTest {
 
     }
 
+    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void landWaterAttack() {
         setup();

@@ -700,8 +700,9 @@ public class SyncBaseItem extends SyncItem {
             // Cleared before stop(), so the give-up line in stop() can tell a load that arrived
             // from one the player or a new command took away. stop() would clear it anyway.
             targetContainer = null;
-            container.getSyncItemContainer().load(this);
-            logContainer("loaded", container);
+            // A full container turns the unit away. Logged as "loaded" before, every second for the
+            // three Vipers too many in the phone test of 2026-12-18 - and they never boarded.
+            logContainer(container.getSyncItemContainer().load(this) ? "loaded" : "load refused, container full", container);
             stop(true);
             return false;
         }

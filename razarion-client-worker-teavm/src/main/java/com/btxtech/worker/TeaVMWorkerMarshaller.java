@@ -1359,6 +1359,8 @@ public final class TeaVMWorkerMarshaller {
         if (!JsUtils.isNullOrUndefined(wayPositionsArr)) {
             info.setWayPositions(convertDecimalPositionList(wayPositionsArr));
         }
+        // Without it the worker re-derives the way point by distance and misses a retreat of the server
+        info.setCurrentWayPointIndex(obj.getNullableInt("currentWayPointIndex"));
         // Was dropped here: the worker set every synced unit's desired move angle to 0
         Double desiredMoveAngle = obj.getNullableDouble("desiredMoveAngle");
         if (desiredMoveAngle != null) {

@@ -194,7 +194,16 @@
       @if (ownItemCockpit.containerCount != null) {
         <div
           class="item-panel flex flex-row  items-center  gap-2 bg-surface-800 p-3 rounded-xl border border-surface-500">
-          <span>{{ `Containing items: ${ownItemCockpit.containerCount}` }}</span>
+          <!-- With the capacity: a full transporter turned further units away without a word
+               (phone test 2026-12-18: 13 sent, 10 aboard, the player could not tell why). -->
+          @if (ownItemCockpit.containerMaxCount != null) {
+            <span>{{ `Loaded: ${ownItemCockpit.containerCount} / ${ownItemCockpit.containerMaxCount}` }}</span>
+            @if (ownItemCockpit.containerCount! >= ownItemCockpit.containerMaxCount) {
+              <span class="font-bold text-amber-400">Full</span>
+            }
+          } @else {
+            <span>{{ `Containing items: ${ownItemCockpit.containerCount}` }}</span>
+          }
           <p-button #unloadButton icon="pi pi-upload"
             label="Unload"
             size="small"

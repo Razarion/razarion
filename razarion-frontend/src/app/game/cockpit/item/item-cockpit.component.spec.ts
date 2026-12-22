@@ -105,6 +105,7 @@ describe('ItemCockpitComponent buildup tip', () => {
       itemTypeDescr: '',
       buildupItems,
       containerCount: null,
+      containerMaxCount: null,
       containerId: null,
       canSell,
       buildupProgress: null,

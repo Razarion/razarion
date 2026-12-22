@@ -14,7 +14,7 @@ public class ThreeMovingUnitsTest extends ScenarioBaseTest {
 
     @Test
     public void parallel1() {
-        testScenario(new Scenario("ThreeMovingUnitsTest_parallel1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(40.53, 160), new DecimalPosition(100, 160));
@@ -27,7 +27,7 @@ public class ThreeMovingUnitsTest extends ScenarioBaseTest {
 
     @Test
     public void frontal1() {
-        testScenario(new Scenario("ThreeMovingUnitsTest_frontal1.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(100, 160), new DecimalPosition(40, 160));
@@ -40,7 +40,7 @@ public class ThreeMovingUnitsTest extends ScenarioBaseTest {
 
     @Test
     public void frontal2() {
-        testScenario(new Scenario("ThreeMovingUnitsTest_frontal2.json", getClass()) {
+        testScenario(new Scenario() {
             @Override
             protected void createSyncItems() {
                 createSyncBaseItemSimplePath(FallbackConfig.MOVING_TEST_ITEM_TYPE_ID, new DecimalPosition(100, 162), new DecimalPosition(40, 162));
