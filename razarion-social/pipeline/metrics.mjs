@@ -4,7 +4,7 @@
 //   node metrics.mjs              # fetch what is due (X: at 2 and 7 days only), then the report
 //   node metrics.mjs --report     # the report from what is stored, no fetching
 //   node metrics.mjs --refresh    # fetch every post again, settled or not (costs on X)
-//   node metrics.mjs --only x     # one network: x, ig or fb
+//   node metrics.mjs --only x     # one network: x, ig, fb or yt
 //
 // Stores snapshots in state/metrics.json (lib/metrics.mjs). A post measured at 7 days or older is
 // settled and not fetched again, so after the first run a fetch asks only for the last week's
@@ -24,7 +24,7 @@ import { info, step, ok, warn, fail } from '../src/util/log.mjs';
 // A post younger than this is left out of the medians: on its first day it has only begun.
 const MIN_AGE_DAYS = 2;
 
-const REACH_NAME = { x: 'impressions', ig: 'reach', fb: 'unique viewers' };
+const REACH_NAME = { x: 'impressions', ig: 'reach', fb: 'unique viewers', yt: 'views' };
 
 function median(values) {
   if (!values.length) return null;
@@ -132,7 +132,7 @@ function report(metrics) {
     // On X "mirrored" are the account's own posts, each in its day. On Instagram and Facebook they
     // are the August backfill, dozens a day into a new feed - their reach says nothing about what
     // they were.
-    if (net !== 'x') info('  (mirrored = the August backfill, posted in bulk; not comparable)');
+    if (net === 'ig' || net === 'fb') info('  (mirrored = the August backfill, posted in bulk; not comparable)');
     table('by format', groupBy(entries, (e) => e.l?.format ?? 'unknown'));
     table('by tone', groupBy(entries, (e) => e.l?.tone ?? (e.l?.format === 'mirrored' ? 'hand-written' : null)));
     table('by medium', groupBy(entries, (e) => e.l?.medium ?? null));

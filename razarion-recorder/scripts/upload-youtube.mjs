@@ -1,7 +1,7 @@
 // Upload a rendered time-lapse to YouTube (private first, as razarion-social does), then set it public.
-// Run with cwd = razarion2/razarion-social (its .env / .tokens.json):
-//   node ../../razarion/razarion-recorder/scripts/upload-youtube.mjs <video.mp4> <thumbnail.png> "<title>"
-//   node ../../razarion/razarion-recorder/scripts/upload-youtube.mjs --existing <videoId> <thumbnail.png>
+// Run with cwd = razarion/razarion-social (its .env / .tokens.json):
+//   node ../razarion-recorder/scripts/upload-youtube.mjs <video.mp4> <thumbnail.png> "<title>"
+//   node ../razarion-recorder/scripts/upload-youtube.mjs --existing <videoId> <thumbnail.png>
 // The second form finishes a video that is up already: thumbnail, then public.
 //
 // The thumbnail is set here and not by postToYouTube, and a refusal does not stop the run: on

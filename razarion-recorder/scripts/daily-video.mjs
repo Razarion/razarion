@@ -6,7 +6,7 @@
 //
 // Skips when the tape holds less than a day (the recorder restarted: the tape lives only in its
 // memory) or when a video for this day is already in state/daily-video.json. Writes its log to
-// state/daily-video.log. The upload goes through razarion2/razarion-social (its .env and tokens),
+// state/daily-video.log. The upload goes through razarion-social next door (its .env and tokens),
 // see upload-youtube.mjs.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ const stateDir = path.join(recorder, 'state');
 const videoDir = path.join(stateDir, 'videos');
 const ledgerFile = path.join(stateDir, 'daily-video.json');
 const logFile = path.join(stateDir, 'daily-video.log');
-const social = path.resolve(recorder, '../../razarion2/razarion-social');
+const social = path.resolve(recorder, '../razarion-social');
 const ffmpeg = path.join(social, 'pipeline/node_modules/ffmpeg-static/ffmpeg.exe');
 const BASE = 'http://127.0.0.1:4712';
 const MINUTES = 1440, SPEED = 64, MIN_TAPE_HOURS = 23.5, MAX_WAIT_HOURS = 6;

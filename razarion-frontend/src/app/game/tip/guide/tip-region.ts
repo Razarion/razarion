@@ -68,7 +68,13 @@ export class TipRegion {
    * On the straight way from the point to the region's nearest edge, `gap` before it; the point itself
    * when it is that close already. Nothing of the region lies between the two.
    */
-  approachFrom(from: Point, gap: number): Point | null {
+  approachFrom(from: Point, gap: number, landable?: (point: Point) => boolean): Point | null {
+    if (landable && this.corners && this.corners.length >= 3) {
+      const landing = this.landingFrom(from, landable);
+      if (landing) {
+        return squaredDistance(from, landing.water(gap)) <= gap * gap ? from : landing.water(gap);
+      }
+    }
     const edge = this.circle
       ? towards(this.circle.center, from, this.circle.radius)
       : this.corners && this.corners.length >= 3 ? nearestOnBoundary(from, this.corners) : null;
@@ -76,6 +82,44 @@ export class TipRegion {
       return null;
     }
     return this.distanceTo(from) <= gap ? from : towards(edge, from, gap);
+  }
+
+  /**
+   * The point of the region's boundary nearest to `from` behind which a unit can be put down: a ship
+   * unloads at most its range (20 m) inland and never looks at what lies between (SyncItemContainer),
+   * so a coast whose first {@link LANDING_DEPTHS} metres are a cliff is no landing (the island of
+   * level 15, 2026-12-22). `landable` says whether the terrain at a point takes a unit; a boundary
+   * point counts when most of the points straight inland from it do. Null when none does.
+   */
+  private landingFrom(from: Point, landable: (point: Point) => boolean): { edge: Point, water: (gap: number) => Point } | null {
+    const corners = this.corners!;
+    const samples: { edge: Point, nx: number, ny: number, d: number }[] = [];
+    for (let i = 0, j = corners.length - 1; i < corners.length; j = i++) {
+      const a = corners[j], b = corners[i];
+      const length = Math.sqrt(squaredDistance(a, b));
+      if (length === 0) {
+        continue;
+      }
+      // The normal pointing out of the region: tried on one side of the edge's middle.
+      let nx = (b.y - a.y) / length, ny = -(b.x - a.x) / length;
+      const middle = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+      if (insidePolygon({x: middle.x + nx, y: middle.y + ny}, corners)) {
+        nx = -nx;
+        ny = -ny;
+      }
+      for (let s = 0; s < length; s += LANDING_STEP) {
+        const edge = {x: a.x + (b.x - a.x) * s / length, y: a.y + (b.y - a.y) * s / length};
+        samples.push({edge, nx, ny, d: squaredDistance(edge, from)});
+      }
+    }
+    samples.sort((one, other) => one.d - other.d);
+    for (const sample of samples) {
+      const land = LANDING_DEPTHS.filter(depth => landable({x: sample.edge.x - sample.nx * depth, y: sample.edge.y - sample.ny * depth}));
+      if (land.length * 2 > LANDING_DEPTHS.length) {
+        return {edge: sample.edge, water: gap => ({x: sample.edge.x + sample.nx * gap, y: sample.edge.y + sample.ny * gap})};
+      }
+    }
+    return null;
   }
 
   /**
@@ -138,6 +182,9 @@ const EDGE_MARGIN = 20;
 const INNER_MARGIN = 5;
 /** How far from the top and bottom of the region the cross section at the builder's height stays. */
 const CROSS_MARGIN = 30;
+/** {@link TipRegion.landingFrom}: boundary sampled every this many metres, and how far inland it looks. */
+const LANDING_STEP = 4;
+const LANDING_DEPTHS = [6, 10, 14];
 
 function distanceToBoundary(point: Point, corners: Point[]): number {
   let best = Infinity;

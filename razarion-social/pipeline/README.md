@@ -392,7 +392,7 @@ then publishes from the **approved** backlog - one post per network per run by d
 
 ```
 schtasks /create /tn "razarion-social" /sc weekly /d MON,WED,FRI /st 10:00 ^
-  /tr "powershell -NoProfile -ExecutionPolicy Bypass -File C:\dev\projects\razarion\code\razarion2\razarion-social\pipeline\scheduled\run.ps1"
+  /tr "powershell -NoProfile -ExecutionPolicy Bypass -File C:\dev\projects\razarion\code\razarion\razarion-social\pipeline\scheduled\run.ps1"
 ```
 
 Three runs a week, one post each, matches the cadence the editorial plan assumes. Everything lands

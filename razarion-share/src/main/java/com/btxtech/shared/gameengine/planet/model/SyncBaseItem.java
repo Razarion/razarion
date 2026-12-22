@@ -38,6 +38,7 @@ import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static com.btxtech.shared.gameengine.datatypes.workerdto.NativeUtil.toNativeDecimalPosition;
@@ -806,6 +807,15 @@ public class SyncBaseItem extends SyncItem {
 
         if (syncWeapon.isInRange(actor)) {
             commandService.defend(this, actor);
+        } else if (getBase().getCharacter().isHuman() && getAbstractSyncPhysical().canMove()) {
+            // A player's idle unit shot from beyond its own range (a Tower outranges a Viper) drives
+            // into range and fires back instead of standing there until it dies. Bots keep their own
+            // targeting, so their units are not pulled away by this.
+            try {
+                commandService.attack(this, actor, true);
+            } catch (Throwable t) {
+                logger.log(Level.WARNING, "SyncBaseItem.onAttacked() fight back failed: " + this + " actor: " + actor, t);
+            }
         }
     }
 

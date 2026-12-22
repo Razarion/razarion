@@ -9,21 +9,24 @@
 // where every post read costs money.
 //
 // The measures, chosen to be comparable within a network (never across networks):
-//   reach         X impressions, Instagram reach, Facebook unique viewers
+//   reach         X impressions, Instagram reach, Facebook unique viewers, YouTube views (not
+//                 unique - the Data API counts plays, people are only in YouTube Analytics)
 //   interactions  likes, replies/comments, reposts/shares, saves/bookmarks - whatever the network
 //                 counts as someone doing something with the post
 //
-// YouTube is left out while the uploads are private (DEFAULT_PRIVACY in youtube.mjs): a private
-// video has no audience to measure.
+// YouTube was left out while the uploads were private; they have gone out public since 2026-10-09
+// (DEFAULT_PRIVACY in youtube.mjs). Measured since 2026-12-22. Only views are read: a video that
+// was private when measured shows what its few viewers did, not a lack of audience.
 
 import { join } from 'node:path';
 import {
-  STATE_DIR, POSTED_FILE, POSTED_FB_FILE, POSTED_X_FILE, readJson, writeJson,
+  STATE_DIR, POSTED_FILE, POSTED_FB_FILE, POSTED_X_FILE, POSTED_YT_FILE, readJson, writeJson,
 } from './paths.mjs';
 import { loadLedger } from './ledger.mjs';
 import * as instagram from './instagram.mjs';
 import * as facebook from './facebook.mjs';
 import { USD_PER_READ } from './x.mjs';
+import { googleAccessToken } from '../../src/auth/google.mjs';
 import { env } from '../../src/config.mjs';
 
 export const METRICS_FILE = join(STATE_DIR, 'metrics.json');
@@ -52,7 +55,7 @@ export function isSettled(snapshot) {
  * originals the backfill mirrored - because they are what the pipeline's posts are compared with.
  */
 export function publishedPosts() {
-  const out = { x: [], ig: [], fb: [] };
+  const out = { x: [], ig: [], fb: [], yt: [] };
 
   for (const [id, rec] of Object.entries(readJson(POSTED_X_FILE, { posted: {} }).posted || {})) {
     out.x.push({ id, remoteId: rec.x_id, publishedAt: rec.published_at });
@@ -73,6 +76,9 @@ export function publishedPosts() {
     if (!rec.fb_post_id) continue;
     const remoteId = rec.fb_post_id.includes('_') ? rec.fb_post_id : `${pageId}_${rec.fb_post_id}`;
     out.fb.push({ id, remoteId, publishedAt: rec.published_at });
+  }
+  for (const [id, rec] of Object.entries(readJson(POSTED_YT_FILE, { posted: {} }).posted || {})) {
+    if (rec.video_id && rec.published_at) out.yt.push({ id, remoteId: rec.video_id, publishedAt: rec.published_at });
   }
   return out;
 }
@@ -196,5 +202,43 @@ async function fetchFacebook(posts, now) {
   return { result, failures };
 }
 
-export const FETCHERS = { x: fetchX, ig: fetchInstagram, fb: fetchFacebook };
-export const NETWORK_LABELS = { x: 'X', ig: 'Instagram', fb: 'Facebook' };
+// YouTube: the Data API's public counts, fifty videos a request at one quota unit each - against
+// the 10 000 a day an upload (1 600) also draws on, a full refresh of ~400 videos costs 8. Views,
+// not people: unique viewers exist only in YouTube Analytics, which needs a scope the stored login
+// was not given (src/auth/google.mjs).
+async function fetchYouTube(posts, now) {
+  const token = await googleAccessToken();
+  const result = new Map();
+  const failures = [];
+  for (let i = 0; i < posts.length; i += 50) {
+    const batch = posts.slice(i, i + 50);
+    const url = `https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=${batch.map((p) => p.remoteId).join(',')}`;
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`YouTube: HTTP ${res.status} ${JSON.stringify(body?.error?.message ?? body).slice(0, 200)}`);
+    const byRemote = new Map((body.items || []).map((v) => [v.id, v]));
+    for (const p of batch) {
+      const v = byRemote.get(p.remoteId);
+      if (!v) {
+        failures.push(`${p.id}: video ${p.remoteId} not found (deleted?)`);
+        continue;
+      }
+      const st = v.statistics || {};
+      const likes = Number(st.likeCount ?? 0);
+      const comments = Number(st.commentCount ?? 0);
+      result.set(p.id, {
+        at: now.toISOString(),
+        age_days: ageDays(p.publishedAt, now),
+        reach: Number(st.viewCount ?? 0),
+        interactions: likes + comments,
+        likes,
+        comments,
+        privacy: v.status?.privacyStatus ?? null,
+      });
+    }
+  }
+  return { result, failures };
+}
+
+export const FETCHERS = { x: fetchX, ig: fetchInstagram, fb: fetchFacebook, yt: fetchYouTube };
+export const NETWORK_LABELS = { x: 'X', ig: 'Instagram', fb: 'Facebook', yt: 'YouTube' };

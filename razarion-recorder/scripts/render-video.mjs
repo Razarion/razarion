@@ -26,7 +26,7 @@ const FPS = Number(args.fps || 30);
 const OUT = path.resolve(args.out || `replay-${MINUTES}min-${SPEED}x.mp4`);
 const [BX0, BY0, BX1, BY1] = (args.box || '0,0,3100,2330').split(',').map(Number);
 const W = 1920, H = 1080, PANEL = 480;
-const FFMPEG = args.ffmpeg || path.resolve(here, '../../../razarion2/razarion-social/pipeline/node_modules/ffmpeg-static/ffmpeg.exe');
+const FFMPEG = args.ffmpeg || path.resolve(here, '../../razarion-social/pipeline/node_modules/ffmpeg-static/ffmpeg.exe');
 if (!existsSync(FFMPEG)) throw new Error(`ffmpeg not found: ${FFMPEG}`);
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });

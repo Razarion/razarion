@@ -54,8 +54,11 @@ export const DEFAULTS = {
   rules: {
     ig: { formats: null, limit: null, momentsPerDay: 3 },
     fb: { formats: ['battle', 'devlog'], limit: { posts: 3, days: 7 }, momentsPerDay: 0 },
-    x: { formats: ['devlog'], limit: { posts: 1, days: 7 }, momentsPerDay: 0 },
-    yt: { formats: ['devlog'], limit: { posts: 1, days: 7 }, momentsPerDay: 0 },
+    // X and YouTube (2026-12-22): reach per post falls with the number of posts, but far slower
+    // than the posts add up (per post x posts^-0.37 on X, ^-0.12 on YouTube), so more posts reach
+    // more in total; on Facebook (^-0.89) the total barely moves, so it stays at three a week.
+    x: { formats: ['battle', 'devlog', 'clip', 'moment'], limit: { posts: 2, days: 1 }, momentsPerDay: 1 },
+    yt: { formats: ['battle', 'devlog', 'clip'], limit: { posts: 1, days: 1 }, momentsPerDay: 0 },
   },
 };
 

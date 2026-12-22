@@ -1,4 +1,4 @@
-import {pointInPolygon} from './tip-region';
+import {pointInPolygon, TipRegion} from './tip-region';
 
 describe('pointInPolygon', () => {
   // The harbour zone of the Noob Island band: a long rectangle along the coast.
@@ -46,5 +46,40 @@ describe('pointInPolygon', () => {
     const point = pointInPolygon(L, {x: 5, y: 200})!;
     expect(point.x).toBe(5);
     expect(point.y).toBe(70);
+  });
+});
+
+describe('TipRegion.approachFrom with a landing check', () => {
+  // An island 400 x 200: a beach along its south side (y 1000-1040), a cliff everywhere else.
+  const ISLAND = [{x: 0, y: 1000}, {x: 400, y: 1000}, {x: 400, y: 1200}, {x: 0, y: 1200}];
+  const region = new TipRegion({
+    getPosition: () => null,
+    toRadiusAngular: () => 0,
+    getPolygon2D: () => ({toCornersAngular: () => ISLAND.map(c => ({getX: () => c.x, getY: () => c.y}))})
+  } as any);
+  const beach = (point: { x: number, y: number }) => point.y < 1040 && point.x > 0 && point.x < 400;
+
+  it('sends a ship south of the island to the water off the beach, as before', () => {
+    expect(region.approachFrom({x: 200, y: 900}, 12, beach)).toEqual({x: 200, y: 988});
+  });
+
+  it('sends a ship behind the island round to the beach, not to the cliff in front of it', () => {
+    const water = region.approachFrom({x: 200, y: 1300}, 12, beach)!;
+    expect(water.y).toBeLessThan(1000);
+    expect(water.x).toBeGreaterThan(0);
+    expect(water.x).toBeLessThan(400);
+  });
+
+  it('keeps a ship that already lies off the beach where it is', () => {
+    expect(region.approachFrom({x: 100, y: 992}, 12, beach)).toEqual({x: 100, y: 992});
+  });
+
+  it('does not keep a ship that lies off the cliff', () => {
+    // Off the east cliff: along the coast to where the beach begins, at the island's south-east corner.
+    expect(region.approachFrom({x: 410, y: 1100}, 12, beach)!.y).toBeLessThan(1040);
+  });
+
+  it('takes the nearest edge when no coast has land behind it', () => {
+    expect(region.approachFrom({x: 200, y: 1300}, 12, () => false)).toEqual({x: 200, y: 1212});
   });
 });

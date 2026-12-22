@@ -6,7 +6,7 @@ hier steht nur, was du eintippst.
 Alle Befehle laufen in diesem Verzeichnis:
 
 ```
-cd C:\dev\projects\razarion\code\razarion2\razarion-social\pipeline
+cd C:\dev\projects\razarion\code\razarion\razarion-social\pipeline
 ```
 
 ## Vollautomatisch: die Engine
@@ -467,7 +467,7 @@ wegen des `^`:
 
 ```
 schtasks /create /tn "razarion-social" /sc weekly /d MON,WED,FRI /st 10:00 ^
-  /tr "powershell -NoProfile -ExecutionPolicy Bypass -File C:\dev\projects\razarion\code\razarion2\razarion-social\pipeline\scheduled\run.ps1"
+  /tr "powershell -NoProfile -ExecutionPolicy Bypass -File C:\dev\projects\razarion\code\razarion\razarion-social\pipeline\scheduled\run.ps1"
 ```
 
 ```

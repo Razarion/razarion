@@ -1,4 +1,4 @@
-import {GwtAngularFacade, MarkerConfig, PlaceConfig, QuestConfig, TipItemState} from '../../../gwtangular/GwtAngularFacade';
+import {GwtAngularFacade, MarkerConfig, PlaceConfig, QuestConfig, TerrainType, TipItemState} from '../../../gwtangular/GwtAngularFacade';
 import {BabylonRenderServiceAccessImpl} from '../../renderer/babylon-render-service-access-impl.service';
 import {BaseItemPlacerPresenterEvent} from '../../renderer/base-item-placer-presenter.impl';
 import {ItemCockpitComponent} from '../../cockpit/item/item-cockpit.component';
@@ -339,7 +339,14 @@ export class TipGuide implements ViewFieldListener {
         ? {point: this.region.pointFor(regionAnchor ? {x: regionAnchor.x, y: regionAnchor.y} : null), inView: this.region.inView(viewField)}
         : null,
       regionDistance: point => this.region ? this.region.distanceTo(point) : null,
-      regionApproach: (from, gap) => this.region ? this.region.approachFrom(from, gap) : null,
+      // Only a coast with land behind it: the island of level 15 has a cliff all round its back.
+      regionApproach: (from, gap) => this.region ? this.region.approachFrom(from, gap, point => {
+        try {
+          return GwtHelper.gwtIssueStringEnum(facade.terrainUiService.getTerrainType(point.x, point.y), TerrainType) === TerrainType.LAND;
+        } catch (e) {
+          return false;
+        }
+      }) : null,
       containerTypesFor: itemTypeId => transport ? this.containerTypesFor(facade, items, itemTypeId) : [],
       containerRange: itemTypeId => {
         try {
