@@ -11,6 +11,7 @@ import com.btxtech.shared.gameengine.planet.GameLogicService;
 import com.btxtech.shared.gameengine.planet.PlanetService;
 import com.btxtech.shared.gameengine.planet.ResourceService;
 import com.btxtech.shared.gameengine.planet.SyncItemContainerServiceImpl;
+import com.btxtech.shared.gameengine.planet.TickTelemetry;
 import com.btxtech.shared.gameengine.planet.bot.BotService;
 import com.btxtech.shared.gameengine.planet.connection.AbstractServerGameConnection;
 import com.btxtech.shared.gameengine.planet.quest.QuestService;
@@ -71,6 +72,10 @@ public class TeaVMClientGameEngineWorker extends GameEngineWorker {
         // From here on the worker's warnings and errors also travel to the client, which is the
         // only side whose console reaches the server log.
         WorkerLogForwarder.install(message -> sendToClient(GameEngineControlPackage.Command.WORKER_LOG, message));
+        // The tick diagnostics are measurements, not warnings: they bypass the console forwarding
+        // (and its 20-lines budget) and reach the page's telemetry endpoint. Not printed on
+        // the console: the server log is where they are read.
+        TickTelemetry.setSink(line -> sendToClient(GameEngineControlPackage.Command.WORKER_LOG, WorkerLogForwarder.TELEMETRY_PREFIX + line));
 
         WorkerGlobalScope workerScope = WorkerGlobalScope.current();
 

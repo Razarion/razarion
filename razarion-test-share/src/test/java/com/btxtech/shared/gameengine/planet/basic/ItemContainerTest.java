@@ -25,7 +25,6 @@ import java.util.List;
  */
 public class ItemContainerTest extends BaseBasicTest {
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void land() {
         setup();
@@ -33,7 +32,7 @@ public class ItemContainerTest extends BaseBasicTest {
         HumanBaseContext humanBaseContext = createHumanBaseBFA();
         DaggerSlaveEmulator permSlave = new DaggerSlaveEmulator();
         permSlave.connectToMaster(createLevel1UserContext(), this);
-        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(189, 193), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
+        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(174, 150), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem harbour = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.HARBOUR_ITEM_TYPE_ID);
@@ -41,7 +40,7 @@ public class ItemContainerTest extends BaseBasicTest {
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem transporter = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.SHIP_TRANSPORTER_ITEM_TYPE_ID);
-        getCommandService().move(transporter, new DecimalPosition(146, 200));
+        getCommandService().move(transporter, new DecimalPosition(170, 164));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         assertAllSlaves(permSlave, transporter, 0, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
@@ -56,8 +55,8 @@ public class ItemContainerTest extends BaseBasicTest {
         Assert.assertNull(humanBaseContext.getBuilder().getAbstractSyncPhysical().getPosition());
         Assert.assertFalse(humanBaseContext.getBuilder().getAbstractSyncPhysical().hasPosition());
         assertNoCommand4Contained(humanBaseContext);
-        assertAllSlaves(permSlave, transporter, 3, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
-        Assert.assertEquals(3, transporter.getSyncItemContainer().getMaxContainingRadius(), 0.001);
+        assertAllSlaves(permSlave, transporter, 2, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
+        Assert.assertEquals(2, transporter.getSyncItemContainer().getMaxContainingRadius(), 0.001); // builder and attacker radius 2 (FallbackConfig)
         // Load 2.
         getCommandService().loadContainer(humanBaseContext.getAttacker1(), transporter);
         tickPlanetServiceBaseServiceActive();
@@ -71,20 +70,20 @@ public class ItemContainerTest extends BaseBasicTest {
         Assert.assertEquals(transporter, humanBaseContext.getAttacker1().getContainedIn());
         Assert.assertNull(humanBaseContext.getAttacker1().getAbstractSyncPhysical().getPosition());
         Assert.assertFalse(humanBaseContext.getAttacker1().getAbstractSyncPhysical().hasPosition());
-        assertAllSlaves(permSlave, transporter, 3, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
-        Assert.assertEquals(3, transporter.getSyncItemContainer().getMaxContainingRadius(), 0.001);
+        assertAllSlaves(permSlave, transporter, 2, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
+        Assert.assertEquals(2, transporter.getSyncItemContainer().getMaxContainingRadius(), 0.001); // builder and attacker radius 2 (FallbackConfig)
         // Move to unload position
-        getCommandService().move(transporter, new DecimalPosition(63, 222));
+        getCommandService().move(transporter, new DecimalPosition(249, 170));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         // Unload
-        getCommandService().unloadContainer(transporter, new DecimalPosition(47, 222));
+        getCommandService().unloadContainer(transporter, new DecimalPosition(262, 170));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         // Verify unloaded
         assertContainingSyncItems(transporter.getSyncItemContainer().getContainedItems());
         Assert.assertNull(humanBaseContext.getBuilder().getContainedIn());
-        Assert.assertEquals(new DecimalPosition(47, 222), humanBaseContext.getBuilder().getAbstractSyncPhysical().getPosition());
+        Assert.assertEquals(new DecimalPosition(262, 170), humanBaseContext.getBuilder().getAbstractSyncPhysical().getPosition());
         Assert.assertTrue(humanBaseContext.getBuilder().getAbstractSyncPhysical().hasPosition());
         Assert.assertNull(humanBaseContext.getAttacker1().getContainedIn());
         Assert.assertTrue(humanBaseContext.getAttacker1().getAbstractSyncPhysical().hasPosition());
@@ -92,14 +91,13 @@ public class ItemContainerTest extends BaseBasicTest {
         DecimalPosition attackerPos = humanBaseContext.getAttacker1().getAbstractSyncPhysical().getPosition();
         double apart = attackerPos.getDistance(humanBaseContext.getBuilder().getAbstractSyncPhysical().getPosition());
         Assert.assertTrue("unloaded units overlap, " + apart + " m apart", apart >= humanBaseContext.getBuilder().getAbstractSyncPhysical().getRadius() + humanBaseContext.getAttacker1().getAbstractSyncPhysical().getRadius());
-        Assert.assertTrue("second unit too far from the clicked spot: " + attackerPos, attackerPos.getDistance(new DecimalPosition(47, 222)) < 30);
+        Assert.assertTrue("second unit too far from the clicked spot: " + attackerPos, attackerPos.getDistance(new DecimalPosition(262, 170)) < 30);
         assertAllSlaves(permSlave, transporter, 0, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
         Assert.assertEquals(0, transporter.getSyncItemContainer().getMaxContainingRadius(), 0.001);
 
         // showDisplay();
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void sellContainer() {
         setup();
@@ -107,7 +105,7 @@ public class ItemContainerTest extends BaseBasicTest {
         HumanBaseContext humanBaseContext = createHumanBaseBFA();
         DaggerSlaveEmulator permSlave = new DaggerSlaveEmulator();
         permSlave.connectToMaster(createLevel1UserContext(), this);
-        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(189, 193), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
+        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(174, 150), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem harbour = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.HARBOUR_ITEM_TYPE_ID);
@@ -115,7 +113,7 @@ public class ItemContainerTest extends BaseBasicTest {
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem transporter = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.SHIP_TRANSPORTER_ITEM_TYPE_ID);
-        getCommandService().move(transporter, new DecimalPosition(146, 200));
+        getCommandService().move(transporter, new DecimalPosition(170, 164));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         assertAllSlaves(permSlave, transporter, 0, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
@@ -134,7 +132,6 @@ public class ItemContainerTest extends BaseBasicTest {
         Assert.assertNull(getSyncItemContainerService().getSyncBaseItem(humanBaseContext.getBuilder().getId()));
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void sellContainerBaseLost() {
         setup();
@@ -142,7 +139,7 @@ public class ItemContainerTest extends BaseBasicTest {
         HumanBaseContext humanBaseContext = createHumanBaseBFA();
         DaggerSlaveEmulator permSlave = new DaggerSlaveEmulator();
         permSlave.connectToMaster(createLevel1UserContext(), this);
-        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(189, 193), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
+        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(174, 150), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem harbour = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.HARBOUR_ITEM_TYPE_ID);
@@ -150,7 +147,7 @@ public class ItemContainerTest extends BaseBasicTest {
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem transporter = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.SHIP_TRANSPORTER_ITEM_TYPE_ID);
-        getCommandService().move(transporter, new DecimalPosition(146, 200));
+        getCommandService().move(transporter, new DecimalPosition(170, 164));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         assertAllSlaves(permSlave, transporter, 0, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
@@ -178,7 +175,6 @@ public class ItemContainerTest extends BaseBasicTest {
         }
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void killContainer() {
         setup();
@@ -186,7 +182,7 @@ public class ItemContainerTest extends BaseBasicTest {
         HumanBaseContext humanBaseContext = createHumanBaseBFA();
         DaggerSlaveEmulator permSlave = new DaggerSlaveEmulator();
         permSlave.connectToMaster(createLevel1UserContext(), this);
-        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(189, 193), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
+        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(174, 150), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem harbour = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.HARBOUR_ITEM_TYPE_ID);
@@ -194,7 +190,7 @@ public class ItemContainerTest extends BaseBasicTest {
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem transporter = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.SHIP_TRANSPORTER_ITEM_TYPE_ID);
-        getCommandService().move(transporter, new DecimalPosition(146, 200));
+        getCommandService().move(transporter, new DecimalPosition(170, 164));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         assertAllSlaves(permSlave, transporter, 0, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
@@ -210,7 +206,7 @@ public class ItemContainerTest extends BaseBasicTest {
         // Setup bot
         setupSimpleAttackerBot();
         // Kill transporter
-        getCommandService().move(transporter, new DecimalPosition(116, 332));
+        getCommandService().move(transporter, new DecimalPosition(217, 262));
         tickPlanetServiceBaseServiceActive();
         // Verify killed
         Assert.assertNull(getSyncItemContainerService().getSyncBaseItem(transporter.getId())); // TODO Failed on 07.03.2018
@@ -224,7 +220,6 @@ public class ItemContainerTest extends BaseBasicTest {
         }
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void killContainerBaseLost() {
         setup();
@@ -232,7 +227,7 @@ public class ItemContainerTest extends BaseBasicTest {
         HumanBaseContext humanBaseContext = createHumanBaseBFA();
         DaggerSlaveEmulator permSlave = new DaggerSlaveEmulator();
         permSlave.connectToMaster(createLevel1UserContext(), this);
-        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(189, 193), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
+        getCommandService().build(humanBaseContext.getBuilder(), new DecimalPosition(174, 150), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem harbour = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.HARBOUR_ITEM_TYPE_ID);
@@ -240,7 +235,7 @@ public class ItemContainerTest extends BaseBasicTest {
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem transporter = findSyncBaseItem(humanBaseContext.getPlayerBaseFull(), FallbackConfig.SHIP_TRANSPORTER_ITEM_TYPE_ID);
-        getCommandService().move(transporter, new DecimalPosition(146, 200));
+        getCommandService().move(transporter, new DecimalPosition(170, 164));
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         assertAllSlaves(permSlave, transporter, 0, humanBaseContext.getBuilder(), humanBaseContext.getAttacker1());
@@ -254,7 +249,7 @@ public class ItemContainerTest extends BaseBasicTest {
         // Setup bot
         setupSimpleAttackerBot();
         // Kill transporter
-        getCommandService().move(transporter, new DecimalPosition(116, 352));
+        getCommandService().move(transporter, new DecimalPosition(217, 262));
         tickPlanetServiceBaseServiceActive();
         // Verify killed
         Assert.assertNull(getSyncItemContainerService().getSyncBaseItem(transporter.getId()));
@@ -373,7 +368,7 @@ public class ItemContainerTest extends BaseBasicTest {
         botItems.add(new BotItemConfig().baseItemTypeId(FallbackConfig.SHIP_ATTACKER_ITEM_TYPE_ID).count(5).createDirectly(true));
         List<BotEnragementStateConfig> botEnragementStateConfigs = new ArrayList<>();
         botEnragementStateConfigs.add(new BotEnragementStateConfig().name("Normal").botItems(botItems));
-        botConfigs.add(new BotConfig().id(1).actionDelay(1).botEnragementStateConfigs(botEnragementStateConfigs).name("Test bot").npc(false).realm(new PlaceConfig().polygon2D(Polygon2D.fromRectangle(96,312, 40, 40))));
+        botConfigs.add(new BotConfig().id(1).actionDelay(1).botEnragementStateConfigs(botEnragementStateConfigs).name("Test bot").npc(false).realm(new PlaceConfig().polygon2D(Polygon2D.fromRectangle(205, 255, 25, 15))));
         getBotService().startBots(botConfigs);
         tickPlanetServiceBaseServiceActive();
     }

@@ -6,7 +6,7 @@ import com.btxtech.shared.gameengine.datatypes.Path;
 import com.btxtech.shared.gameengine.datatypes.command.SimplePath;
 import com.btxtech.shared.gameengine.planet.GameTestHelper;
 import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
-import org.junit.Ignore;
+import org.junit.Assert;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -18,30 +18,36 @@ import java.util.List;
  */
 public class PathTest extends AStarBaseTest {
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
+    /**
+     * A straight way over open land (y 86, 2026-12-23 test map). The way point runs ahead of the unit: the
+     * farthest one in sight within the look ahead of 40 m, the destination once it is that near. The
+     * expected points this test held were generated on the old test height map, before the look ahead.
+     */
     @Test
     public void testSimple() {
-        Path path = setup(new DecimalPosition(75, 165), new DecimalPosition(145, 165), 2);
-        assertPath(new DecimalPosition(145, 165), path, 2, new DecimalPosition(84, 164));
-        assertPath(new DecimalPosition(145, 165), path, 2, new DecimalPosition(92, 164));
-        assertPath(new DecimalPosition(145, 165), path, 2, new DecimalPosition(100, 164));
-        assertPath(new DecimalPosition(145, 165), path, 2, new DecimalPosition(108, 164));
-        assertPath(new DecimalPosition(145, 165), path, 2, new DecimalPosition(116, 164));
-        assertPath(new DecimalPosition(145, 165), path, 2, new DecimalPosition(124, 164));
-        assertPath(new DecimalPosition(145, 165), path, 2, new DecimalPosition(132, 164));
-        assertPath(new DecimalPosition(145, 165), path, 2, new DecimalPosition(140, 164));
+        DecimalPosition destination = new DecimalPosition(145, 86);
+        Path path = setup(new DecimalPosition(75, 86), destination, 2);
+        for (int x = 84; x <= 140; x += 8) {
+            assertWayPointAhead(path, destination, new DecimalPosition(x, 85));
+        }
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
+    /**
+     * Round the blocked ring around (160, 42) (2026-12-23 test map): before the corner the destination is out
+     * of sight and the way point is a corner of the way, one the unit can see; past the ring it is the
+     * destination itself.
+     */
     @Test
     public void testCornerSkew() {
-        Path path = setup(new DecimalPosition(220, 392), new DecimalPosition(218, 410), 2);
-        assertPath(new DecimalPosition(242.000, 378.000), path, 2.0, new DecimalPosition(191.900, 406.275));
-        assertPath(new DecimalPosition(246.000, 378.000), path, 2.0, new DecimalPosition(194.700, 381.275));
-        assertPath(new DecimalPosition(252.000, 388.000), path, 2.0, new DecimalPosition(236.900, 371.075));
-        assertPath(new DecimalPosition(228.000, 412.000), path, 2.0, new DecimalPosition(268.500, 367.875));
-        assertPath(new DecimalPosition(218.000, 410.000), path, 2.0, new DecimalPosition(269.400, 420.075));
-        assertPath(new DecimalPosition(218.000, 410.000), path, 2.0, new DecimalPosition(204.000, 425.975));
+        DecimalPosition start = new DecimalPosition(160, 90);
+        DecimalPosition destination = new DecimalPosition(160, 6);
+        Path path = setup(start, destination, 2);
+        path.setupCurrentWayPoint(GameTestHelper.createSyncPhysicalMovable(2, TerrainType.LAND, start, null, getSyncItemContainerService()));
+        DecimalPosition corner = path.getCurrentWayPoint();
+        Assert.assertNotEquals(destination, corner);
+        Assert.assertTrue("corner " + corner + " beside the ring", Math.abs(corner.getX() - 160) > 25);
+        Assert.assertTrue("corner " + corner + " in sight", getTerrainService().getTerrainAnalyzer().isInSight(start, 2, corner, TerrainType.LAND));
+        assertPath(destination, setup(start, destination, 2), 2, new DecimalPosition(160, 9));
     }
 
     private Path setup(DecimalPosition start, DecimalPosition target, double radius) {
@@ -62,6 +68,18 @@ public class PathTest extends AStarBaseTest {
 //            body.appendLine("assertPath(" + generate(path.getCurrentWayPoint()) + ", path, " + radius + ", " + generate(position) + ");");
 //        }));
         return path;
+    }
+
+    private void assertWayPointAhead(Path path, DecimalPosition destination, DecimalPosition position) {
+        path.setupCurrentWayPoint(GameTestHelper.createSyncPhysicalMovable(2, TerrainType.LAND, position, null, getSyncItemContainerService()));
+        DecimalPosition wayPoint = path.getCurrentWayPoint();
+        if (position.getDistance(destination) <= 40) {
+            TestHelper.assertDecimalPosition("at " + position, destination, wayPoint);
+        } else {
+            double ahead = position.getDistance(wayPoint);
+            Assert.assertTrue("at " + position + " way point " + wayPoint + " " + ahead + " m ahead", ahead > 30 && ahead <= 40);
+            Assert.assertTrue("at " + position + " way point " + wayPoint + " out of sight", getTerrainService().getTerrainAnalyzer().isInSight(position, 2, wayPoint, TerrainType.LAND));
+        }
     }
 
     private void assertPath(DecimalPosition expected, Path path, double radius, DecimalPosition inputPosition) {

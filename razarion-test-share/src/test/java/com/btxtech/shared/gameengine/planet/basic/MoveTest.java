@@ -49,7 +49,9 @@ public class MoveTest extends BaseBasicTest {
         Assert.assertNull(slaveBuilder.getSyncPhysicalMovable().getVelocity());
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
+    /**
+     * Straight south through the blocked ring around (160, 42): the way goes round it.
+     */
     @Test
     public void landAroundTerrain() {
         setup();
@@ -57,23 +59,22 @@ public class MoveTest extends BaseBasicTest {
         UserContext userContext = createLevel1UserContext();
         DaggerSlaveEmulator permSlave = new DaggerSlaveEmulator();
         permSlave.connectToMaster(userContext, this);
-        PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(184, 95), userContext);
+        PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(160, 90), userContext);
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem builder = findSyncBaseItem(playerBaseFull, FallbackConfig.BUILDER_ITEM_TYPE_ID);
-        getCommandService().move(builder, new DecimalPosition(175, 72));
+        getCommandService().move(builder, new DecimalPosition(160, 6));
         // showDisplay();
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
-        TestHelper.assertDecimalPosition(null, new DecimalPosition(55, 20), builder.getAbstractSyncPhysical().getPosition(), 0.5);
+        TestHelper.assertDecimalPosition(null, new DecimalPosition(160, 6), builder.getAbstractSyncPhysical().getPosition(), 0.5);
         Assert.assertNull(builder.getSyncPhysicalMovable().getVelocity());
 
         SyncBaseItem slaveBuilder = permSlave.getSyncItemContainerService().getSyncBaseItemSave(builder.getId());
-        TestHelper.assertDecimalPosition(null, new DecimalPosition(55, 20), slaveBuilder.getAbstractSyncPhysical().getPosition(), 0.5);
+        TestHelper.assertDecimalPosition(null, new DecimalPosition(160, 6), slaveBuilder.getAbstractSyncPhysical().getPosition(), 0.5);
         Assert.assertNull(slaveBuilder.getSyncPhysicalMovable().getVelocity());
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void land() {
         setup();
@@ -81,19 +82,19 @@ public class MoveTest extends BaseBasicTest {
         UserContext userContext = createLevel1UserContext();
         DaggerSlaveEmulator permSlave = new DaggerSlaveEmulator();
         permSlave.connectToMaster(userContext, this);
-        PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(40, 144), userContext);
+        PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(40, 150), userContext);
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
         SyncBaseItem builder = findSyncBaseItem(playerBaseFull, FallbackConfig.BUILDER_ITEM_TYPE_ID);
-        getCommandService().move(builder, new DecimalPosition(152, 32));
+        getCommandService().move(builder, new DecimalPosition(260, 60));
         // showDisplay();
         tickPlanetServiceBaseServiceActive();
         permSlave.tickPlanetServiceBaseServiceActive();
-        TestHelper.assertDecimalPosition(null, new DecimalPosition(152, 32), builder.getAbstractSyncPhysical().getPosition(), 0.5);
+        TestHelper.assertDecimalPosition(null, new DecimalPosition(260, 60), builder.getAbstractSyncPhysical().getPosition(), 0.5);
         Assert.assertNull(builder.getSyncPhysicalMovable().getVelocity());
 
         SyncBaseItem slaveBuilder = permSlave.getSyncItemContainerService().getSyncBaseItemSave(builder.getId());
-        TestHelper.assertDecimalPosition(null, new DecimalPosition(152, 32), slaveBuilder.getAbstractSyncPhysical().getPosition(), 0.5);
+        TestHelper.assertDecimalPosition(null, new DecimalPosition(260, 60), slaveBuilder.getAbstractSyncPhysical().getPosition(), 0.5);
         Assert.assertNull(slaveBuilder.getSyncPhysicalMovable().getVelocity());
     }
 

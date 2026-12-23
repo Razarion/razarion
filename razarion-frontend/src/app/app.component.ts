@@ -6,6 +6,7 @@ import {LoggingControllerImplClient} from './generated/razarion-share';
 import {TypescriptGenerator} from './backend/typescript-generator';
 import {HttpClient} from '@angular/common/http';
 import {RemoteLogging} from './backend/remote-logging';
+import {Telemetry} from './backend/telemetry';
 import {formatLogArgs} from './common/log-format';
 
 @Component({
@@ -56,6 +57,8 @@ export class AppComponent {
       } catch (e) {
       }
     };
+
+    Telemetry.install();
 
     const originalWarn = console.warn;
     console.warn = function (...args) {

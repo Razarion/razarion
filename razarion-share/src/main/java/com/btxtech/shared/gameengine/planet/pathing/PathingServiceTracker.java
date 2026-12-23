@@ -1,16 +1,13 @@
 package com.btxtech.shared.gameengine.planet.pathing;
 
 import com.btxtech.shared.gameengine.planet.PlanetServiceTracker;
-
-import java.util.Date;
-import java.util.logging.Logger;
+import com.btxtech.shared.gameengine.planet.TickTelemetry;
 
 /**
  * Created by Beat
  * on 29.09.2017.
  */
 public class PathingServiceTracker {
-    private final Logger logger = Logger.getLogger(PathingServiceTracker.class.getName());
     private long startPeriodTimeStamp;
     private long startTimeStamp;
     private long startTickTimeStamp;
@@ -135,20 +132,19 @@ public class PathingServiceTracker {
         double periodTime = (System.currentTimeMillis() - startPeriodTimeStamp) / 1000.0;
         double ticksPerSecond = tickCount / periodTime;
         double factor = 1.0 / tickCount / 1000;
-        logger.warning("\nPathingServiceTracker----------------------------\n" +
-                "start time: " + new Date(startPeriodTimeStamp) + "s\n" +
-                "periodTime: " + periodTime + "s\n" +
-                "tickCount: " + tickCount + "\n" +
-                "ticksPerSecond: " + ticksPerSecond + "\n" +
-                "totalTickTime: " + totalTickTime * factor + "s\n" +
-                "preparationTime: " + preparationTime * factor + "s\n" +
-                "solveVelocityTime: " + solveVelocityTime * factor + "s\n" +
-                "implementPositionTime: " + implementPositionTime * factor + "s\n" +
-                "checkDestinationTime: " + checkDestinationTime * factor + "s\n" +
-                "syncItemContainerServiceTime: " + syncItemContainerServiceTime * factor + "s\n" +
-                "finalizationTime: " + finalizationTime * factor + "s\n" +
-                "maxTotalTickTime: " + maxTotalTickTime / 1000.0 + "s\n" +
-                "maxPreparationTime: " + maxPreparationTime / 1000.0 + "s\n" +
-                "-------------------------------------------------");
+        // One line, as PlanetServiceTracker - see TickTelemetry.
+        TickTelemetry.report("[PathingServiceTracker] " +
+                "periodTime=" + periodTime + " " +
+                "tickCount=" + tickCount + " " +
+                "ticksPerSecond=" + ticksPerSecond + " " +
+                "totalTickTime=" + totalTickTime * factor + " " +
+                "preparationTime=" + preparationTime * factor + " " +
+                "solveVelocityTime=" + solveVelocityTime * factor + " " +
+                "implementPositionTime=" + implementPositionTime * factor + " " +
+                "checkDestinationTime=" + checkDestinationTime * factor + " " +
+                "syncItemContainerServiceTime=" + syncItemContainerServiceTime * factor + " " +
+                "finalizationTime=" + finalizationTime * factor + " " +
+                "maxTotalTickTime=" + maxTotalTickTime / 1000.0 + " " +
+                "maxPreparationTime=" + maxPreparationTime / 1000.0);
     }
 }

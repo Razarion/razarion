@@ -30,6 +30,13 @@ public class SyncReport {
     private int slots;
     private int standingWhileServerDrives;
     private int catchUps;
+    private int worstJumpId = -1;
+    private long worstJumpAt = -1;
+    private long now;
+
+    void setNow(long now) {
+        this.now = now;
+    }
 
     private final List<Double> serverJumps = new ArrayList<>();
     /** Way shown at once because the worker skipped ticks, see onSlaveTick. */
@@ -56,6 +63,23 @@ public class SyncReport {
 
     void onCatchUp() {
         catchUps++;
+    }
+
+    /** The unit is in a transporter on the server: where it leaves it is no step from where it boarded. */
+    void onMasterContained(int id) {
+        Track track = tracks.get(id);
+        if (track != null) {
+            track.lastMaster = null;
+            // masterSteps stay: the worker may still show the last steps before boarding
+        }
+    }
+
+    /** As {@link #onMasterContained}, in the worker. */
+    void onSlaveContained(int id) {
+        Track track = tracks.get(id);
+        if (track != null) {
+            track.last = null;
+        }
     }
 
     /**
@@ -99,6 +123,10 @@ public class SyncReport {
             double allowedWithSkips = allowed * Math.max(1, ticksAdvanced);
             if (step - allowedWithSkips >= MIN_JUMP) {
                 jumps.add(step - allowedWithSkips);
+                if (step - allowedWithSkips >= maxJump()) {
+                    worstJumpId = id;
+                    worstJumpAt = now;
+                }
             } else if (step - allowed >= MIN_JUMP) {
                 catchUpSteps.add(step - allowed);
             }
@@ -156,9 +184,9 @@ public class SyncReport {
 
     @Override
     public String toString() {
-        return String.format("worker ticks %d of %d slots, catch-ups %d (steps >1 m %d, max %.1f m) | corrections >0.5 m %d, >1 m %d, >3 m %d, max %.2f m, sum %.1f m | server itself >0.5 m %d max %.2f | gap p50 %.2f p95 %.2f max %.2f m | stands while server drives %d",
+        return String.format("worker ticks %d of %d slots, catch-ups %d (steps >1 m %d, max %.1f m) | corrections >0.5 m %d, >1 m %d, >3 m %d, max %.2f m, sum %.1f m | server itself >0.5 m %d max %.2f | gap p50 %.2f p95 %.2f max %.2f m | stands while server drives %d | worst unit %d at %d ms",
                 workerTicks, slots, catchUps, (int) catchUpSteps.stream().filter(s -> s > 1).count(), catchUpSteps.stream().mapToDouble(Double::doubleValue).max().orElse(0), countJumpsOver(0.5), countJumpsOver(1), countJumpsOver(3), maxJump(), sumJumps(),
                 (int) serverJumps.stream().filter(j -> j > 0.5).count(), maxServerJump(),
-                gapPercentile(0.5), gapPercentile(0.95), maxGap(), standingWhileServerDrives);
+                gapPercentile(0.5), gapPercentile(0.95), maxGap(), standingWhileServerDrives, worstJumpId, worstJumpAt);
     }
 }

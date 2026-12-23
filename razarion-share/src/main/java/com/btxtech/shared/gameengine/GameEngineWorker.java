@@ -75,8 +75,8 @@ public abstract class GameEngineWorker implements PlanetTickListener, QuestListe
     /**
      * Diagnostic for the engine tick budget. Makes {@link com.btxtech.shared.gameengine.planet.PlanetServiceTracker}
      * dump a per-phase breakdown (quest / pathing / baseItem / projectile / energy / box / tickListener)
-     * every 100 ticks, roughly every 11 s, to the worker console - from where WorkerLogForwarder
-     * carries it into the server log.
+     * every 100 ticks, roughly every 10 s, as one {@link com.btxtech.shared.gameengine.planet.TickTelemetry}
+     * line - which the page posts to the server's telemetry endpoint.
      * <p>
      * The same switch drives {@link com.btxtech.shared.gameengine.planet.pathing.PathingServiceTracker},
      * which breaks the pathing phase down further. Without it the diagnostic answers "where does the

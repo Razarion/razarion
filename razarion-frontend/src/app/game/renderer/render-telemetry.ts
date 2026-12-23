@@ -1,7 +1,8 @@
+import {Telemetry} from "../../backend/telemetry";
+
 /**
- * Always-on render telemetry: one summary line every {@link RenderTelemetry.PERIOD_MS} into the
- * console, from where AppComponent's console hook forwards it to the server and it becomes
- * readable in Cloud Logging.
+ * Always-on render telemetry: one summary line every {@link RenderTelemetry.PERIOD_MS} to the
+ * server's telemetry endpoint ({@link Telemetry}), where it becomes readable in Cloud Logging.
  *
  * Why this exists. The engine tick has had a server-side diagnostic for years
  * ({@code PlanetServiceTracker}), and it is what proved the tick healthy on PROD after the
@@ -280,7 +281,7 @@ export class RenderTelemetry {
 
     // Flat, unique key=value pairs on one line: the analysis is a regex over Cloud Logging output,
     // and the container log splits multi-line payloads into separate entries anyway.
-    console.warn(
+    Telemetry.send(
       `[RenderTelemetry] session=${this.sessionUuid()} seq=${++this.emitted} ` +
       `periodS=${(periodMs / 1000).toFixed(1)} frames=${frames} fps=${fps.toFixed(1)} ` +
       `frameP50=${frame.p50.toFixed(1)} frameP95=${frame.p95.toFixed(1)} frameP99=${frame.p99.toFixed(1)} frameMax=${frame.max.toFixed(1)} ` +

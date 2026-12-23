@@ -158,8 +158,13 @@ its own timer; how a TickInfo meets it decides whether it is applied exactly:
 - **Late** (N < worker tick): `StaleTickInfoPredictor` drives the unit along its way points for the
   missing ticks, speeding up and braking like the engine, but without ORCA. In a group that is not
   exact, and the error grows between two syncs.
-- **More than 5 ticks behind** (`MAX_TICKS_BEHIND`): the worker jumps to the server's tick
-  (`catchUpWithServerTick`); units without a TickInfo since then stay where the worker left them.
+- **More than 5 ticks behind** (`MAX_TICKS_BEHIND`, `catchUpWithServerTick`): up to 50 ticks
+  (`MAX_TICKS_FAST_FORWARD`, 5 s) the worker runs the missing ticks at once (`PlanetService.fastForwardTo`),
+  taking in the queued TickInfos on the way, so the units drive on as on the server. TickInfos that
+  queued up while the page stood still come at once, each a catch-up of its own; one that takes longer
+  than 100 ms (`MAX_FAST_FORWARD_MILLIS`) jumps the rest, so a slow phone does not freeze. Further behind - a
+  tab in the background - it jumps to the server.s tick; units without a TickInfo since then stay where
+  the worker left them. Until 2026-12-23 it always jumped.
 
 ### Jitter buffer: `SlaveTickPacer`
 
@@ -185,10 +190,12 @@ the network changes. Measured 2026-12-22, largest correction, before → after t
 |---|---|---|---|
 | one unit, 120 m | 0 → 0 | 0.17 m → 0 | 1.5 m → 0 |
 | 9 units past a factory | 5.5 m → 0 | 7.2 m → 0 | 1.5 m → 0 |
-| 25 units round terrain objects | 10.2 m → 0 | 15.0 m → 0 | 8.5 m → 11.0 m |
+| 25 units round terrain objects | 10.2 m → 0 | 15.0 m → 0 | 8.5 m → 11.0 m → 0 (2026-12-23) |
 
-Left: a worker more than 5 ticks behind (phone under load in the test) jumps to the server's tick,
-and the crowd diverges afterwards.
+The 11.0 m were the catch-up jump; since 2026-12-23 the worker runs the missing ticks instead.
+`SyncInActionTest` (a fight, a crossing with a transporter) and
+`PlantClusterSlaveSyncTest#driveOutOfThePlantsOnEveryBrowser` add 0 m under all three conditions;
+the crossing on a phone showed 1.22 m before the change.
 
 ## One Connection per Page
 
@@ -244,7 +251,7 @@ The ORCA (Optimal Reciprocal Collision Avoidance) algorithm runs on both server 
 - Same unit positions + velocities = same ORCA output
 
 However, clients diverge from the server when a TickInfo is applied with a prediction (late, see
-*Tick Alignment*) or after a catch-up: the neighbours then differ, and ORCA in a crowd amplifies it.
+*Tick Alignment*) or after a catch-up jump: the neighbours then differ, and ORCA in a crowd amplifies it.
 
 TickInfo corrects this drift periodically.
 

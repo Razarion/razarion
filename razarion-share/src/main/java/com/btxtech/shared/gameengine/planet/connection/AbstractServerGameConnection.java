@@ -36,6 +36,13 @@ public abstract class AbstractServerGameConnection {
      */
     private static final long MAX_TICKS_BEHIND = 5;
     /**
+     * Up to this far behind the worker runs the missing ticks (5 s); beyond it - a tab in the
+     * background - it jumps: minutes of ticks at once would freeze the page.
+     */
+    private static final long MAX_TICKS_FAST_FORWARD = 50;
+    /** How long one catch-up may run ticks before it jumps the rest: a few frames, not a frozen page. */
+    private static final long MAX_FAST_FORWARD_MILLIS = 100;
+    /**
      * More than a start ever holds: the server sends some ten messages a second, and the start is
      * done within seconds. A worker that holds this many has been waiting for minutes, and the
      * world it holds is worth less than a fresh one.
@@ -51,6 +58,7 @@ public abstract class AbstractServerGameConnection {
     private List<String> heldMessages;
     private boolean heldOverflow;
     private double holdingSince;
+    private long fastForwardMillis = MAX_FAST_FORWARD_MILLIS;
 
     public AbstractServerGameConnection(PlanetService planetService,
                                         BoxService boxService,
@@ -62,6 +70,14 @@ public abstract class AbstractServerGameConnection {
         this.resourceService = resourceService;
         this.baseItemService = baseItemService;
         this.gameEngineWorker = gameEngineWorker;
+    }
+
+    /**
+     * Tests: a budget below 0 runs no tick, so every catch-up jumps - as on a phone too slow to run
+     * the missing ticks within {@link #MAX_FAST_FORWARD_MILLIS}.
+     */
+    protected void setFastForwardMillis(long fastForwardMillis) {
+        this.fastForwardMillis = fastForwardMillis;
     }
 
     protected abstract void sendToServer(String text);
@@ -102,6 +118,10 @@ public abstract class AbstractServerGameConnection {
      * unit moved - and the queue held old tick infos that brought deleted units back (PROD
      * 14.-16.10.2026: up to 76 ticks dropped in one stall). The tick info carries the server's tick,
      * so the worker jumps to it: first the queued older ones in order, then this one.
+     * <p>
+     * Up to {@link #MAX_TICKS_FAST_FORWARD} behind it runs the ticks instead of jumping (2026-12-23): a jump left the
+     * units standing until their next sync, a phone under load showed them jump forward by metres. It jumps
+     * the rest when running them takes longer than {@link #MAX_FAST_FORWARD_MILLIS}.
      */
     private void catchUpWithServerTick(TickInfo tickInfo) {
         long serverTick = (long) tickInfo.getTickCount();
@@ -109,7 +129,12 @@ public abstract class AbstractServerGameConnection {
         if (serverTick - workerTick <= MAX_TICKS_BEHIND) {
             return;
         }
-        logger.info("[TickCatchUp] worker " + workerTick + " -> server " + serverTick + " (" + (serverTick - workerTick) + " ticks behind)");
+        // A phone that lost a few runs: the units drive on, as on the server
+        if (serverTick - workerTick <= MAX_TICKS_FAST_FORWARD && planetService.fastForwardTo(serverTick, fastForwardMillis)) {
+            logger.info("[TickCatchUp] worker " + workerTick + " -> server " + serverTick + " (" + (serverTick - workerTick) + " ticks behind, run)");
+            return;
+        }
+        logger.info("[TickCatchUp] worker " + planetService.getTickCount() + " -> server " + serverTick + " (" + (serverTick - workerTick) + " ticks behind, jump)");
         planetService.setTickCount(serverTick);
         baseItemService.processPendingReceivedTickInfos(serverTick);
     }

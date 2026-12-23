@@ -7,18 +7,9 @@ import com.btxtech.shared.gameengine.planet.gui.userobject.MouseMoveCallback;
 import com.btxtech.shared.gameengine.planet.gui.userobject.PositionMarker;
 import com.btxtech.shared.gameengine.planet.gui.userobject.TestCaseGenerator;
 import com.btxtech.shared.gameengine.planet.pathing.AStarBaseTest;
-import com.btxtech.shared.gameengine.planet.pathing.Obstacle;
 import javafx.scene.paint.Color;
 import org.junit.Assert;
-import org.junit.Ignore;
 import org.junit.Test;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
 
 /**
  * Created by Beat
@@ -31,10 +22,9 @@ public class PathingAccessTest extends AStarBaseTest {
         Assert.assertTrue(testCase(new DecimalPosition(30.667, 16.000), 5.0, TerrainType.LAND));
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void land2() {
-        Assert.assertFalse(testCase(new DecimalPosition(78.667, 89.000), 5.0, TerrainType.LAND));
+        Assert.assertFalse(testCase(new DecimalPosition(156, 66), 5.0, TerrainType.LAND));
     }
 
     @Test
@@ -72,46 +62,8 @@ public class PathingAccessTest extends AStarBaseTest {
         Assert.assertTrue(testCase(new DecimalPosition(194.667, 129.000), 5.0, TerrainType.WATER));
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
-    @Test
-    public void getObstacles() {
-        Collection<Obstacle> obstacles = getTerrainService().getTerrainAnalyzer().getObstacles(new DecimalPosition(180, 60), 8);
-        List<Obstacle> obstacleList = new ArrayList<>(obstacles);
-        assertThat(obstacleList, hasSize(3));
-        assertThat(obstacleList, containsInAnyOrder(
-                allOf(
-                        hasProperty("point1", equalTo(new DecimalPosition(179.68693548636554, 58.0))),
-                        hasProperty("point2", equalTo(new DecimalPosition(174.780725808768, 58.0))),
-                        hasProperty("previousDirection", equalTo(new DecimalPosition(0.0, 1.0))),
-                        hasProperty("point1Convex", equalTo(true)),
-                        hasProperty("point1Direction", equalTo(new DecimalPosition(-1.0, 0.0))),
-                        hasProperty("point2Convex", equalTo(true)),
-                        hasProperty("point2Direction", equalTo(new DecimalPosition(-1.0, 0.0)))),
-                allOf(
-                        hasProperty("point1", equalTo(new DecimalPosition(179.68693548636554, 51.0))),
-                        hasProperty("point2", equalTo(new DecimalPosition(179.68693548636554, 58.0))),
-                        hasProperty("previousDirection", equalTo(new DecimalPosition(1.0, 0.0))),
-                        hasProperty("point1Convex", equalTo(true)),
-                        hasProperty("point1Direction", equalTo(new DecimalPosition(0.0, 1.0))),
-                        hasProperty("point2Convex", equalTo(true)),
-                        hasProperty("point2Direction", equalTo(new DecimalPosition(-1.0, 0.0)))),
-                allOf(
-                        hasProperty("point1", equalTo(new DecimalPosition(174.780725808768, 58.0))),
-                        hasProperty("point2", equalTo(new DecimalPosition(169.87451613117048, 58.0))),
-                        hasProperty("previousDirection", equalTo(new DecimalPosition(-1.0, 0.0))),
-                        hasProperty("point1Convex", equalTo(true)),
-                        hasProperty("point1Direction", equalTo(new DecimalPosition(-1.0, 0.0))),
-                        hasProperty("point2Convex", equalTo(true)),
-                        hasProperty("point2Direction", equalTo(new DecimalPosition(-1.0, 0.0))))
-        ));
-//        PositionMarker positionMarker = new PositionMarker().addCircleColor(new Circle2D(new DecimalPosition(180, 60), 8), new Color(1,0,0, 0.3));
-//        System.out.println("Size: " + obstacles.size());
-//        obstacles.forEach(obstacle -> {
-//            ObstacleSlope obstacleSlope = (ObstacleSlope) obstacle;
-//            positionMarker.addLine(new Line(obstacleSlope.getPoint1(), obstacleSlope.getPoint2()), new Color(0, 0, 1, 0.3));
-//        });
-//        showDisplay(positionMarker);
-    }
+    // getObstacles: TerrainObjectAvoidanceTest on today's map. The slope segments this class expected (generated on
+    // the test height map replaced on 2026-05-21) are gone: obstacles are terrain objects now, slopes blocked nodes.
 
     @Test
     public void generateTestCase() {

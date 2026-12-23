@@ -27,6 +27,11 @@ public final class WorkerLogForwarder {
      */
     private static final int WINDOW_MS = 10_000;
     private static final int MAX_PER_WINDOW = 20;
+    /**
+     * Marks a WORKER_LOG message as a telemetry line ({@link com.btxtech.shared.gameengine.planet.TickTelemetry})
+     * rather than a console line. Must match GameEngineControl.onWorkerLog.
+     */
+    public static final String TELEMETRY_PREFIX = "TELEMETRY ";
     /** Stack traces are welcome, novels are not. */
     private static final int MAX_MESSAGE_LENGTH = 1500;
 

@@ -5,11 +5,10 @@ import com.btxtech.shared.dto.FallbackConfig;
 import com.btxtech.shared.gameengine.datatypes.workerdto.IdsDto;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.testframework.LinkedGame;
-import com.btxtech.shared.gameengine.planet.testframework.NetworkProfile;
 import com.btxtech.shared.gameengine.planet.testframework.Scenario;
 import com.btxtech.shared.gameengine.planet.testframework.ScenarioBaseTest;
+import com.btxtech.shared.gameengine.planet.testframework.SyncCondition;
 import com.btxtech.shared.gameengine.planet.testframework.SyncReport;
-import com.btxtech.shared.gameengine.planet.testframework.WorkerTickProfile;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -32,18 +31,6 @@ import java.util.function.Function;
  * Movers are the test type (radius 2, 17 m/s - a Viper drives 17 m/s with radius 1 on PROD).
  */
 public class SyncStutterTest extends ScenarioBaseTest {
-    private static final long SEED = 4711;
-
-    private record Condition(String name, NetworkProfile network, WorkerTickProfile worker) {
-    }
-
-    private static List<Condition> conditions() {
-        return List.of(
-                new Condition("desktop", NetworkProfile.instant(), WorkerTickProfile.regular()),
-                new Condition("mobile network", NetworkProfile.mobile(SEED), WorkerTickProfile.regular()),
-                new Condition("phone under load", NetworkProfile.mobile(SEED), WorkerTickProfile.phoneUnderLoad(SEED)));
-    }
-
     /** A single unit, 120 m east: there is nothing to diverge on, any jump is the connection's. */
     @Test
     public void singleLongDrive() {
@@ -75,10 +62,11 @@ public class SyncStutterTest extends ScenarioBaseTest {
         List<SyncReport> reports = runAll("25 round terrain objects", start -> grid(start, 5),
                 new DecimalPosition(333, 20), new DecimalPosition(450, 140));
         // Measured 2026-12-22: 10.2, 15.0 and 8.5 m. Desktop 0 since the sync carries the way point index, mobile network
-        // 0 since SlaveTickPacer; the phone 11.0 m: crowds diverge after a catch-up (worker more than 5 ticks behind)
+        // 0 since SlaveTickPacer; the phone 11.0 m until 2026-12-23: a catch-up (worker more than 5 ticks behind) set the tick
+        // count and left the units standing. 0 since the worker runs the missing ticks.
         assertMaxCorrection(reports.get(0), 0.05);
         assertMaxCorrection(reports.get(1), 0.05);
-        assertMaxCorrection(reports.get(2), 11.5);
+        assertMaxCorrection(reports.get(2), 0.05);
     }
 
     /** Guards today's value: lower it when a fix makes it better. */
@@ -100,11 +88,11 @@ public class SyncStutterTest extends ScenarioBaseTest {
     /**
      * Runs the scenario under each condition, each in a fresh world.
      *
-     * @return the reports in the order of {@link #conditions()}
+     * @return the reports in the order of {@link SyncCondition#all()}
      */
     private List<SyncReport> runAll(String name, Function<DecimalPosition, List<DecimalPosition>> formation, DecimalPosition start, DecimalPosition destination, DecimalPosition... factories) {
         List<SyncReport> reports = new ArrayList<>();
-        for (Condition condition : conditions()) {
+        for (SyncCondition condition : SyncCondition.all()) {
             if (!reports.isEmpty()) {
                 before(); // fresh world
             }
@@ -112,12 +100,12 @@ public class SyncStutterTest extends ScenarioBaseTest {
         }
         System.out.println("### " + name);
         for (int i = 0; i < reports.size(); i++) {
-            System.out.println(String.format("  %-17s %s", conditions().get(i).name(), reports.get(i)));
+            System.out.println(String.format("  %-17s %s", SyncCondition.all().get(i).name(), reports.get(i)));
         }
         return reports;
     }
 
-    private SyncReport run(Function<DecimalPosition, List<DecimalPosition>> formation, DecimalPosition start, DecimalPosition destination, DecimalPosition[] factories, Condition condition) {
+    private SyncReport run(Function<DecimalPosition, List<DecimalPosition>> formation, DecimalPosition start, DecimalPosition destination, DecimalPosition[] factories, SyncCondition condition) {
         Scenario scenario = new Scenario() {
             @Override
             protected void createSyncItems() {

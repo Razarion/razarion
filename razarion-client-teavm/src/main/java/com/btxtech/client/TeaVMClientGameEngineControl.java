@@ -591,6 +591,18 @@ public class TeaVMClientGameEngineControl extends GameEngineControl {
     @JSBody(params = {"reason"}, script = "try { if (window.RAZ_engineError) { window.RAZ_engineError(reason); } } catch (ignored) {}")
     private static native void reportEngineErrorToServer(String reason);
 
+    @Override
+    protected void onWorkerTelemetry(String line) {
+        sendTelemetry(line);
+    }
+
+    /**
+     * Hands a worker telemetry line to the page's Telemetry sender (installed by AppComponent),
+     * which posts it to the server. Nothing installed, nothing sent.
+     */
+    @JSBody(params = {"line"}, script = "try { if (window.RAZ_telemetry) { window.RAZ_telemetry(line); } } catch (ignored) {}")
+    private static native void sendTelemetry(String line);
+
     /**
      * Scheduled outside Angular where the renderer offers it (RAZ_outsideAngular): inside, every
      * frame's look for a new tick ended in a change detection run over the whole cockpit.

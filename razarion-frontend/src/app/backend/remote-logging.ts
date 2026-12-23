@@ -23,6 +23,10 @@ export class RemoteLogging {
     RemoteLogging.suspended = false;
   }
 
+  static isSuspended(): boolean {
+    return RemoteLogging.suspended;
+  }
+
   /**
    * The director page (/game/director) is the social pipeline filming PROD from a headless Chrome
    * several times a day, not a player. Its warnings - [SyncSnap], [SlowPath], [RenderTelemetry] -

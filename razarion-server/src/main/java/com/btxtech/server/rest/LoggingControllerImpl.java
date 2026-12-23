@@ -21,6 +21,8 @@ import static com.btxtech.shared.CommonUrl.*;
 @RestController
 @RequestMapping(APPLICATION_PATH + "/" + REMOTE_LOGGING)
 public class LoggingControllerImpl implements LoggingController {
+    /** A [RenderTelemetry] line is about 1.3k; anything far beyond that is not ours. */
+    private static final int MAX_TELEMETRY_LENGTH = 4000;
     private final Logger logger = LoggerFactory.getLogger(LoggingControllerImpl.class);
 
     @Override
@@ -50,6 +52,24 @@ public class LoggingControllerImpl implements LoggingController {
         s += "\n - Logger name: " + logRecordInfo.getLoggerName();
         s += "\n - Device: " + device(logRecordInfo);
         logger.warn(s);
+    }
+
+    /**
+     * Periodic measurement lines from a client: [RenderTelemetry], [PlanetServiceTracker],
+     * [PathingServiceTracker] (see telemetry.ts). One log line each, at info - they are
+     * measurements, not warnings - with the device appended in the same form as the forwarded
+     * console lines.
+     */
+    @PostMapping(value = "telemetry", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public void telemetry(@RequestBody LogRecordInfo logRecordInfo) {
+        String message = logRecordInfo.getMessage();
+        if (message == null || message.isEmpty()) {
+            return;
+        }
+        if (message.length() > MAX_TELEMETRY_LENGTH) {
+            message = message.substring(0, MAX_TELEMETRY_LENGTH);
+        }
+        logger.info("Telemetry: {} device: {}", message.replace('\n', ' '), device(logRecordInfo));
     }
 
     /**

@@ -1,4 +1,5 @@
 import {RenderTelemetry, RenderTelemetrySceneStats} from './render-telemetry';
+import {Telemetry} from '../../backend/telemetry';
 
 describe('RenderTelemetry', () => {
   const STATS: RenderTelemetrySceneStats = {
@@ -18,7 +19,7 @@ describe('RenderTelemetry', () => {
 
   beforeEach(() => {
     lines = [];
-    spyOn(console, 'warn').and.callFake((...args: any[]) => lines.push(String(args[0])));
+    spyOn(Telemetry, 'send').and.callFake((line: string) => { lines.push(line); });
   });
 
   function telemetry(stats: RenderTelemetrySceneStats = STATS): RenderTelemetry {

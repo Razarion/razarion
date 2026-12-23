@@ -16,7 +16,6 @@ import org.junit.Test;
  */
 public class FactoryTest extends BaseBasicTest {
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void land() {
         setup();
@@ -25,7 +24,7 @@ public class FactoryTest extends BaseBasicTest {
         PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(167, 136), userContext);
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem builder = findSyncBaseItem(playerBaseFull, FallbackConfig.BUILDER_ITEM_TYPE_ID);
-        getCommandService().build(builder, new DecimalPosition(185, 140), getBaseItemType(FallbackConfig.FACTORY_ITEM_TYPE_ID));
+        getCommandService().build(builder, new DecimalPosition(104, 144), getBaseItemType(FallbackConfig.FACTORY_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem factory = findSyncBaseItem(playerBaseFull, FallbackConfig.FACTORY_ITEM_TYPE_ID);
         getCommandService().fabricate(factory, getBaseItemType(FallbackConfig.ATTACKER_ITEM_TYPE_ID));
@@ -47,7 +46,6 @@ public class FactoryTest extends BaseBasicTest {
         // showDisplay();
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void coastWater() {
         setup();
@@ -56,7 +54,7 @@ public class FactoryTest extends BaseBasicTest {
         PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(167, 136), userContext);
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem builder = findSyncBaseItem(playerBaseFull, FallbackConfig.BUILDER_ITEM_TYPE_ID);
-        getCommandService().build(builder, new DecimalPosition(189, 193), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
+        getCommandService().build(builder, new DecimalPosition(175, 172), getBaseItemType(FallbackConfig.HARBOUR_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem harbour = findSyncBaseItem(playerBaseFull, FallbackConfig.HARBOUR_ITEM_TYPE_ID);
         getCommandService().fabricate(harbour, getBaseItemType(FallbackConfig.SHIP_ATTACKER_ITEM_TYPE_ID));
@@ -69,7 +67,6 @@ public class FactoryTest extends BaseBasicTest {
         // showDisplay();
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void landBuildQueue() {
         setup();
@@ -78,7 +75,7 @@ public class FactoryTest extends BaseBasicTest {
         PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(167, 136), userContext);
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem builder = findSyncBaseItem(playerBaseFull, FallbackConfig.BUILDER_ITEM_TYPE_ID);
-        getCommandService().build(builder, new DecimalPosition(185, 140), getBaseItemType(FallbackConfig.FACTORY_ITEM_TYPE_ID));
+        getCommandService().build(builder, new DecimalPosition(104, 144), getBaseItemType(FallbackConfig.FACTORY_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem factory = findSyncBaseItem(playerBaseFull, FallbackConfig.FACTORY_ITEM_TYPE_ID);
         SyncFactory syncFactory = factory.getSyncFactory();
@@ -101,7 +98,6 @@ public class FactoryTest extends BaseBasicTest {
         // showDisplay();
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void landBuildQueueCancel() {
         setup();
@@ -110,7 +106,7 @@ public class FactoryTest extends BaseBasicTest {
         PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(167, 136), userContext);
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem builder = findSyncBaseItem(playerBaseFull, FallbackConfig.BUILDER_ITEM_TYPE_ID);
-        getCommandService().build(builder, new DecimalPosition(185, 140), getBaseItemType(FallbackConfig.FACTORY_ITEM_TYPE_ID));
+        getCommandService().build(builder, new DecimalPosition(104, 144), getBaseItemType(FallbackConfig.FACTORY_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem factory = findSyncBaseItem(playerBaseFull, FallbackConfig.FACTORY_ITEM_TYPE_ID);
         SyncFactory syncFactory = factory.getSyncFactory();
@@ -135,7 +131,6 @@ public class FactoryTest extends BaseBasicTest {
         // showDisplay();
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void landMultiple() {
         setup();
@@ -144,7 +139,7 @@ public class FactoryTest extends BaseBasicTest {
         PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(167, 136), userContext);
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem builder = findSyncBaseItem(playerBaseFull, FallbackConfig.BUILDER_ITEM_TYPE_ID);
-        getCommandService().build(builder, new DecimalPosition(185, 140), getBaseItemType(FallbackConfig.FACTORY_ITEM_TYPE_ID));
+        getCommandService().build(builder, new DecimalPosition(104, 144), getBaseItemType(FallbackConfig.FACTORY_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem factory = findSyncBaseItem(playerBaseFull, FallbackConfig.FACTORY_ITEM_TYPE_ID);
 

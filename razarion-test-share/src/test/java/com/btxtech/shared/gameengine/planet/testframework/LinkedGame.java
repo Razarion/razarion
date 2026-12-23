@@ -44,6 +44,7 @@ public class LinkedGame {
     private SyncReport report = new SyncReport();
     private long now;
     private long sequence;
+    private long frozenUntil = -1;
 
     private record Message(long arrival, long sequence, Runnable delivery) implements Comparable<Message> {
         @Override
@@ -80,6 +81,28 @@ public class LinkedGame {
         return slave.getCommandService();
     }
 
+    /** The browser's world: what the player sees and clicks. */
+    public DaggerSlaveEmulator getSlave() {
+        return slave;
+    }
+
+    /**
+     * The browser does nothing for this long - a busy main thread, a tab in the background: the worker
+     * runs no tick and handles no message; what the server sent meanwhile arrives at once afterwards.
+     */
+    public void freezeWorker(long millis) {
+        frozenUntil = now + millis;
+    }
+
+    /**
+     * A phone too slow to run the missing ticks: below 0 no catch-up runs a tick, every one jumps
+     * (AbstractServerGameConnection#catchUpWithServerTick, the case its 100 ms budget runs out).
+     */
+    public LinkedGame fastForwardBudget(long millis) {
+        connection.setFastForwardMillis(millis);
+        return this;
+    }
+
     /** Starts counting afresh, e.g. after the units have been built. */
     public void resetReport() {
         report = new SyncReport();
@@ -114,10 +137,17 @@ public class LinkedGame {
 
     private void step() {
         now++;
+        report.setNow(now);
         deliver(toMaster);
         if (now % TICK_MILLIS == 0) {
             master.tickPlanetService();
             measureMaster();
+        }
+        if (now < frozenUntil) {
+            if (now % TICK_MILLIS == WORKER_PHASE_MILLIS) {
+                report.onSlot(false);
+            }
+            return;
         }
         long ticksBefore = slave.getPlanetService().getTickCount();
         deliver(toSlave);
@@ -161,8 +191,12 @@ public class LinkedGame {
 
     private void measureMaster() {
         boolean sameTick = slave.getPlanetService().getTickCount() == master.getPlanetService().getTickCount();
-        master.getSyncItemContainerService().iterateOverBaseItems(false, false, null, masterItem -> {
-            if (!(masterItem.getAbstractSyncPhysical() instanceof SyncPhysicalMovable movable) || masterItem.isContainedIn()) {
+        master.getSyncItemContainerService().iterateOverBaseItems(true, false, null, masterItem -> {
+            if (masterItem.isContainedIn()) {
+                report.onMasterContained(masterItem.getId());
+                return null;
+            }
+            if (!(masterItem.getAbstractSyncPhysical() instanceof SyncPhysicalMovable movable) || movable.getPosition() == null) {
                 return null;
             }
             SyncBaseItem slaveItem = sameTick ? slave.getSyncItemContainerService().getSyncBaseItem(masterItem.getId()) : null;
@@ -179,8 +213,12 @@ public class LinkedGame {
         long slaveTick = slave.getPlanetService().getTickCount();
         long ticksAdvanced = lastSlaveTick < 0 ? 1 : slaveTick - lastSlaveTick;
         lastSlaveTick = slaveTick;
-        slave.getSyncItemContainerService().iterateOverBaseItems(false, false, null, slaveItem -> {
-            if (!(slaveItem.getAbstractSyncPhysical() instanceof SyncPhysicalMovable movable) || slaveItem.isContainedIn()) {
+        slave.getSyncItemContainerService().iterateOverBaseItems(true, false, null, slaveItem -> {
+            if (slaveItem.isContainedIn()) {
+                report.onSlaveContained(slaveItem.getId());
+                return null;
+            }
+            if (!(slaveItem.getAbstractSyncPhysical() instanceof SyncPhysicalMovable movable) || movable.getPosition() == null) {
                 return null;
             }
             report.onSlaveTick(slaveItem.getId(), movable.getPosition(), movable.getMaxSpeed(), ticksAdvanced);

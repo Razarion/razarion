@@ -168,6 +168,29 @@ public class PlanetService implements Runnable { // Only available in worker. On
         slaveTickPacer.startBehind();
     }
 
+    /**
+     * SLAVE: runs the ticks up to the server's at once, the queued tick infos taken in on the way as in
+     * {@link #run}. The units drive on where a jump of the tick count ({@link #setTickCount}) left them
+     * standing until their next sync put them forward (LinkedGame 2026-12-23: 1.2 m crossing, 11 m in a
+     * group of 25 on a phone under load).
+     *
+     * @param maxMillis a slow phone stops after this long: tick infos that queued up while the page stood
+     *                  still come at once, each a catch-up of its own, and the page would freeze for their sum
+     * @return false when it stopped short of the server's tick
+     */
+    public boolean fastForwardTo(long serverTick, long maxMillis) {
+        long start = System.currentTimeMillis();
+        while (tickCount < serverTick) {
+            if (System.currentTimeMillis() - start > maxMillis) {
+                slaveTickPacer.reset();
+                return false;
+            }
+            tick();
+        }
+        slaveTickPacer.reset();
+        return true;
+    }
+
     private void tick() {
         try {
             SynchronizationSendingContext synchronizationSendingContext = null;

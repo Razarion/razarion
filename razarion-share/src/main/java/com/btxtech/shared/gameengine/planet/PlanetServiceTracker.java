@@ -1,8 +1,5 @@
 package com.btxtech.shared.gameengine.planet;
 
-import java.util.Date;
-import java.util.logging.Logger;
-
 /**
  * Created by Beat
  * on 29.09.2017.
@@ -13,7 +10,6 @@ public class PlanetServiceTracker {
     private static final int TICK_BUDGET_MILLIS = PlanetService.TICK_TIME_MILLI_SECONDS;
     /** System.currentTimeMillis() is never 0, so it can mark "no tick seen yet in this period". */
     private static final long NO_PREVIOUS_TICK = 0;
-    private final Logger logger = Logger.getLogger(PlanetServiceTracker.class.getName());
     private long startPeriodTimeStamp;
     private long startTimeStamp;
     private long startTickTimeStamp;
@@ -164,24 +160,24 @@ public class PlanetServiceTracker {
         double periodTime = (System.currentTimeMillis() - startPeriodTimeStamp) / 1000.0;
         double ticksPerSecond = tickCount / periodTime;
         double factor = 1.0 / tickCount / 1000;
-        logger.warning("\nPlanetServiceTracker----------------------------\n" +
-                "start time: " + new Date(startPeriodTimeStamp) + "s\n" +
-                "periodTime: " + periodTime + "s\n" +
-                "tickCount: " + tickCount + "\n" +
-                "ticksPerSecond: " + ticksPerSecond + "\n" +
-                "totalTickTime: " + totalTickTime * factor + "s\n" +
-                "questServiceTime: " + questServiceTime * factor + "s\n" +
-                "pathingServiceTime: " + pathingServiceTime * factor + "s\n" +
-                "projectileServiceTime: " + projectileServiceTime * factor + "s\n" +
-                "energyServiceTime: " + energyServiceTime * factor + "s\n" +
-                "baseItemServiceTime: " + baseItemServiceTime * factor + "s\n" +
-                "boxServiceTime: " + boxServiceTime * factor + "s\n" +
-                "afterTickListenerTime: " + afterTickListenerTime * factor + "s\n" +
-                "maxTotalTickTime: " + maxTotalTickTime / 1000.0 + "s\n" +
-                "maxPathingServiceTime: " + maxPathingServiceTime / 1000.0 + "s\n" +
-                "ticksOverBudget: " + ticksOverBudget + " (>" + TICK_BUDGET_MILLIS + "ms)\n" +
-                "avgTickGap: " + (tickGapCount > 0 ? totalTickGap / (double) tickGapCount / 1000.0 : 0.0) + "s\n" +
-                "maxTickGap: " + maxTickGap / 1000.0 + "s\n" +
-                "-------------------------------------------------");
+        // One line of key=value pairs, times in seconds: the container log splits a multi-line payload
+        // into separate entries, and the analysis is a regex over it, as for [RenderTelemetry].
+        TickTelemetry.report("[PlanetServiceTracker] " +
+                "periodTime=" + periodTime + " " +
+                "tickCount=" + tickCount + " " +
+                "ticksPerSecond=" + ticksPerSecond + " " +
+                "totalTickTime=" + totalTickTime * factor + " " +
+                "questServiceTime=" + questServiceTime * factor + " " +
+                "pathingServiceTime=" + pathingServiceTime * factor + " " +
+                "projectileServiceTime=" + projectileServiceTime * factor + " " +
+                "energyServiceTime=" + energyServiceTime * factor + " " +
+                "baseItemServiceTime=" + baseItemServiceTime * factor + " " +
+                "boxServiceTime=" + boxServiceTime * factor + " " +
+                "afterTickListenerTime=" + afterTickListenerTime * factor + " " +
+                "maxTotalTickTime=" + maxTotalTickTime / 1000.0 + " " +
+                "maxPathingServiceTime=" + maxPathingServiceTime / 1000.0 + " " +
+                "ticksOverBudget=" + ticksOverBudget + " " +
+                "avgTickGap=" + (tickGapCount > 0 ? totalTickGap / (double) tickGapCount / 1000.0 : 0.0) + " " +
+                "maxTickGap=" + maxTickGap / 1000.0);
     }
 }

@@ -363,6 +363,17 @@ import java.util.logging.Logger;
         }
     }
 
+    /** Must match WorkerLogForwarder.TELEMETRY_PREFIX in the worker. */
+    private static final String TELEMETRY_PREFIX = "TELEMETRY ";
+
+    /**
+     * A tick diagnostic line from the worker (TickTelemetry). Not a console line: the TeaVM client
+     * posts it to the telemetry endpoint. Here, without a page, it only goes to the log.
+     */
+    protected void onWorkerTelemetry(String line) {
+        logger.fine("[WORKER] " + line);
+    }
+
     /**
      * A line the worker wrote to its own console, which nobody reads. Repeating it here puts it in
      * front of the Angular console hook and from there into the server log, with the origin kept
@@ -372,7 +383,9 @@ import java.util.logging.Logger;
         if (message == null) {
             return;
         }
-        if (message.startsWith("ERROR ")) {
+        if (message.startsWith(TELEMETRY_PREFIX)) {
+            onWorkerTelemetry(message.substring(TELEMETRY_PREFIX.length()));
+        } else if (message.startsWith("ERROR ")) {
             logger.severe("[WORKER] " + message.substring("ERROR ".length()));
             // The worker's own failures used to end here, in a console nobody can open on a phone.
             babylonRendererService.reportEngineError("worker: " + message.substring("ERROR ".length()));

@@ -41,6 +41,11 @@ public class TestClientConnection extends AbstractServerGameConnection {
     }
 
     @Override
+    public void setFastForwardMillis(long fastForwardMillis) {
+        super.setFastForwardMillis(fastForwardMillis);
+    }
+
+    @Override
     protected void sendToServer(String text) {
         throw new UnsupportedOperationException("Commands go through TestGameLogicListener#setSlaveCommandSink");
     }

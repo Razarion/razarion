@@ -56,13 +56,12 @@ public class AttackTest extends BaseBasicTest {
         // showDisplay();
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void waterLandAttack() {
         setup();
 
         // Setup attacker water bot
-        setupBot("Kenny2", FallbackConfig.SHIP_ATTACKER_ITEM_TYPE_ID, new DecimalPosition(140, 222), 2);
+        setupBot("Kenny2", FallbackConfig.SHIP_ATTACKER_ITEM_TYPE_ID, new DecimalPosition(190, 175), 2);
 
         // Human water target base
         UserContext userContext = createLevel1UserContext();
@@ -75,7 +74,7 @@ public class AttackTest extends BaseBasicTest {
         getCommandService().fabricate(factory, getBaseItemType(FallbackConfig.HARVESTER_ITEM_TYPE_ID));
         tickPlanetServiceBaseServiceActive();
         SyncBaseItem target = findSyncBaseItem(playerBaseFull, FallbackConfig.HARVESTER_ITEM_TYPE_ID);
-        getCommandService().move(target, new DecimalPosition(133, 185));
+        getCommandService().move(target, new DecimalPosition(155, 175));
         tickPlanetServiceBaseServiceActive();
 
         assertSyncItemCount(4, 0, 0);
@@ -84,7 +83,7 @@ public class AttackTest extends BaseBasicTest {
         BotAttackCommandConfig botAttackCommandConfig = new BotAttackCommandConfig();
         botAttackCommandConfig.setBotAuxiliaryId(2);
         botAttackCommandConfig.setTargetItemTypeId(FallbackConfig.HARVESTER_ITEM_TYPE_ID);
-        botAttackCommandConfig.setTargetSelection(new PlaceConfig().position(new DecimalPosition(133, 185)).radius(100.0));
+        botAttackCommandConfig.setTargetSelection(new PlaceConfig().position(new DecimalPosition(155, 175)).radius(100.0));
         botAttackCommandConfig.setActorItemTypeId(FallbackConfig.SHIP_ATTACKER_ITEM_TYPE_ID);
         getBotService().executeCommands(Collections.singletonList(botAttackCommandConfig));
 
@@ -93,13 +92,12 @@ public class AttackTest extends BaseBasicTest {
 
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
     @Test
     public void landWaterAttack() {
         setup();
 
         // Setup target water bot
-        SyncBaseItem botItem = setupBot("Kenny3", FallbackConfig.SHIP_HARVESTER_ITEM_TYPE_ID, new DecimalPosition(145, 199), 2);
+        SyncBaseItem botItem = setupBot("Kenny3", FallbackConfig.SHIP_HARVESTER_ITEM_TYPE_ID, new DecimalPosition(172, 170), 2);
 
         // Human land base
         UserContext userContext = createLevel1UserContext();

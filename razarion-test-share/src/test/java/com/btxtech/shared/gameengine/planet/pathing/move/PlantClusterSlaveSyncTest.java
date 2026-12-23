@@ -13,6 +13,10 @@ import com.btxtech.shared.gameengine.datatypes.config.StaticGameConfig;
 import com.btxtech.shared.gameengine.planet.DaggerSlaveEmulator;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.terrain.DaggerTerrainServiceTestBase;
+import com.btxtech.shared.gameengine.datatypes.workerdto.IdsDto;
+import com.btxtech.shared.gameengine.planet.testframework.LinkedGame;
+import com.btxtech.shared.gameengine.planet.testframework.SyncCondition;
+import com.btxtech.shared.gameengine.planet.testframework.SyncReport;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -52,6 +56,7 @@ public class PlantClusterSlaveSyncTest extends DaggerTerrainServiceTestBase {
 
     @Before
     public void before() {
+        positions.clear();
         StaticGameConfig staticGameConfig = FallbackConfig.setupStaticGameConfig();
         staticGameConfig.getBaseItemTypes().stream()
                 .filter(type -> type.getId() == FallbackConfig.MOVING_TEST_ITEM_TYPE_ID)
@@ -109,6 +114,49 @@ public class PlantClusterSlaveSyncTest extends DaggerTerrainServiceTestBase {
             }
         }
         Assert.assertTrue("the worker fell " + String.format("%.2f", worst) + " m behind the server: " + worstAt, worst < MAX_GAP);
+    }
+
+    /**
+     * The same drive through the browser of the player, see {@link LinkedGame}: on a desktop, in a mobile network and on a
+     * phone under load.
+     */
+    @Test
+    public void driveOutOfThePlantsOnEveryBrowser() {
+        List<SyncCondition> conditions = SyncCondition.all();
+        List<SyncReport> reports = new ArrayList<>();
+        for (SyncCondition condition : conditions) {
+            if (!reports.isEmpty()) {
+                before(); // fresh world
+            }
+            UserContext userContext = createLevel1UserContext();
+            PlayerBaseFull playerBase = getBaseItemService().createHumanBase(0, userContext.getLevelId(), Collections.emptyMap(), userContext.getUserId(), userContext.getName());
+            playerBase.setResources(Double.MAX_VALUE);
+            List<SyncBaseItem> units = new ArrayList<>();
+            for (double[] viper : VIPERS) {
+                units.add(spawn(new DecimalPosition(viper[0] + OFFSET_X, viper[1] + OFFSET_Y), playerBase));
+            }
+            tickPlanetService();
+            DaggerSlaveEmulator slave = new DaggerSlaveEmulator();
+            slave.connectToMaster(userContext, this, terrain -> {
+                terrain.setPlanetConfig(getPlanetConfig());
+                terrain.setTerrainObjectPositions(positions);
+            });
+            LinkedGame game = condition.apply(new LinkedGame(this, slave));
+            IdsDto ids = new IdsDto();
+            ids.setIds(new ArrayList<>(units.stream().map(SyncBaseItem::getId).toList()));
+            game.slaveCommands().move(ids, new DecimalPosition(140, 120));
+            game.runUntil(() -> units.stream().anyMatch(unit -> unit.getSyncPhysicalMovable().hasDestination()), 5000);
+            Assert.assertTrue(condition.name() + ": still driving", game.runUntil(() -> units.stream().noneMatch(unit -> unit.getSyncPhysicalMovable().hasDestination()), 60_000));
+            game.runMillis(2000);
+            reports.add(game.getReport());
+        }
+        System.out.println("### 6 out of the plants");
+        for (int i = 0; i < reports.size(); i++) {
+            System.out.println(String.format("  %-17s %s", conditions.get(i).name(), reports.get(i)));
+        }
+        for (SyncReport report : reports) {
+            Assert.assertTrue("corrections: " + report, report.maxJump() <= 0.05);
+        }
     }
 
     private void tickBoth(DaggerSlaveEmulator slave, int ticks) {

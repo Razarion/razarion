@@ -3,17 +3,11 @@ package com.btxtech.shared.gameengine.planet.pathing;
 import com.btxtech.shared.datatypes.Circle2D;
 import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.datatypes.Index;
-import com.btxtech.shared.gameengine.planet.gui.userobject.InstanceStringGenerator;
-import com.btxtech.shared.gameengine.planet.gui.userobject.MouseMoveCallback;
-import com.btxtech.shared.gameengine.planet.gui.userobject.PositionMarker;
-import com.btxtech.shared.gameengine.planet.gui.userobject.TestCaseGenerator;
-import com.btxtech.shared.gameengine.planet.terrain.TerrainUtil;
 import com.btxtech.shared.gameengine.planet.terrain.container.PathingNodeWrapper;
+import com.btxtech.shared.gameengine.planet.terrain.container.TerrainAnalyzer;
 import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
 import com.btxtech.shared.utils.GeometricUtil;
-import javafx.scene.paint.Color;
 import org.junit.Assert;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import java.util.List;
@@ -21,187 +15,82 @@ import java.util.List;
 import static com.btxtech.shared.gameengine.planet.terrain.TerrainUtil.NODE_SIZE;
 
 /**
- * Created by Beat
- * on 28.09.2017.
+ * DestinationFinder: a destination on the unit's own ground where the unit does not fit - too near a
+ * slope, a shore - is moved to a node nearby where it does (PathingService#setupPathToDestination).
+ * <p>
+ * Cases on the test height map of 2026-05-21 (2026-12-23). The 25 clicked cases this class held were
+ * generated in 2017 on the map before; the spots they clicked are other ground today.
  */
-@Ignore("Generated in 2017 with the TestCaseGenerator on the old test height map (replaced 2026-05-21): the clicked spots - water, coast, near blocked - are other ground today. The finder is still used by PathingService; needs cases on today's map (2026-12-22)")
 public class DestinationFinderTest extends AStarBaseTest {
+    private static final double RADIUS = 3;
+    /** The unit fits within a few nodes of where it was sent. */
+    private static final double MAX_MOVE = RADIUS + 3;
 
     @Test
-    public void testCaseGenerator() {
-        double radius = 3;
-        TerrainType terrainType = TerrainType.WATER;
-
-        showDisplay(new MouseMoveCallback().setCallback(position -> {
-            try {
-                DecimalPosition correctedPosition = testBody(position, radius, terrainType);
-                return new Object[]{new PositionMarker().addCircleColor(new Circle2D(correctedPosition, radius), Color.PINK).addCircleColor(new Circle2D(position, 1), Color.PLUM)};
-            } catch (Exception e) {
-                System.out.println(e.getMessage());
-                // e.printStackTrace();
-                return new Object[]{new PositionMarker().addCircleColor(new Circle2D(position, 1), Color.PLUM)};
-            }
-        }), new TestCaseGenerator().setTestCaseName("water").setTestGeneratorCallback((position, body) -> {
-            DecimalPosition correctedPosition = testBody(position, radius, terrainType);
-            body.appendLine("DecimalPosition correctedPosition = testBody(" + InstanceStringGenerator.generate(position) + ", " + radius + ", " + InstanceStringGenerator.generate(terrainType) + ");");
-            body.appendLine("Assert.assertEquals(" + InstanceStringGenerator.generate(correctedPosition) + ", correctedPosition);");
-        }));
+    public void landFree() {
+        DecimalPosition destination = new DecimalPosition(100.3, 86.7);
+        DecimalPosition corrected = find(destination, TerrainType.LAND);
+        Assert.assertEquals(getTerrainService().getTerrainAnalyzer().getPathingNodeWrapper(destination).getCenter(), corrected);
     }
 
-    private DecimalPosition testBody(DecimalPosition destination, double radius, TerrainType terrainType) {
-        List<Index> subNodeIndexScope = GeometricUtil.rasterizeCircle(new Circle2D(DecimalPosition.NULL, radius), (int) NODE_SIZE);
+    /** North of the blocked ring around (160, 42), on its edge. */
+    @Test
+    public void landBesideBlocked() {
+        assertMovedToFit(lastNodeOf(TerrainType.LAND, new Index(160, 90), new Index(0, -1)), TerrainType.LAND);
+    }
+
+    /** On the west shore of the lake. */
+    @Test
+    public void landAtTheShore() {
+        assertMovedToFit(lastNodeOf(TerrainType.LAND, new Index(140, 168), new Index(1, 0)), TerrainType.LAND);
+    }
+
+    /** In the water at the west shore of the lake. */
+    @Test
+    public void waterAtTheShore() {
+        assertMovedToFit(lastNodeOf(TerrainType.WATER, new Index(200, 168), new Index(-1, 0)), TerrainType.WATER);
+    }
+
+    private void assertMovedToFit(Index destinationNode, TerrainType terrainType) {
+        DecimalPosition destination = new DecimalPosition((destinationNode.getX() + 0.5) * NODE_SIZE, (destinationNode.getY() + 0.5) * NODE_SIZE);
+        Assert.assertFalse("the unit fits at " + destination + " already", fits(destinationNode, terrainType));
+        DecimalPosition corrected = find(destination, terrainType);
+        Index correctedNode = getTerrainService().getTerrainAnalyzer().getPathingNodeWrapper(corrected).getNodeIndex();
+        Assert.assertTrue("does not fit at " + corrected, fits(correctedNode, terrainType));
+        Assert.assertTrue(destination + " moved to " + corrected, destination.getDistance(corrected) <= MAX_MOVE);
+    }
+
+    /** Walks from start in steps of direction while the ground is terrainType: the last such node. */
+    private Index lastNodeOf(TerrainType terrainType, Index start, Index direction) {
+        TerrainAnalyzer terrainAnalyzer = getTerrainService().getTerrainAnalyzer();
+        Assert.assertEquals("start " + start, terrainType, terrainAnalyzer.getDriveTerrainType(start));
+        Index node = start;
+        for (int i = 0; i < 200; i++) {
+            Index next = node.add(direction);
+            if (terrainAnalyzer.getDriveTerrainType(next) != terrainType) {
+                return node;
+            }
+            node = next;
+        }
+        throw new AssertionError("no end of " + terrainType + " from " + start);
+    }
+
+    private boolean fits(Index node, TerrainType terrainType) {
+        for (Index index : scope()) {
+            if (!getTerrainService().getTerrainAnalyzer().isDriveTerrainTypeAllowed(terrainType, node.add(index))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private DecimalPosition find(DecimalPosition destination, TerrainType terrainType) {
         PathingNodeWrapper destinationNode = getTerrainService().getTerrainAnalyzer().getPathingNodeWrapper(destination);
-        DestinationFinder destinationFinder = new DestinationFinder(destination, destinationNode, terrainType, subNodeIndexScope, getTerrainService().getTerrainAnalyzer());
+        DestinationFinder destinationFinder = new DestinationFinder(destination, destinationNode, terrainType, scope(), getTerrainService().getTerrainAnalyzer());
         return destinationFinder.find().getCenter();
     }
 
-    @Test
-    public void land1() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(240.357, 198.429), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(244.000, 196.000), correctedPosition);
-    }
-
-    @Test
-    public void land2() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(239.786, 204.429), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(244.000, 204.000), correctedPosition);
-    }
-
-    @Test
-    public void land3() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(230.786, 190.286), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(230.000, 186.000), correctedPosition);
-    }
-
-    @Test
-    public void land4() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(209.500, 191.571), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(210.000, 186.000), correctedPosition);
-    }
-
-    @Test
-    public void land5() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(164.643, 98.429), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(166.000, 102.000), correctedPosition);
-    }
-
-    @Test
-    public void land6() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(160.071, 51.571), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(164.000, 44.000), correctedPosition);
-    }
-
-    @Test
-    public void land7() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(191.071, 125.571), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(188.000, 132.000), correctedPosition);
-    }
-
-    @Test
-    public void land8() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(196.214, 123.571), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(204.000, 124.000), correctedPosition);
-    }
-
-    @Test
-    public void land9() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(199.500, 117.429), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(204.0, 108.0), correctedPosition);
-    }
-
-    @Test
-    public void land10() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(199.071, 110.286), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(204.000, 108.000), correctedPosition);
-    }
-
-    @Test
-    public void land11() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(193.500, 107.429), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(196.000, 100.000), correctedPosition);
-    }
-
-    @Test
-    public void land12() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(189.357, 106.714), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(188.000, 100.000), correctedPosition);
-    }
-
-    @Test
-    public void land13() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(185.500, 108.857), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(182.000, 102.000), correctedPosition);
-    }
-
-    @Test
-    public void land14() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(182.643, 111.857), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(178.000, 110.000), correctedPosition);
-    }
-
-    @Test
-    public void land15() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(180.929, 116.857), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(178.000, 118.000), correctedPosition);
-    }
-
-    @Test
-    public void land16() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(40.500, 83.429), 3.0, TerrainType.LAND);
-        Assert.assertEquals(new DecimalPosition(36.000, 84.000), correctedPosition);
-    }
-
-    @Test
-    public void water1() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(164.000, 236.583), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(164.000, 236.000), correctedPosition);
-    }
-
-    @Test
-    public void water2() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(178.333, 258.250), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(180.000, 252.000), correctedPosition);
-    }
-
-    @Test
-    public void water3() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(232.267, 250.917), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(228.000, 252.000), correctedPosition);
-    }
-
-    @Test
-    public void water4() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(57.467, 244.717), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(62.000, 246.000), correctedPosition);
-    }
-
-    @Test
-    public void water5() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(128.467, 279.517), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(132.000, 276.000), correctedPosition);
-    }
-
-    @Test
-    public void water6() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(136.667, 289.117), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(138.000, 282.000), correctedPosition);
-    }
-
-    @Test
-    public void water7() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(134.667, 296.117), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(134.000, 302.000), correctedPosition);
-    }
-
-    @Test
-    public void water8() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(125.067, 299.517), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(124.000, 308.000), correctedPosition);
-    }
-
-    @Test
-    public void water9() {
-        DecimalPosition correctedPosition = testBody(new DecimalPosition(153.267, 361.717), 3.0, TerrainType.WATER);
-        Assert.assertEquals(new DecimalPosition(156.000, 356.000), correctedPosition);
+    private static List<Index> scope() {
+        return GeometricUtil.rasterizeCircle(new Circle2D(DecimalPosition.NULL, RADIUS), (int) NODE_SIZE);
     }
 }

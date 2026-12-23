@@ -1,6 +1,7 @@
 package com.btxtech.shared.gameengine.planet.terrain.container;
 
 import com.btxtech.shared.datatypes.DecimalPosition;
+import com.btxtech.shared.datatypes.Index;
 import com.btxtech.shared.dto.TerrainObjectConfig;
 import com.btxtech.shared.dto.TerrainObjectPosition;
 import com.btxtech.shared.gameengine.planet.gui.userobject.MouseMoveCallback;
@@ -8,7 +9,6 @@ import com.btxtech.shared.gameengine.planet.gui.userobject.PositionMarker;
 import com.btxtech.shared.gameengine.planet.pathing.AStarContext;
 import com.btxtech.shared.gameengine.planet.terrain.DaggerTerrainServiceTestBase;
 import javafx.scene.paint.Color;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -36,18 +36,44 @@ public class ProvideSouthSuccessors extends DaggerTerrainServiceTestBase {
         setupTerrainTypeService(null, terrainObjectConfigs, null, terrainObjectPositions, null, null);
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
+    /**
+     * Open land: the one node south. The sub nodes this test expected (depth 2 round two terrain objects)
+     * are gone from the terrain shape; nodes are 1 m (2026-12-23 test map).
+     */
     @Test
     public void testProvideSouthSuccessors() {
         setup();
 
-        PathingNodeWrapper pathingNodeWrapper = getTerrainService().getTerrainAnalyzer().getPathingNodeWrapper(new DecimalPosition(41, 71));
+        PathingNodeWrapper pathingNodeWrapper = getTerrainService().getTerrainAnalyzer().getPathingNodeWrapper(new DecimalPosition(100.5, 86.5));
         NodeHandlerHelper nodeHandlerHelper = new NodeHandlerHelper();
-        nodeHandlerHelper.addExpectedSubNode2(new DecimalPosition(40, 69));
-        nodeHandlerHelper.addExpectedSubNode2(new DecimalPosition(41, 69));
+        nodeHandlerHelper.addExpectedNode(new Index(100, 85));
         pathingNodeWrapper.provideSouthSuccessors(new AStarContext(TerrainType.LAND), nodeHandlerHelper::addActual);
 
         nodeHandlerHelper.doAssert();
+    }
+
+    /** North of the blocked ring around (160, 42): nothing south for a land unit. */
+    @Test
+    public void noSouthSuccessorIntoBlocked() {
+        setup();
+
+        Index blocked = findBlockedBelowLand(160);
+        PathingNodeWrapper pathingNodeWrapper = getTerrainService().getTerrainAnalyzer().getPathingNodeWrapper(new DecimalPosition(blocked.getX() + 0.5, blocked.getY() + 1.5));
+        NodeHandlerHelper nodeHandlerHelper = new NodeHandlerHelper();
+        pathingNodeWrapper.provideSouthSuccessors(new AStarContext(TerrainType.LAND), nodeHandlerHelper::addActual);
+
+        nodeHandlerHelper.doAssert();
+    }
+
+    /** Walking south from y 90 at x: the first BLOCKED node whose northern neighbour is LAND. */
+    private Index findBlockedBelowLand(int x) {
+        TerrainAnalyzer terrainAnalyzer = getTerrainService().getTerrainAnalyzer();
+        for (int y = 90; y > 0; y--) {
+            if (terrainAnalyzer.getDriveTerrainType(new Index(x, y)) == TerrainType.BLOCKED && terrainAnalyzer.getDriveTerrainType(new Index(x, y + 1)) == TerrainType.LAND) {
+                return new Index(x, y);
+            }
+        }
+        throw new AssertionError("no blocked node south of y 90 at x " + x);
     }
 
     // @Test

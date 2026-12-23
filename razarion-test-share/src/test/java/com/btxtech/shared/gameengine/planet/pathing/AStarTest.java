@@ -30,11 +30,14 @@ public class AStarTest extends AStarBaseTest {
         assertSimplePath(simplePath, new DecimalPosition(181.5, 100.5), new DecimalPosition(182.5, 100.5), new DecimalPosition(183.5, 100.5), new DecimalPosition(184.5, 100.5), new DecimalPosition(185.5, 100.5), new DecimalPosition(186.5, 100.5), new DecimalPosition(187.5, 100.5), new DecimalPosition(188.5, 100.5), new DecimalPosition(189.5, 100.5), new DecimalPosition(189.5, 99.5), new DecimalPosition(190.5, 99.5), new DecimalPosition(190.5, 98.5), new DecimalPosition(191.5, 98.5), new DecimalPosition(191.5, 97.5), new DecimalPosition(192.5, 97.5), new DecimalPosition(192.5, 96.5), new DecimalPosition(193.5, 96.5), new DecimalPosition(193.5, 95.5), new DecimalPosition(194.5, 95.5), new DecimalPosition(194.5, 94.5), new DecimalPosition(195.5, 94.5), new DecimalPosition(195.5, 93.5), new DecimalPosition(196.5, 93.5), new DecimalPosition(196.5, 92.5), new DecimalPosition(197.5, 92.5), new DecimalPosition(197.5, 91.5), new DecimalPosition(198.5, 91.5), new DecimalPosition(198.5, 90.5), new DecimalPosition(199.5, 90.5), new DecimalPosition(199.0, 89.0));
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
+    /**
+     * The destination lies right beside the blocked ring around (160, 42) (2026-12-23, today's test map).
+     */
     @Test
     public void landDestinationNearBlocked() {
-        SimplePath simplePath = setupPath(3.0, TerrainType.LAND, new DecimalPosition(180.000, 100.000), 15.0, 3.0, TerrainType.LAND, new DecimalPosition(180.667, 81.667));
-        assertSimplePath(simplePath, new DecimalPosition(180.5, 99.5), new DecimalPosition(180.5, 98.5), new DecimalPosition(180.5, 97.5), new DecimalPosition(180.5, 96.5), new DecimalPosition(180.5, 95.5), new DecimalPosition(180.5, 94.5), new DecimalPosition(180.5, 93.5), new DecimalPosition(180.5, 92.5), new DecimalPosition(180.5, 91.5), new DecimalPosition(180.5, 90.5), new DecimalPosition(180.5, 89.5), new DecimalPosition(181.5, 89.5), new DecimalPosition(181.5, 88.5), new DecimalPosition(182.5, 88.5), new DecimalPosition(182.5, 87.5), new DecimalPosition(183.5, 87.5), new DecimalPosition(183.5, 86.5), new DecimalPosition(184.5, 86.5), new DecimalPosition(184.5, 85.5), new DecimalPosition(185.5, 85.5), new DecimalPosition(185.5, 84.5), new DecimalPosition(185.5, 83.5), new DecimalPosition(186.5, 83.5), new DecimalPosition(186.5, 82.5), new DecimalPosition(180.66666666666666, 81.66666666666667));
+        DecimalPosition destination = new DecimalPosition(162, 76);
+        SimplePath simplePath = setupPath(3.0, TerrainType.LAND, new DecimalPosition(162, 100), destination);
+        assertWay(simplePath, 3.0, TerrainType.LAND, new DecimalPosition(162, 100), destination, 30);
     }
 
     @Test
@@ -43,11 +46,15 @@ public class AStarTest extends AStarBaseTest {
         assertSimplePath(simplePath, new DecimalPosition(201.5, 180.5), new DecimalPosition(202.5, 180.5), new DecimalPosition(203.5, 180.5), new DecimalPosition(204.5, 180.5), new DecimalPosition(205.5, 180.5), new DecimalPosition(206.5, 180.5), new DecimalPosition(207.5, 180.5), new DecimalPosition(208.5, 180.5), new DecimalPosition(209.5, 180.5), new DecimalPosition(210.5, 180.5), new DecimalPosition(211.5, 180.5), new DecimalPosition(212.5, 180.5), new DecimalPosition(213.5, 180.5), new DecimalPosition(214.5, 180.5), new DecimalPosition(215.5, 180.5), new DecimalPosition(216.5, 180.5), new DecimalPosition(217.5, 180.5), new DecimalPosition(218.5, 180.5), new DecimalPosition(219.5, 180.5), new DecimalPosition(220.5, 180.5), new DecimalPosition(221.5, 180.5), new DecimalPosition(222.5, 180.5), new DecimalPosition(223.5, 180.5), new DecimalPosition(224.5, 180.5), new DecimalPosition(224.5, 179.0));
     }
 
-    @Ignore("Positions on the test height map that was replaced on 2026-05-21 - they lie on other ground now. Needs positions on today's map (2026-12-22)")
+    /**
+     * From the west of the lake to its east, round the island in the middle (2026-12-23, today's test map).
+     */
     @Test
     public void water2() {
-        SimplePath simplePath = setupPath(3.0, TerrainType.WATER, new DecimalPosition(200.000, 180.000), 15.0, 3.0, TerrainType.WATER, new DecimalPosition(277.500, 105.000));
-        assertSimplePath(simplePath, new DecimalPosition(201.5, 180.5), new DecimalPosition(202.5, 180.5), new DecimalPosition(203.5, 180.5), new DecimalPosition(203.5, 179.5), new DecimalPosition(204.5, 179.5), new DecimalPosition(204.5, 178.5), new DecimalPosition(205.5, 178.5), new DecimalPosition(205.5, 177.5), new DecimalPosition(205.5, 176.5), new DecimalPosition(206.5, 176.5), new DecimalPosition(206.5, 175.5), new DecimalPosition(207.5, 175.5), new DecimalPosition(207.5, 174.5), new DecimalPosition(208.5, 174.5), new DecimalPosition(209.5, 174.5), new DecimalPosition(209.5, 173.5), new DecimalPosition(209.5, 172.5), new DecimalPosition(210.5, 172.5), new DecimalPosition(210.5, 171.5), new DecimalPosition(211.5, 171.5), new DecimalPosition(212.5, 171.5), new DecimalPosition(212.5, 170.5), new DecimalPosition(213.5, 170.5), new DecimalPosition(213.5, 169.5), new DecimalPosition(214.5, 169.5), new DecimalPosition(214.5, 168.5), new DecimalPosition(214.5, 167.5), new DecimalPosition(215.5, 167.5), new DecimalPosition(215.5, 166.5), new DecimalPosition(216.5, 166.5), new DecimalPosition(217.5, 166.5), new DecimalPosition(217.5, 165.5), new DecimalPosition(218.5, 165.5), new DecimalPosition(218.5, 164.5), new DecimalPosition(219.5, 164.5), new DecimalPosition(219.5, 163.5), new DecimalPosition(220.5, 163.5), new DecimalPosition(220.5, 162.5), new DecimalPosition(221.5, 162.5), new DecimalPosition(221.5, 161.5), new DecimalPosition(221.5, 160.5), new DecimalPosition(222.5, 160.5), new DecimalPosition(223.5, 160.5), new DecimalPosition(223.5, 159.5), new DecimalPosition(224.5, 159.5), new DecimalPosition(224.5, 158.5), new DecimalPosition(225.5, 158.5), new DecimalPosition(225.5, 157.5), new DecimalPosition(226.5, 157.5), new DecimalPosition(226.5, 156.5), new DecimalPosition(227.5, 156.5), new DecimalPosition(227.5, 155.5), new DecimalPosition(228.5, 155.5), new DecimalPosition(228.5, 154.5), new DecimalPosition(229.5, 154.5), new DecimalPosition(229.5, 153.5), new DecimalPosition(230.5, 153.5), new DecimalPosition(230.5, 152.5), new DecimalPosition(230.5, 151.5), new DecimalPosition(231.5, 151.5), new DecimalPosition(232.5, 151.5), new DecimalPosition(232.5, 150.5), new DecimalPosition(233.5, 150.5), new DecimalPosition(233.5, 149.5), new DecimalPosition(234.5, 149.5), new DecimalPosition(234.5, 148.5), new DecimalPosition(234.5, 147.5), new DecimalPosition(235.5, 147.5), new DecimalPosition(235.5, 146.5), new DecimalPosition(236.5, 146.5), new DecimalPosition(237.5, 146.5), new DecimalPosition(237.5, 145.5), new DecimalPosition(237.5, 144.5), new DecimalPosition(238.5, 144.5), new DecimalPosition(239.5, 144.5), new DecimalPosition(239.5, 143.5), new DecimalPosition(239.5, 142.5), new DecimalPosition(240.5, 142.5), new DecimalPosition(241.5, 142.5), new DecimalPosition(241.5, 141.5), new DecimalPosition(241.5, 140.5), new DecimalPosition(242.5, 140.5), new DecimalPosition(243.5, 140.5), new DecimalPosition(243.5, 139.5), new DecimalPosition(244.5, 139.5), new DecimalPosition(244.5, 138.5), new DecimalPosition(245.5, 138.5), new DecimalPosition(245.5, 137.5), new DecimalPosition(245.5, 136.5), new DecimalPosition(246.5, 136.5), new DecimalPosition(247.5, 136.5), new DecimalPosition(247.5, 135.5), new DecimalPosition(248.5, 135.5), new DecimalPosition(248.5, 134.5), new DecimalPosition(249.5, 134.5), new DecimalPosition(249.5, 133.5), new DecimalPosition(249.5, 132.5), new DecimalPosition(250.5, 132.5), new DecimalPosition(251.5, 132.5), new DecimalPosition(251.5, 131.5), new DecimalPosition(252.5, 131.5), new DecimalPosition(252.5, 130.5), new DecimalPosition(253.5, 130.5), new DecimalPosition(254.5, 130.5), new DecimalPosition(255.5, 130.5), new DecimalPosition(255.5, 129.5), new DecimalPosition(256.5, 129.5), new DecimalPosition(257.5, 129.5), new DecimalPosition(258.5, 129.5), new DecimalPosition(259.5, 129.5), new DecimalPosition(259.5, 128.5), new DecimalPosition(260.5, 128.5), new DecimalPosition(261.5, 128.5), new DecimalPosition(262.5, 128.5), new DecimalPosition(262.5, 127.5), new DecimalPosition(262.5, 126.5), new DecimalPosition(262.5, 125.5), new DecimalPosition(262.5, 124.5), new DecimalPosition(262.5, 123.5), new DecimalPosition(262.5, 122.5), new DecimalPosition(262.5, 121.5), new DecimalPosition(262.5, 120.5), new DecimalPosition(263.5, 120.5), new DecimalPosition(263.5, 119.5), new DecimalPosition(263.5, 118.5), new DecimalPosition(264.5, 118.5), new DecimalPosition(265.5, 118.5), new DecimalPosition(265.5, 117.5), new DecimalPosition(266.5, 117.5), new DecimalPosition(266.5, 116.5), new DecimalPosition(266.5, 115.5), new DecimalPosition(267.5, 115.5), new DecimalPosition(267.5, 114.5), new DecimalPosition(268.5, 114.5), new DecimalPosition(269.5, 114.5), new DecimalPosition(269.5, 113.5), new DecimalPosition(270.5, 113.5), new DecimalPosition(270.5, 112.5), new DecimalPosition(270.5, 111.5), new DecimalPosition(271.5, 111.5), new DecimalPosition(271.5, 110.5), new DecimalPosition(272.5, 110.5), new DecimalPosition(273.5, 110.5), new DecimalPosition(273.5, 109.5), new DecimalPosition(274.5, 109.5), new DecimalPosition(274.5, 108.5), new DecimalPosition(275.5, 108.5), new DecimalPosition(275.5, 107.5), new DecimalPosition(276.5, 107.5), new DecimalPosition(276.5, 106.5), new DecimalPosition(276.5, 105.5), new DecimalPosition(277.5, 105.0));
+        DecimalPosition start = new DecimalPosition(185, 230);
+        DecimalPosition destination = new DecimalPosition(268, 230);
+        SimplePath simplePath = setupPath(3.0, TerrainType.WATER, start, destination);
+        assertWay(simplePath, 3.0, TerrainType.WATER, start, destination, 200);
     }
 
     @Test
@@ -238,6 +245,25 @@ public class AStarTest extends AStarBaseTest {
             body.appendLine("SimplePath simplePath = setupPath(" + actorRadius + ", " + InstanceStringGenerator.generate(actorTerrainType) + ", " + InstanceStringGenerator.generate(actorPosition) + ", " + range + ", " + targetRadius + ", " + InstanceStringGenerator.generate(targetTerrainType) + ", " + InstanceStringGenerator.generate(position) + ");");
             body.appendLine("assertSimplePath(simplePath, "  /*simplePath.getTotalRange() + ", "*/ + TestHelper.decimalPositionsToString(simplePath.getWayPositions()) + ");");
         }));
+    }
+
+    /**
+     * Each way point is ground the actor may stand on, the way ends at the destination (within a node) and is not longer
+     * than {@code maxLength}. The node-by-node lists these tests held were generated on the test height
+     * map replaced on 2026-05-21.
+     */
+    private void assertWay(SimplePath simplePath, double radius, TerrainType terrainType, DecimalPosition start, DecimalPosition destination, double maxLength) {
+        java.util.List<DecimalPosition> way = simplePath.getWayPositions();
+        Assert.assertFalse("no way", way.isEmpty());
+        TestHelper.assertDecimalPosition("ends at the destination", destination, way.get(way.size() - 1), 1.0);
+        double length = 0;
+        DecimalPosition last = start;
+        for (DecimalPosition position : way) {
+            Assert.assertTrue(terrainType + " expected at " + position, getTerrainService().getTerrainAnalyzer().isTerrainTypeAllowed(terrainType, position, radius));
+            length += last.getDistance(position);
+            last = position;
+        }
+        Assert.assertTrue("way " + length + " m", length <= maxLength);
     }
 
     protected void assertSimplePath(SimplePath actual, DecimalPosition... expectedPosition) {
