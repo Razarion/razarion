@@ -1046,6 +1046,10 @@ export class GameMockService {
       return [];
     }
 
+    getNearestForeignBuildingPosition(_x: number, _y: number): DecimalPosition | null {
+      return null;
+    }
+
     diplomacy4SyncBaseItem(nativeSyncBaseItemTickInfo: NativeSyncBaseItemTickInfo): Diplomacy {
       return Diplomacy.OWN;
     }

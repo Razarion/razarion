@@ -41,6 +41,11 @@ interface RememberedOrder extends PendingOrder {
  */
 export class TipGuide implements ViewFieldListener {
   private static readonly EVALUATE_MILLIS = 500;
+  /**
+   * How far a landing stays from other players' buildings: the placer searches 45 m around it and
+   * wants 40 m clear ground plus its own radius, and a base reaches some 10 m around its factory.
+   */
+  private static readonly LANDING_FOREIGN_FREE = 90;
   private static readonly FOLLOW_EVALUATE_MILLIS = 150;
   /**
    * How long an order may take to show up in the engine before it is taken as never arrived. The
@@ -336,7 +341,7 @@ export class TipGuide implements ViewFieldListener {
         return position ? {x: position.getX(), y: position.getY()} : null;
       },
       region: this.region && viewField
-        ? {point: this.region.pointFor(regionAnchor ? {x: regionAnchor.x, y: regionAnchor.y} : null), inView: this.region.inView(viewField)}
+        ? {point: this.regionPoint(quest, regionAnchor), inView: this.region.inView(viewField)}
         : null,
       regionDistance: point => this.region ? this.region.distanceTo(point) : null,
       // Only a coast with land behind it: the island of level 15 has a cliff all round its back.
@@ -560,6 +565,31 @@ export class TipGuide implements ViewFieldListener {
 
   private selectedOfType(itemTypeId: number): number[] {
     return this.deps.selectionService.getSelectedOwnItemIdsOfType(itemTypeId);
+  }
+
+  /**
+   * The point of the quest's region the tip sends the player to. Sailing to a coast (486) it keeps
+   * {@link TipGuide.LANDING_FOREIGN_FREE} from other players' buildings: everybody from the same part of
+   * the noob island landed on the same piece of coast, and the placer, searching 45 m around the
+   * landing, opened the next factory beside the base already standing there (PROD playtest
+   * 2026-12-23, Comet-46: 41 m).
+   */
+  private regionPoint(quest: TipQuestSpec, anchor: { x: number, y: number } | null): { x: number, y: number } | null {
+    const region = this.region!;
+    const from = anchor ? {x: anchor.x, y: anchor.y} : null;
+    const baseItemUiService = this.deps.facade().baseItemUiService;
+    if (quest.tip !== 'SAIL' || !baseItemUiService) {
+      return region.pointFor(from);
+    }
+    return region.pointAwayFrom(from, point => {
+      try {
+        const building = baseItemUiService.getNearestForeignBuildingPosition(point.x, point.y);
+        return !!building
+          && Math.hypot(building.getX() - point.x, building.getY() - point.y) < TipGuide.LANDING_FOREIGN_FREE;
+      } catch (e) {
+        return false;
+      }
+    });
   }
 
   /**

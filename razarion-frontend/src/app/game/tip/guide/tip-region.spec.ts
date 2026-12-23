@@ -83,3 +83,32 @@ describe('TipRegion.approachFrom with a landing check', () => {
     expect(region.approachFrom({x: 200, y: 1300}, 12, () => false)).toEqual({x: 200, y: 1212});
   });
 });
+
+describe('TipRegion.pointAwayFrom', () => {
+  // Quest 486: the water along the Phase 2 coast, a long band.
+  const COAST = [{x: 0, y: 270}, {x: 1260, y: 270}, {x: 1260, y: 300}, {x: 0, y: 300}];
+  const region = new TipRegion({
+    getPosition: () => null,
+    toRadiusAngular: () => 0,
+    getPolygon2D: () => ({toCornersAngular: () => COAST.map(c => ({getX: () => c.x, getY: () => c.y}))})
+  } as any);
+  // Another player's base inland at (127, 350); crowded within 90 m of it.
+  const crowded = (point: { x: number, y: number }) => Math.hypot(point.x - 127, point.y - 350) < 90;
+
+  it('keeps the point straight across from the ship when no base is near', () => {
+    expect(region.pointAwayFrom({x: 600, y: 200}, crowded)).toEqual(region.pointFor({x: 600, y: 200}));
+  });
+
+  it('slides along the coast away from another player\'s base', () => {
+    const point = region.pointAwayFrom({x: 119, y: 200}, crowded)!;
+    expect(crowded(point)).toBeFalse();
+    // The nearest free piece of coast, not one far away.
+    expect(Math.abs(point.x - 119)).toBeLessThanOrEqual(100);
+    expect(point.y).toBeGreaterThanOrEqual(270);
+    expect(point.y).toBeLessThanOrEqual(300);
+  });
+
+  it('falls back to the plain point when the whole coast is taken', () => {
+    expect(region.pointAwayFrom({x: 119, y: 200}, () => true)).toEqual(region.pointFor({x: 119, y: 200}));
+  });
+});

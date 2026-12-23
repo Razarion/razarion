@@ -255,6 +255,12 @@ export interface BaseItemUiService {
    */
   getTipItemStates(enemyItemTypeId: number): TipItemState[];
 
+  /**
+   * The nearest building (not a unit) of another base, anywhere on the planet, or null. Only getX and
+   * getY are there. The sail tip keeps a landing away from other players' bases with it (quest 486).
+   */
+  getNearestForeignBuildingPosition(x: number, y: number): DecimalPosition | null;
+
   getResources(): number;
 
   getUsedHouseSpace(): number;

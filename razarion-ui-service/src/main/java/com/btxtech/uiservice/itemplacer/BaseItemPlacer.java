@@ -114,7 +114,7 @@ public class BaseItemPlacer {
         DecimalPosition best = null;
         double bestDistance = Double.MAX_VALUE;
         boolean bestPreferred = false;
-        boolean bestClear = false;
+        double bestClearance = -Double.MAX_VALUE;
         for (double x = aabb.startX(); x <= aabb.startX() + aabb.width(); x += step) {
             for (double y = aabb.startY(); y <= aabb.startY() + aabb.height(); y += step) {
                 DecimalPosition position = new DecimalPosition(x, y);
@@ -131,14 +131,17 @@ public class BaseItemPlacer {
                 // Away from other bases, after the preferred area and before the distance: the
                 // factory of quest 395 opened in the middle of another player's base on the Phase 2
                 // beach, where many land (phone playtest, 2026-12-11). Only a ranking - on a crowded
-                // beach the nearest valid spot is still better than none.
-                boolean clear = !baseItemPlacerChecker.hasForeignItemInRange(position, foreignFreeDistance);
+                // beach a valid spot is still better than none - but there the spot furthest from the
+                // other base wins, not the nearest to the centre: with every spot of the circle short
+                // of the full distance, the factory of Comet-46 opened 41 m from the living base of
+                // another player (PROD playtest 2026-12-23).
+                double clearance = Math.min(baseItemPlacerChecker.foreignItemGap(position), foreignFreeDistance);
                 double distance = position.getDistance(center);
-                if (better(preferred, clear, distance, bestPreferred, bestClear, bestDistance)) {
+                if (better(preferred, clearance, distance, bestPreferred, bestClearance, bestDistance)) {
                     best = position;
                     bestDistance = distance;
                     bestPreferred = preferred;
-                    bestClear = clear;
+                    bestClearance = clearance;
                 }
             }
         }
@@ -159,14 +162,20 @@ public class BaseItemPlacer {
         return FOREIGN_FREE_DISTANCE + ownRadius;
     }
 
-    /** Preferred area first, then away from other bases, then nearest to the centre. */
-    static boolean better(boolean preferred, boolean clear, double distance,
-                          boolean bestPreferred, boolean bestClear, double bestDistance) {
+    /**
+     * Preferred area first, then more clear ground to other bases (capped at foreignFreeDistance, so
+     * all clear spots tie; compared in whole metres, so a few centimetres do not pull the spot away
+     * from the centre), then nearest to the centre.
+     */
+    static boolean better(boolean preferred, double clearance, double distance,
+                          boolean bestPreferred, double bestClearance, double bestDistance) {
         if (preferred != bestPreferred) {
             return preferred;
         }
-        if (clear != bestClear) {
-            return clear;
+        double metres = Math.floor(clearance);
+        double bestMetres = Math.floor(bestClearance);
+        if (metres != bestMetres) {
+            return metres > bestMetres;
         }
         return distance < bestDistance;
     }

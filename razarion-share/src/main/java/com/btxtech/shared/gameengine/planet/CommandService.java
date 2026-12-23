@@ -17,6 +17,7 @@ import com.btxtech.shared.gameengine.datatypes.command.SimplePath;
 import com.btxtech.shared.gameengine.datatypes.command.UnloadContainerCommand;
 import com.btxtech.shared.gameengine.datatypes.exception.ItemDoesNotExistException;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BaseItemType;
+import com.btxtech.shared.gameengine.datatypes.itemtype.BuilderType;
 import com.btxtech.shared.gameengine.datatypes.workerdto.IdsDto;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.model.SyncBoxItem;
@@ -154,6 +155,9 @@ public class CommandService {
                 itemTypeToBuild.getPhysicalAreaConfig().getTerrainType(),
                 positionToBeBuild,
                 itemTypeToBuild.getPhysicalAreaConfig().getRadius());
+        if (!path.isDestinationReachable()) {
+            logBuildTurnedIntoMove(builder, positionToBeBuild, itemTypeToBuild, path);
+        }
         if (moveIfPathTargetUnreachable(builder, path)) {
             return;
         }
@@ -432,6 +436,47 @@ public class CommandService {
         moveCommand.updateTimeStamp();
         moveCommand.setSimplePath(path);
         executeCommand(moveCommand);
+    }
+
+    /**
+     * A build order whose site the builder cannot reach becomes a plain move below - no site, no
+     * message, the player sees the builder roll a little and nothing else. Known since 2026-10-07
+     * for docks out in the water (quest 386), and again from a phone on 2026-12-23: the first
+     * dock order "did nothing", the second, from nearer, built. Logged so the case can be told
+     * from a lost order; for human bases only, a bot retries its builds on its own and would flood
+     * the log. In the client this runs in the worker, whose warnings reach the server log as
+     * "[WORKER] ..." lines.
+     */
+    private void logBuildTurnedIntoMove(SyncBaseItem builder, DecimalPosition positionToBeBuild, BaseItemType itemTypeToBuild, SimplePath path) {
+        try {
+            if (builder.getBase() == null || builder.getBase().getCharacter() == null || !builder.getBase().getCharacter().isHuman()) {
+                return;
+            }
+            DecimalPosition from = builder.getAbstractSyncPhysical().getPosition();
+            DecimalPosition alternative = path.getAlternativeDestination();
+            BuilderType builderType = builder.getBaseItemType().getBuilderType();
+            logger.warning("[BuildUnreachable] build turned into a move: builder=" + builder.getId()
+                    + " base=" + builder.getBase().getBaseId()
+                    + " type=" + itemTypeToBuild.getInternalName() + "(" + itemTypeToBuild.getId() + ")"
+                    + " site=" + format(positionToBeBuild)
+                    + " builderPos=" + format(from)
+                    + " distance=" + (from != null && positionToBeBuild != null ? round1(from.getDistance(positionToBeBuild)) : "-")
+                    + " siteRadius=" + itemTypeToBuild.getPhysicalAreaConfig().getRadius()
+                    + " siteTerrain=" + itemTypeToBuild.getPhysicalAreaConfig().getTerrainType()
+                    + " range=" + builderType.getRange() + " rangeOtherTerrain=" + builderType.getRangeOtherTerrain()
+                    + " moveTo=" + format(alternative)
+                    + " alternativeToSite=" + (alternative != null && positionToBeBuild != null ? round1(alternative.getDistance(positionToBeBuild)) : "-"));
+        } catch (Throwable t) {
+            logger.log(Level.WARNING, "[BuildUnreachable] logging failed", t);
+        }
+    }
+
+    private static String format(DecimalPosition position) {
+        return position == null ? "null" : round1(position.getX()) + "/" + round1(position.getY());
+    }
+
+    private static double round1(double value) {
+        return Math.round(value * 10) / 10.0;
     }
 
     protected boolean moveIfPathTargetUnreachable(SyncBaseItem syncBaseItem, SimplePath path) {

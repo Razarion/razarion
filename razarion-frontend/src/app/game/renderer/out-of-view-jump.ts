@@ -111,8 +111,13 @@ export class OutOfViewJump {
     if (anchor) {
       const x = Math.min(Math.max(anchor.x - canvasRect.width / 2, -halfWidth), halfWidth);
       const y = Math.min(Math.max(anchor.y - canvasRect.height / 2, -halfHeight), halfHeight);
-      this.element!.style.left = `${canvasRect.left + canvasRect.width / 2 + x}px`;
-      this.element!.style.top = `${canvasRect.top + canvasRect.height / 2 + y}px`;
+      const center = {x: canvasRect.left + canvasRect.width / 2, y: canvasRect.top + canvasRect.height / 2};
+      // The end of the trail is out near the edge, where the quest panel and the minimap are: on
+      // PROD the chip sat half under them (playtest 2026-12-23). Back along the trail until clear.
+      const place = pullTowardCenter({x: center.x + x, y: center.y + y}, center,
+        point => this.isClearOfHud(canvas, point));
+      this.element!.style.left = `${place.x}px`;
+      this.element!.style.top = `${place.y}px`;
       return;
     }
     const dx = Math.cos(angle);
@@ -126,4 +131,44 @@ export class OutOfViewJump {
     this.element!.style.left = `${left}px`;
     this.element!.style.top = `${top}px`;
   }
+
+  /**
+   * Whether the chip, centred on the point, shows the picture all around: its centre and corners
+   * each hit the canvas first, looking through the tips' own overlays (the chip among them).
+   */
+  private isClearOfHud(canvas: HTMLCanvasElement, point: { x: number, y: number }): boolean {
+    const halfWidth = (this.element?.offsetWidth ?? 0) / 2;
+    const halfHeight = (this.element?.offsetHeight ?? 0) / 2;
+    const probes = [[0, 0], [-halfWidth, -halfHeight], [halfWidth, -halfHeight], [-halfWidth, halfHeight], [halfWidth, halfHeight]];
+    try {
+      return probes.every(([dx, dy]) => {
+        const hit = document.elementsFromPoint(point.x + dx, point.y + dy)
+          .find(element => !element.closest('[' + TIP_OVERLAY_ATTRIBUTE + ']'));
+        return hit === canvas;
+      });
+    } catch (error) {
+      return true;
+    }
+  }
+}
+
+/** How many places along the way back toward the centre are tried. */
+const PULL_STEPS = 6;
+/** Never closer to the centre than this share of the way: the target comes into the middle there. */
+const PULL_MIN_SHARE = 0.25;
+
+/**
+ * The first place, going from the start back toward the centre, that isFree accepts; the start
+ * itself when none is. Pure, for the spec.
+ */
+export function pullTowardCenter(start: { x: number, y: number }, center: { x: number, y: number },
+                                 isFree: (point: { x: number, y: number }) => boolean): { x: number, y: number } {
+  for (let i = 0; i <= PULL_STEPS; i++) {
+    const share = 1 - (1 - PULL_MIN_SHARE) * i / PULL_STEPS;
+    const point = {x: center.x + (start.x - center.x) * share, y: center.y + (start.y - center.y) * share};
+    if (isFree(point)) {
+      return point;
+    }
+  }
+  return start;
 }

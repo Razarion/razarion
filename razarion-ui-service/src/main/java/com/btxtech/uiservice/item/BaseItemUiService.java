@@ -690,6 +690,50 @@ public class BaseItemUiService {
     }
 
     /**
+     * Clear ground from the position to the edge of the nearest item of another base (see
+     * hasForeignItemInRange for which items count); Double.MAX_VALUE when there is none. Negative
+     * when the position lies inside such an item.
+     */
+    public double foreignItemGap(DecimalPosition position) {
+        double gap = Double.MAX_VALUE;
+        for (NativeSyncBaseItemTickInfo nativeSyncBaseItemTickInfo : nativeSyncBaseItemTickInfos) {
+            if (nativeSyncBaseItemTickInfo.contained || isMyOwnProperty(nativeSyncBaseItemTickInfo)) {
+                continue;
+            }
+            double itemRadius = itemTypeService.getBaseItemType(nativeSyncBaseItemTickInfo.itemTypeId).getPhysicalAreaConfig().getRadius();
+            gap = Math.min(gap, position.getDistance(nativeSyncBaseItemTickInfo.x, nativeSyncBaseItemTickInfo.y) - itemRadius);
+        }
+        return gap;
+    }
+
+    /**
+     * The nearest building (not a unit) of another base to the position, or null - the quest tips
+     * keep a landing away from other players' bases with it (quest 486: everybody from the same part
+     * of the noob island landed on the same piece of coast, and the next factory opened beside the
+     * base already standing there - playtest 2026-12-23, Comet-46).
+     */
+    public DecimalPosition getNearestForeignBuildingPosition(double x, double y) {
+        DecimalPosition best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (NativeSyncBaseItemTickInfo info : nativeSyncBaseItemTickInfos) {
+            if (info.contained || isMyOwnProperty(info)) {
+                continue;
+            }
+            BaseItemType baseItemType = itemTypeService.getBaseItemType(info.itemTypeId);
+            if (baseItemType == null || baseItemType.getPhysicalAreaConfig() == null
+                    || baseItemType.getPhysicalAreaConfig().fulfilledMovable()) {
+                continue;
+            }
+            double distance = Math.hypot(info.x - x, info.y - y);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = new DecimalPosition(info.x, info.y);
+            }
+        }
+        return best;
+    }
+
+    /**
      * The player's own finished building inside the region nearest to `from`, or null - where the
      * next building of a build quest goes, so that the player's base stands together. Phase 2 (395
      * factory, 396 radar and power plant) counts the whole Bridgehead, and the placer searched

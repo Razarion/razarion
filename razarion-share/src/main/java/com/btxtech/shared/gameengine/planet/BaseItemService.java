@@ -35,6 +35,7 @@ import com.btxtech.shared.gameengine.datatypes.packets.SyncItemDeletedInfo;
 import com.btxtech.shared.gameengine.datatypes.packets.SyncPhysicalAreaInfo;
 import com.btxtech.shared.gameengine.datatypes.packets.TickInfo;
 import com.btxtech.shared.gameengine.planet.energy.EnergyService;
+import com.btxtech.shared.gameengine.planet.bot.BotCampSpawner;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.model.SyncItem;
 import com.btxtech.shared.gameengine.planet.model.SyncResourceItem;
@@ -1053,6 +1054,37 @@ public class BaseItemService {
             playerBaseInfos.add(playerBase.getPlayerBaseInfo());
         }
         return playerBaseInfos;
+    }
+
+    /**
+     * Each human base with at least one building: where its buildings stand on average, and when the
+     * base was created. Master only (needs the items of the bases). For BotCampSpawner, which moves a
+     * wiped camp towards the bases that came last.
+     */
+    public List<BotCampSpawner.BaseSpot> getHumanBuildingSpots() {
+        List<BotCampSpawner.BaseSpot> spots = new ArrayList<>();
+        synchronized (bases) {
+            for (PlayerBase playerBase : bases.values()) {
+                if (!playerBase.getCharacter().isHuman() || !(playerBase instanceof PlayerBaseFull)) {
+                    continue;
+                }
+                double x = 0;
+                double y = 0;
+                int count = 0;
+                for (SyncBaseItem item : ((PlayerBaseFull) playerBase).getItems()) {
+                    if (item.getAbstractSyncPhysical().canMove() || item.getAbstractSyncPhysical().getPosition() == null) {
+                        continue;
+                    }
+                    x += item.getAbstractSyncPhysical().getPosition().getX();
+                    y += item.getAbstractSyncPhysical().getPosition().getY();
+                    count++;
+                }
+                if (count > 0) {
+                    spots.add(new BotCampSpawner.BaseSpot(new DecimalPosition(x / count, y / count), playerBase.getCreatedMillis()));
+                }
+            }
+        }
+        return spots;
     }
 
     public List<PlayerBaseInfo> getBackupPlayerBaseInfos() {

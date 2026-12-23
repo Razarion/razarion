@@ -133,7 +133,34 @@ export class TipRegion {
     }
     return this.corners ? pointInPolygon(this.corners, from) : null;
   }
+
+  /**
+   * pointFor, but not where `crowded` says another player's base is: the nearest such point found by
+   * sliding `from` sideways, west and east in turn, up to {@link AWAY_REACH}; pointFor itself when
+   * none is free. For quest 486, the sail to the Phase 2 coast: everybody from the same part of the
+   * noob island landed on the same piece of coast, and the factory of the next quest opened beside
+   * the base already standing there (PROD playtest 2026-12-23, Comet-46: 41 m).
+   */
+  pointAwayFrom(from: Point | null, crowded: (point: Point) => boolean): Point | null {
+    const plain = this.pointFor(from);
+    if (!from || !plain || this.circle || !crowded(plain)) {
+      return plain;
+    }
+    for (let shift = AWAY_STEP; shift <= AWAY_REACH; shift += AWAY_STEP) {
+      for (const side of [-1, 1]) {
+        const point = this.pointFor({x: from.x + side * shift, y: from.y});
+        if (point && !crowded(point)) {
+          return point;
+        }
+      }
+    }
+    return plain;
+  }
 }
+
+/** pointAwayFrom: how far apart the tried points are, and how far to the side at most. */
+const AWAY_STEP = 20;
+const AWAY_REACH = 400;
 
 /**
  * A point inside the polygon, nearest to `from`, or in its widest part without one. Also where the

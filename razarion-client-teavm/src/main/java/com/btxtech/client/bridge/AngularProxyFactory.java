@@ -287,6 +287,10 @@ public class AngularProxyFactory {
         setMethodIntObj(proxy, "getTipItemStates", enemyItemTypeId ->
                 DtoConverter.convertTipItemStates(service.getTipItemStates(enemyItemTypeId)));
 
+        // getNearestForeignBuildingPosition(x, y): DecimalPosition | null
+        setMethod2DObj(proxy, "getNearestForeignBuildingPosition", (x, y) ->
+                DtoConverter.convertDecimalPosition(service.getNearestForeignBuildingPosition(x, y)));
+
         // getResources(): number
         setMethodRetObj(proxy, "getResources", () -> DtoConverter.toJsInt(service.getResources()));
 

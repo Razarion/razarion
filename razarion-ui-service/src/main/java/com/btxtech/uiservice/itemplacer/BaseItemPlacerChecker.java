@@ -125,6 +125,11 @@ public class BaseItemPlacerChecker {
         return baseItemUiService.hasForeignItemInRange(position, radius);
     }
 
+    /** Clear ground to the nearest item of another base, see BaseItemUiService#foreignItemGap. */
+    public double foreignItemGap(DecimalPosition position) {
+        return baseItemUiService.foreignItemGap(position);
+    }
+
     public Collection<DecimalPosition> setupAbsolutePositions(DecimalPosition position) {
         return DecimalPosition.add(relativeItemPositions, position);
     }

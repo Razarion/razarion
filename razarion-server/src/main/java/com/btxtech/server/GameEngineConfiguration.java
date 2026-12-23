@@ -132,9 +132,10 @@ public class GameEngineConfiguration {
     @Bean
     public BotCampSpawner botCampSpawner(jakarta.inject.Provider<BotService> botService,
                                          jakarta.inject.Provider<SyncItemContainerServiceImpl> syncItemContainerService,
+                                         jakarta.inject.Provider<BaseItemService> baseItemService,
                                          ItemTypeService itemTypeService,
                                          SimpleExecutorService simpleExecutorService) {
-        return new BotCampSpawner(botService::get, syncItemContainerService::get, itemTypeService, simpleExecutorService);
+        return new BotCampSpawner(botService::get, syncItemContainerService::get, baseItemService::get, itemTypeService, simpleExecutorService);
     }
 
     @Bean
