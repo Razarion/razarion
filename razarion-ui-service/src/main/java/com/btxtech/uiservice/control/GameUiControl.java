@@ -366,9 +366,7 @@ public class GameUiControl { // Equivalent worker class is PlanetService
             sceneConfigs.add(new SceneConfig().internalName("script: Multiplayer Planet viewfield default").viewFieldConfig(new ViewFieldConfig().toPosition(DecimalPosition.NULL)));
         }
         // User Spawn
-        BaseItemPlacerConfig baseItemPlacerConfig = new BaseItemPlacerConfig().suggestedPosition(position);
-        baseItemPlacerConfig.allowedArea(coldGameUiContext.getWarmGameUiContext().getSlavePlanetConfig().getStartRegion());
-        sceneConfigs.add(new SceneConfig().internalName("Multiplayer wait for base created").waitForBaseCreated(true).startPointPlacerConfig(baseItemPlacerConfig));
+        sceneConfigs.add(new SceneConfig().internalName("Multiplayer wait for base created").waitForBaseCreated(true).startPointPlacerConfig(startPointPlacerConfig().suggestedPosition(position)));
         sceneConfigs.add(new SceneConfig().internalName("script: Process Server Quests").processServerQuests(true));
         return sceneConfigs;
     }
@@ -442,13 +440,21 @@ public class GameUiControl { // Equivalent worker class is PlanetService
             }
             cockpitService.onEnergyChanged(0, 0);
             scenes = new ArrayList<>();
-            BaseItemPlacerConfig baseItemPlacerConfig = new BaseItemPlacerConfig().enemyFreeRadius(10.0);
-            baseItemPlacerConfig.allowedArea(coldGameUiContext.getWarmGameUiContext().getSlavePlanetConfig().getStartRegion());
-            scenes.add(new SceneConfig().internalName("Multiplayer wait for base created").waitForBaseCreated(true).startPointPlacerConfig(baseItemPlacerConfig));
+            scenes.add(new SceneConfig().internalName("Multiplayer wait for base created").waitForBaseCreated(true).startPointPlacerConfig(startPointPlacerConfig()));
             scenes.add(new SceneConfig().internalName("script: Process Server Quests").processServerQuests(true));
             nextSceneNumber = 0;
             runScene();
         }
+    }
+
+    /**
+     * The placer of the start base: the same for a new player and for one whose base is gone. The
+     * base lost one used to add an enemy free radius of 10 m, so its disc was 10 m wider than the
+     * one the player had seen at the start (user 2026-12-24, base given up by selling the builder).
+     * The server checks no such radius when it creates the base.
+     */
+    private BaseItemPlacerConfig startPointPlacerConfig() {
+        return new BaseItemPlacerConfig().allowedArea(coldGameUiContext.getWarmGameUiContext().getSlavePlanetConfig().getStartRegion());
     }
 
     public boolean isSellSuppressed() {

@@ -505,6 +505,9 @@ export class BaseItemPlacerPresenterImpl implements BaseItemPlacerPresenter {
     // The ghost goes away with the placer, and the construction site only appears once the engine
     // has created it - the rings bridge that gap on the green disc the player just confirmed.
     this.rendererService.showGroundCommandMarker(position.x, position.z, this.discRadius, 'build', position.y);
+    if (!this.buildPlacer) {
+      this.rendererService.startDeployBeam(position.x, position.z, position.y);
+    }
     baseItemPlacer.onPlace(position.x, position.z);
     if (!this.buildPlacer) {
       this.rendererService.startBasePlacedListener?.();

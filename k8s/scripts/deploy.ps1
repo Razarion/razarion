@@ -6,6 +6,16 @@
 # GWT-Version. Voraussetzung sind die Env-Variablen RAZARION_ADMIN_USER und
 # RAZARION_ADMIN_PASSWORD; fehlen sie, wird die Ankuendigung uebersprungen und der
 # Deploy laeuft trotzdem durch.
+#
+# -WhenEmpty: baut sofort, wartet vor dem Ausrollen aber, bis niemand mehr online ist (GET
+# /rest/presence, zweimal hintereinander count 0), und rollt dann ohne Ankuendigung aus - es ist
+# ja niemand da, den man warnen muesste. -MaxWaitHours begrenzt das Warten; danach bricht der
+# Deploy ab, ohne etwas auszurollen (das Image ist dann schon gepusht).
+
+param(
+    [switch]$WhenEmpty,
+    [double]$MaxWaitHours = 12
+)
 
 $ErrorActionPreference = "Stop"
 $ProjectRoot = (Get-Item $PSScriptRoot).Parent.Parent.FullName
@@ -77,6 +87,34 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "Image pushed successfully!" -ForegroundColor Green
 
+# 3b. Auf leeren Server warten. Vor Schritt 4: auch kubectl apply kann Pods neu starten.
+if ($WhenEmpty) {
+    Write-Host "`n[3b/6] Waiting until nobody is online (max $MaxWaitHours h)..." -ForegroundColor Yellow
+    $waitUntil = (Get-Date).AddHours($MaxWaitHours)
+    $emptyInARow = 0
+    $lastCount = -1
+    while ($emptyInARow -lt 2) {
+        if ((Get-Date) -gt $waitUntil) {
+            Write-Host "Nach $MaxWaitHours h noch immer Spieler online - Abbruch, nichts ausgerollt. Image $Sha ist gepusht." -ForegroundColor Red
+            exit 1
+        }
+        try {
+            $count = (Invoke-RestMethod -Uri "$ProdBaseUrl/rest/presence" -TimeoutSec 20).count
+        } catch {
+            # Keine Antwort ist kein leerer Server
+            $count = -1
+        }
+        if ($count -ne $lastCount) {
+            Write-Host "$(Get-Date -Format HH:mm:ss) online: $count" -ForegroundColor Gray
+            $lastCount = $count
+        }
+        if ($count -eq 0) { $emptyInARow++ } else { $emptyInARow = 0 }
+        if ($emptyInARow -lt 2) { Start-Sleep -Seconds 30 }
+    }
+    Write-Host "Nobody online - rolling out without announcement." -ForegroundColor Green
+    $RestartAnnounceSeconds = 0
+}
+
 # 4. Apply k8s manifests (BackendConfig, Service, Deployment etc.) so any
 #    YAML changes since the last deploy land in the cluster. `kubectl apply`
 #    is a no-op for unchanged manifests.
@@ -94,7 +132,9 @@ Write-Host "Manifests applied!" -ForegroundColor Green
 #     unangekuendigt, und der Client faengt das mit dem Reconnect-Overlay ab.
 Write-Host "`n[4b/6] Announcing server restart to players ($RestartAnnounceSeconds s)..." -ForegroundColor Yellow
 $announced = $false
-if (-not $env:RAZARION_ADMIN_USER -or -not $env:RAZARION_ADMIN_PASSWORD) {
+if ($RestartAnnounceSeconds -le 0) {
+    Write-Host "Nobody to warn - skipping announcement." -ForegroundColor Gray
+} elseif (-not $env:RAZARION_ADMIN_USER -or -not $env:RAZARION_ADMIN_PASSWORD) {
     Write-Host "RAZARION_ADMIN_USER / RAZARION_ADMIN_PASSWORD not set - skipping announcement." -ForegroundColor Yellow
 } else {
     try {
@@ -139,8 +179,13 @@ kubectl rollout status deployment/razarion-server --timeout=300s
 
 # 6. Invalidate CDN Cache
 Write-Host "`n[6/6] Invalidating CDN cache..." -ForegroundColor Yellow
-gcloud compute url-maps invalidate-cdn-cache k8s2-um-pgzfjs2a-default-razarion-ingress-asi570ev --path "/*" --async
-if ($LASTEXITCODE -ne 0) {
+# gcloud meldet auch den Erfolg auf stderr; mit ErrorActionPreference Stop brach der Schritt
+# daran ab, obwohl die Invalidierung lief. Darum hier Continue und nur den Exit-Code werten.
+$ErrorActionPreference = "Continue"
+gcloud compute url-maps invalidate-cdn-cache k8s2-um-pgzfjs2a-default-razarion-ingress-asi570ev --path "/*" --async 2>&1 | Out-Host
+$cdnExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($cdnExit -ne 0) {
     Write-Host "CDN cache invalidation failed (non-critical)" -ForegroundColor Yellow
 } else {
     Write-Host "CDN cache invalidation started!" -ForegroundColor Green

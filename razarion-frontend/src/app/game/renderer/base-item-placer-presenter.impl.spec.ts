@@ -104,6 +104,8 @@ describe('BaseItemPlacerPresenterImpl touch handling', () => {
       },
       showGroundCommandMarker: () => {
       },
+      startDeployBeam: () => {
+      },
       flyViewFieldCenter: (x: number, y: number) => {
         flights.push({x, y});
         return Promise.resolve();

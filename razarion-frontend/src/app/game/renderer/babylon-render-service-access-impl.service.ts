@@ -36,6 +36,7 @@ import {GroundPaths} from "./ground-paths";
 import {GroundZone} from "./ground-zone";
 import {prewarmPebbles} from "./bot-ground-gravel-material";
 import {ShadowGenerator} from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import {InputBlock} from "@babylonjs/core/Materials/Node/Blocks/Input/inputBlock";
 import {NodeMaterial} from "@babylonjs/core/Materials/Node/nodeMaterial";
 import {InternalTexture} from "@babylonjs/core/Materials/Textures/internalTexture";
 import {Color3} from "@babylonjs/core/Maths/math.color";
@@ -68,6 +69,7 @@ import {PolygonMeshBuilder} from "@babylonjs/core/Meshes/polygonMesh";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {Node} from "@babylonjs/core/node";
 import {ParticleSystemSet} from "@babylonjs/core/Particles/particleSystemSet";
+import {BabylonSpawnEffect} from "./babylon-spawn-effect";
 import {Scene} from "@babylonjs/core/scene";
 import {Nullable} from "@babylonjs/core/types";
 import {SimpleMaterial} from "@babylonjs/materials/simple/simpleMaterial";
@@ -150,7 +152,10 @@ interface PendingZoomAnchor {
   providedIn: 'root'
 })
 export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAccess {
-  private readonly SPAWN_PARTICLE_HEIGHT = 15;
+  private lastSpawn: { at: number, x: number, y: number } | null = null;
+  /** How long the own deploy's beam waits for the server's spawn to claim it. */
+  private static readonly DEPLOY_BEAM_WAIT_MS = 6000;
+  private deployBeam: { at: number, x: number, y: number } | null = null;
   /** See setupViewFieldDirection. 3 degrees: from 20 m up, the view field reaches about 380 m. */
   private static readonly VIEW_FIELD_MIN_DOWN_ANGLE = 3 * Math.PI / 180;
   /** How often a view field ray is cut with the ground height found at the previous cut. */
@@ -205,6 +210,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   private viewFieldListeners: ViewFieldListener[] = [];
   private viewField?: ViewField;
   private directionTrail?: GroundDirectionTrail;
+  private outOfViewPlane?: Mesh;
   private placeMarkerMesh?: Mesh;
   private placeMarkerMaterial?: NodeMaterial;
   /** Live acknowledgement pulses on attack/harvest targets. They remove themselves when done. */
@@ -753,6 +759,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     // impact don't render blank while Babylon compiles shaders / uploads textures on demand.
     BabylonLightning.preWarm(this.scene);
     BabylonImpact.preWarm(this.scene);
+    BabylonSpawnEffect.preWarm(this.scene);
     // A wreck keeps the spot of a dropped box clear (BabylonWreckage.boxPositions).
     BabylonWreckage.boxPositions = () => this.babylonBoxItems
       .map(box => box.getPosition())
@@ -1626,6 +1633,11 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     if (!this.uiSettingsService.tipsVisible) {
       markerConfig = null;
     }
+    if (!markerConfig) {
+      this.hideOutOfViewArrow();
+    } else {
+      this.showOutOfViewArrow(markerConfig, angle);
+    }
     if (!markerConfig || !target) {
       this.directionTrail?.dispose();
       this.outOfViewJump.hide();
@@ -1647,6 +1659,39 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       const center = this.arrowJumpFraming ? this.arrowJumpFraming(x, y) : {x, y};
       this.setViewFieldCenter(center.x, center.y);
     }, layout ? this.groundToCanvasCss(layout.end.x, layout.end.y) : null);
+  }
+
+  /**
+   * The arrow in the middle of the picture, on a plane in front of the camera, next to the chevrons.
+   * Dropped for the chevrons alone in b1de25d9f (22.12.2026), after which twice as many players left
+   * at quest 365, the first target out of view (10 -> 20 %): back until the trail alone does as well.
+   */
+  private showOutOfViewArrow(markerConfig: MarkerConfig, angle: number): void {
+    if (!markerConfig.outOfViewNodesMaterialId) {
+      console.warn("No outOfViewNodesMaterialId set");
+      return;
+    }
+    if (!this.outOfViewPlane) {
+      this.outOfViewPlane = MeshBuilder.CreatePlane("Out of view plane", {size: markerConfig.outOfViewSize}, this.scene);
+      this.outOfViewPlane.parent = this.camera;
+      this.outOfViewPlane.position.z = markerConfig.outOfViewDistanceFromCamera;
+      this.outOfViewPlane.rotation.x = this.camera.rotation.x;
+      this.outOfViewPlane.isPickable = false;
+      const nodeMaterial = <NodeMaterial>this.babylonModelService.getBabylonMaterial(markerConfig.outOfViewNodesMaterialId!);
+      nodeMaterial.ignoreAlpha = false; // Can not be saved in the NodeEditor
+      this.outOfViewPlane.material = nodeMaterial;
+    }
+    const angleBlock = <InputBlock>(<NodeMaterial>this.outOfViewPlane.material).getBlockByName("angle");
+    if (!angleBlock) {
+      console.warn(`No angle block found in outOfViewNodesMaterialId: ${markerConfig.outOfViewNodesMaterialId}`);
+    } else {
+      angleBlock.value = angle;
+    }
+  }
+
+  private hideOutOfViewArrow(): void {
+    this.outOfViewPlane?.dispose();
+    this.outOfViewPlane = undefined;
   }
 
   /** The chevrons from the view centre toward the target, inside the view field. */
@@ -2705,18 +2750,49 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     }
   }
 
-  startSpawn(particleSystemId: number | null, spawnAudioId: number | null, x: number, y: number, z: number): void {
-    if (particleSystemId != null) {
-      this.createParticleSystem(particleSystemId, null)?.then(particleSystemSet => {
-        particleSystemSet.emitterNode = new Vector3(x, z + this.SPAWN_PARTICLE_HEIGHT, y);
-        for (const sys of particleSystemSet.systems) {
-          if (sys.name === "Orb system" || sys.name === "Burst system") {
-            sys.emitter = new Vector3(x, z, y);
-          }
-        }
-        particleSystemSet.start();
+  /**
+   * The beam of the start base, sent off when the deploy button is pressed. Waiting for the
+   * server's spawn left the tap without an answer for a round trip (phone test 2026-12-24: "sobald
+   * der Deploy-Knopf gedrückt wird, sollte etwas da sein"). The spawn that follows is not shown
+   * again; if none follows (the server refused the spot) the beam goes out after MAX_HOLD_MS.
+   */
+  startDeployBeam(x: number, y: number, height: number): void {
+    this.deployBeam = {at: performance.now(), x, y};
+    this.playSpawnEffect(x, y, height);
+  }
 
-      });
+  private playSpawnEffect(x: number, y: number, height: number): void {
+    // The unit is there once an item that was not there before stands on the spot
+    const before = new Set(this.babylonBaseItems.map(item => item.getId()));
+    BabylonSpawnEffect.play(this.scene, new Vector3(x, height, y), () => this.babylonBaseItems.some(item => {
+      if (before.has(item.getId())) {
+        return false;
+      }
+      const position = item.getPosition();
+      return !!position && Math.abs(position.getX() - x) < 3 && Math.abs(position.getY() - y) < 3;
+    }), 0);
+  }
+
+  startSpawn(particleSystemId: number | null, spawnAudioId: number | null, x: number, y: number, z: number): void {
+    // One spawn arrived twice on the phone (two startSpawn calls in the same millisecond, phone
+    // test 2026-12-23) - the second one would only lay the same light over itself.
+    const now = performance.now();
+    if (this.lastSpawn && now - this.lastSpawn.at < 500
+      && Math.abs(this.lastSpawn.x - x) < 0.5 && Math.abs(this.lastSpawn.y - y) < 0.5) {
+      return;
+    }
+    this.lastSpawn = {at: now, x, y};
+    // The player's own deploy has its beam since the button was pressed (startDeployBeam)
+    const deployBeam = this.deployBeam;
+    const ownDeploy = !!deployBeam && now - deployBeam.at < BabylonRenderServiceAccessImpl.DEPLOY_BEAM_WAIT_MS
+      && Math.abs(deployBeam.x - x) < 8 && Math.abs(deployBeam.y - y) < 8;
+    if (ownDeploy) {
+      this.deployBeam = null;
+    }
+    if (particleSystemId != null && !ownDeploy) {
+      // The item type's particle system only says THAT a spawn is shown; how it looks is
+      // BabylonSpawnEffect, which replaced the node particle set "Spawn" (see there).
+      this.playSpawnEffect(x, y, z);
     }
     if (spawnAudioId != null && this.isNearPicture(x, y, z)) {
       // Spatial: the server broadcasts every spawn on the planet (bot respawns, other players), so
