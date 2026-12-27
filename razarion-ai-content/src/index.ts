@@ -250,7 +250,7 @@ server.tool(
 
 server.tool(
   "read_server_game_engine",
-  "Read the full server game engine config. Contains botConfigs, serverLevelQuestConfigs, resourceRegionConfigs, startRegionConfigs, boxRegionConfigs, and planetConfig.",
+  "Read the full server game engine config. Contains botConfigs, serverLevelQuestConfigs, resourceRegionConfigs, startRegionConfigs, boxRegionConfigs, and planetConfigId.",
   { id: z.number().describe("Server game engine config ID") },
   async ({ id }) => ok(await apiGet(`/rest/editor/server-game-engine/read/${id}`))
 );
@@ -258,8 +258,9 @@ server.tool(
 server.tool(
   "update_bot_configs",
   `Update ALL bot configs for a server game engine. Replaces the entire list.
-BotConfig fields: id, internalName, auxiliaryId, npc, actionDelay, realm (PlaceConfig), name, autoAttack, minInactiveMs, maxInactiveMs, minActiveMs, maxActiveMs, botEnragementStateConfigs (array of {name, botItems, enrageUpKills}).
-BotItemConfig fields: baseItemTypeId, count, createDirectly, noSpawn, place, spreadPlace (optional PlaceConfig; vehicles only - movable units get a one-time move to a random position within this region right after spawn/factory build; null for buildings or no spread), angle, moveRealmIfIdle, idleTtl, noRebuild, rePopTime.`,
+BotConfig fields: id, internalName, auxiliaryId, npc, actionDelay, realm (PlaceConfig), name, autoAttack, minInactiveMs, maxInactiveMs, minActiveMs, maxActiveMs, botEnragementStateConfigs (array of {name, botItems, enrageUpKills}), groundBoxEnabled, groundBoxHeight, groundBoxPositions, botGroundSlopeBoxes, noBoxDrop, type (null|OUTPOST|REGION), campRegion, campCount, campClearance, campMoveOn.
+REGION bots (type REGION): realm and item places are relative to the camp centre (0/0); campCount camps are spread over campRegion (PlaceConfig, map coordinates); campClearance = metres around a camp free of any item (null: only terrain and other camps count); campMoveOn = a wiped camp is set up anew at another spot. Null type = OUTPOST: realm and places in map coordinates.
+BotItemConfig fields: baseItemTypeId, count, createDirectly, noSpawn, placeNearCenter, place, spreadPlace (optional PlaceConfig; vehicles only - movable units get a one-time move to a random position within this region right after spawn/factory build; null for buildings or no spread), angle, moveRealmIfIdle, idleTtl, noRebuild, rePopTime.`,
   {
     serverGameEngineConfigId: z.number().describe("Server game engine config ID"),
     botConfigs: z.array(z.record(z.unknown())).describe("Array of BotConfig objects"),
@@ -275,8 +276,8 @@ server.tool(
   `Update ALL quest configs for a server game engine. Replaces the entire list.
 ServerLevelQuestConfig fields: id, internalName, minimalLevelId, questConfigs[].
 QuestConfig fields: id, internalName, xp, razarion, crystal, conditionConfig, tipConfig, switchable.
-switchable (boolean, default true): false = while the quest runs the player gets no quest list and cannot switch (guided quests up to leaving the beginners' island). Always send the value read back - a missing field turns a locked quest switchable again.
-ConditionConfig: conditionTrigger (SYNC_ITEM_KILLED|HARVEST|SYNC_ITEM_CREATED|BASE_KILLED|SYNC_ITEM_POSITION|BOX_PICKED|INVENTORY_ITEM_PLACED|UNLOCKED|SELL), comparisonConfig.
+switchable (boolean, default true): false = while the quest runs the player gets no quest list and cannot switch (guided quests up to leaving the noob band). Always send the value read back - a missing field turns a locked quest switchable again.
+ConditionConfig: conditionTrigger (SYNC_ITEM_KILLED|HARVEST|SYNC_ITEM_CREATED|BASE_KILLED|SYNC_ITEM_POSITION|SYNC_ITEM_LOADED|LOADED_CONTAINER_POSITION|BOX_PICKED|INVENTORY_ITEM_PLACED|UNLOCKED|SELL|REGION_CLEARED), comparisonConfig.
 ComparisonConfig: count, typeCount, includeExisting, timeSeconds, placeConfig, startRegionId, botIds[].`,
   {
     serverGameEngineConfigId: z.number().describe("Server game engine config ID"),
@@ -305,7 +306,7 @@ ResourceRegionConfig fields: id, internalName, count, minDistanceToItems, resour
 server.tool(
   "update_start_regions",
   `Update ALL start region configs for a server game engine. Replaces the entire list.
-StartRegionConfig fields: id, internalName, minimalLevelId, region (PlaceConfig), noBaseViewPosition, findFreePosition, positionRadius, positionMaxItems, spawnPositions (DecimalPosition[] in fill order; empty = old hardcoded Noob Island path). Id-preserving: send existing ids back.`,
+StartRegionConfig fields: id, internalName, minimalLevelId, region (PlaceConfig), noBaseViewPosition, findFreePosition, positionRadius, positionMaxItems, spawnPositions (DecimalPosition[] in fill order; empty = the hardcoded L-shaped path of the old noob island). Id-preserving: send existing ids back.`,
   {
     serverGameEngineConfigId: z.number().describe("Server game engine config ID"),
     startRegions: z.array(z.record(z.unknown())).describe("Array of StartRegionConfig objects"),
@@ -880,26 +881,40 @@ function regionLegend(feats: RegionFeature[], withChar: boolean): string {
 const REGION_LAYER_ENUM = z.enum(["resource", "start", "box", "bot", "quest"]);
 const DEFAULT_REGION_LAYERS = ["resource", "start", "box", "bot"];
 
-// Static phase boundaries for planet 117 in game coords (origin bottom-left, Y up), from docs/game-design/progression.md §1.
-// Phase logic: inside P1 polygon -> P1; else X<2000 & Y<2000 -> P2; else X>=2000 & Y<2500 -> P3; else P4.
+// Phase boundaries for planet 117 in game coords (origin bottom-left, Y up), as on PROD (read 2026-12-24),
+// see docs/game-design/progression.md §2. Phases 1 and 2 are the start regions of server game engine 3:
+// Phase 1 = start region 121 (the noob band), Phase 2 = the union of start regions 122, 134 and 135.
+// Phases 3 and 4 are design only (not built); the Phase 3 design rectangle starts at x 2000 and so
+// overlaps the live Phase 2 region 3 (x 1260-2200).
 const PHASE_BOUNDARIES: Array<{ name: string; color: [number, number, number]; poly: Array<[number, number]> }> = [
-  { name: "Phase 1 (Noob Island)", color: [255, 70, 70], poly: [[0, 0], [810, 0], [804, 162], [630, 350], [402, 589], [117, 740], [0, 756]] },
-  { name: "Phase 2 (Frontier)", color: [255, 235, 59], poly: [[0, 0], [2000, 0], [2000, 2000], [0, 2000]] },
-  { name: "Phase 3 (Siege)", color: [80, 220, 255], poly: [[2000, 0], [5120, 0], [5120, 2500], [2000, 2500]] },
-  { name: "Phase 4 (Warzone)", color: [255, 120, 255], poly: [[0, 2000], [2000, 2000], [2000, 2500], [5120, 2500], [5120, 5120], [0, 5120]] },
+  { name: "Phase 1 (Noob Band, start region 121, L1–L9)", color: [255, 70, 70], poly: [[0, 0], [1260, 0], [1260, 200], [0, 200]] },
+  { name: "Phase 2 (Frontier, start regions 122/134/135, L10–L21)", color: [255, 235, 59], poly: [[0, 300], [1260, 300], [1260, 0], [2200, 0], [2200, 2100], [0, 2100]] },
+  { name: "Phase 3 (Siege, design only)", color: [80, 220, 255], poly: [[2000, 0], [5120, 0], [5120, 2500], [2000, 2500]] },
+  { name: "Phase 4 (Warzone, design only)", color: [255, 120, 255], poly: [[0, 2100], [2000, 2100], [2000, 2500], [5120, 2500], [5120, 5120], [0, 5120]] },
 ];
 
-// Phase 2 sub-regions, from docs/game-design/progression.md §4.1.
-// Phase 2 is divided into 4 progression sub-regions, built out over time. Only Sub-region 1 is defined now;
-// 2-4 are future content (L14+), added later as simple AABBs in the remaining Phase-2 area.
-// Sub-region 1 ("Bridgehead", L10-L13) is the arrival zone: the player always crosses from Phase 1 (Noob Island)
-// into it. Outer rect X 0-850 / Y 0-1150 minus the Noob Island polygon => non-AABB (wraps the island N + E).
+// Phase 2 sub-regions, as on PROD (read 2026-12-24), see docs/game-design/progression.md §4.1.
+// Each is a start region of its own with a minimal level; the polygons are the start region polygons.
+// Region 2 leaves out an ellipse over the island (centre (630, 1550), 405 x 230 m, y 1320-1780); the south half
+// of the lake (y ~920-1320) is not cut out, below y 1150 it lies in region 1.
 const P2_SUBREGIONS: Array<{ name: string; levels: string; color: [number, number, number]; poly: Array<[number, number]> }> = [
   {
-    name: "Sub-region 1 — Bridgehead (L10–L13)", levels: "10-13", color: [120, 220, 90],
-    poly: [[810, 0], [850, 0], [850, 1150], [0, 1150], [0, 756], [117, 740], [402, 589], [630, 350], [804, 162]],
+    name: "Region 1 — Bridgehead (start region 122, from L9; L10–L13)", levels: "10-13", color: [120, 220, 90],
+    poly: [[0, 300], [1260, 300], [1260, 1150], [0, 1150]],
   },
-  // Sub-regions 2-4 (L14+): TBD — simple AABBs in the remaining Phase-2 area (x 850-2000 ∪ y 1150-2000).
+  {
+    name: "Region 2 — Lake (start region 134, from L14; L14–L16)", levels: "14-16", color: [70, 160, 255],
+    poly: [[0, 1150], [1260, 1150], [1260, 2100], [0, 2100], [0, 1550], [225, 1550], [228, 1580], [239, 1610], [256, 1638], [279, 1665],
+      [309, 1690], [344, 1713], [383, 1732], [427, 1749], [475, 1762], [525, 1772], [577, 1778], [630, 1780], [683, 1778], [735, 1772],
+      [785, 1762], [832, 1749], [877, 1732], [916, 1713], [951, 1690], [981, 1665], [1004, 1638], [1021, 1610], [1032, 1580], [1035, 1550],
+      [1032, 1520], [1021, 1490], [1004, 1462], [981, 1435], [951, 1410], [916, 1387], [877, 1368], [833, 1351], [785, 1338], [735, 1328],
+      [683, 1322], [630, 1320], [577, 1322], [525, 1328], [475, 1338], [427, 1351], [383, 1368], [344, 1387], [309, 1410], [279, 1435],
+      [256, 1462], [239, 1490], [228, 1520], [225, 1550], [0, 1550]],
+  },
+  {
+    name: "Region 3 — East (start region 135, from L17; L17–L21)", levels: "17-21", color: [200, 90, 255],
+    poly: [[1260, 0], [2200, 0], [2200, 2100], [1260, 2100]],
+  },
 ];
 
 // Bresenham line into an RGB buffer, with square thickness.
@@ -977,8 +992,8 @@ server.tool(
     width: z.number().optional().describe("Output image width in pixels (default 700, max 1200)"),
     layers: z.array(REGION_LAYER_ENUM).optional().describe("Layers to include (default: resource, start, box, bot)"),
     bounds: z.object({ x1: z.number(), y1: z.number(), x2: z.number(), y2: z.number() }).optional().describe("Game-coordinate bounds; default auto-fit to all features"),
-    phases: z.boolean().optional().describe("Overlay the four phase boundaries (P1 polygon, P2/P3/P4 zones) as coloured outlines. Default false."),
-    subregions: z.boolean().optional().describe("Overlay the Phase 2 sub-regions (currently only Sub-region 1 'Bridgehead' L10–L13) as coloured outlines. Default false."),
+    phases: z.boolean().optional().describe("Overlay the four phase boundaries (P1 noob band, P2 = start regions 122/134/135, P3/P4 design zones) as coloured outlines. Default false."),
+    subregions: z.boolean().optional().describe("Overlay the three Phase 2 sub-regions (start regions 122 L10–L13, 134 L14–L16, 135 L17–L21) as coloured outlines. Default false."),
     terrain: z.boolean().optional().describe("Render the terrain (water/land/mountain colours) as the background, with region fills blended on top. Lets you see where land actually is. Default false (neutral dark background). planetId 117 is assumed (the only planet)."),
     outputPath: z.string().optional().describe("Absolute file path to write the PNG to. Defaults to <os-temp>/razarion-region-map-<id>.png. The MCP server runs locally, so this lands on your machine — open it with Invoke-Item."),
   },
@@ -1102,7 +1117,7 @@ async function apiPostBinary(path: string, data: Uint8Array): Promise<void> {
 server.tool(
   "upload_heightmap",
   `Upload a complete heightmap for a planet. The heightmap is provided as a flat JSON array of uint16 values (0-65535).
-Height conversion: height_meters = uint16 * 0.1 - 200. So uint16=2000 → 0m (water level), uint16=2005 → 0.5m (default land).
+Height conversion: height_meters = uint16 * 0.01 - 200 (TerrainUtil.HEIGHT_PRECISION, HEIGHT_MIN). So uint16=20000 → 0m (water level), uint16=20050 → 0.5m.
 Array layout: tile-by-tile in row-major order (tileY * tileXCount + tileX), within each tile node-by-node (localY * 160 + localX).
 Tile size: 160x160 nodes. For a 5120x5120m planet: 32x32 tiles, 26,214,400 total values.
 WARNING: This replaces the ENTIRE heightmap. Use terrain_minimap first to verify the current state.`,
@@ -1129,7 +1144,7 @@ server.tool(
   "modify_heightmap_region",
   `Modify a rectangular region of the heightmap. Downloads the current heightmap, applies changes to the specified region, and uploads the result.
 Supports operations: "set" (absolute height), "add" (add to current), "max" (take maximum), "min" (take minimum).
-Height is in METERS. Conversion: uint16 = (height_meters + 200) / 0.1. Water level = 0m, default land = 0.5m.
+Height is in METERS. Conversion: uint16 = (height_meters + 200) / 0.01 (TerrainUtil.HEIGHT_PRECISION, HEIGHT_MIN). Water level = 0m; "add" adds the given metres to the current height.
 Coordinate system: (0,0) = bottom-left, X increases right, Y increases up. Each node = 1 meter.`,
   {
     planetId: z.number().describe("Planet config ID"),
@@ -1159,7 +1174,7 @@ Coordinate system: (0,0) = bottom-left, X increases right, Y increases up. Each 
     if (!terrainShape.nativeTerrainShapeTiles) throw new Error("No terrain shape");
     const tileXCount = terrainShape.nativeTerrainShapeTiles.length;
 
-    const hu16 = Math.max(0, Math.min(65535, Math.round((height + 200) / 0.1)));
+    const hu16 = Math.max(0, Math.min(65535, Math.round((height - HEIGHT_MIN) / HEIGHT_PRECISION)));
     const nx1 = Math.max(0, Math.floor(x1));
     const ny1 = Math.max(0, Math.floor(y1));
     const nx2 = Math.min(Math.ceil(x2), tileXCount * NODE_X_COUNT - 1);
@@ -1176,7 +1191,7 @@ Coordinate system: (0,0) = bottom-left, X increases right, Y increases up. Each 
         if (idx >= hmLen) continue;
 
         if (op === "set") hmap[idx] = hu16;
-        else if (op === "add") hmap[idx] = Math.max(0, Math.min(65535, hmap[idx] + hu16 - 2000));
+        else if (op === "add") hmap[idx] = Math.max(0, Math.min(65535, hmap[idx] + Math.round(height / HEIGHT_PRECISION)));
         else if (op === "max") hmap[idx] = Math.max(hmap[idx], hu16);
         else if (op === "min") hmap[idx] = Math.min(hmap[idx], hu16);
         modified++;
@@ -1203,7 +1218,7 @@ Coordinate system: (0,0) = bottom-left, X increases right, Y increases up. Each 
 
 server.prompt(
   "generate_phase2_terrain",
-  `Generate Phase 2 ("Semi-Noob Frontier") terrain for a Razarion planet. Provides complete design specifications, terrain feature parameters, and a step-by-step generation procedure.`,
+  `Phase 2 ("Semi-Noob Frontier") terrain of a Razarion planet as it is on PROD: regions, lakes, island, ridges and hills, the heightmap format, and how to change it without breaking the live map.`,
   { planetId: z.string().describe("Planet config ID (e.g. '117')") },
   async ({ planetId }) => ({
     messages: [
@@ -1211,113 +1226,71 @@ server.prompt(
         role: "user" as const,
         content: {
           type: "text" as const,
-          text: `# Generate Phase 2 Terrain for Planet ${planetId}
+          text: `# Phase 2 Terrain of Planet ${planetId}
 
-## 1. Phase 2 Overview
+Phase 2 ("Semi-Noob Frontier") is **built and live**. This prompt describes the terrain as it is on PROD
+(planet 117, read 2026-12-24) and how to change it. It does not generate Phase 2 from scratch: the first
+generator of February 2026 (ring hill, border ridges along x/y 2000, ponds) has been replaced by
+hand-made terrain since; regenerating it would wipe the live map.
 
-Phase 2 ("Semi-Noob Frontier") is the second map phase in Razarion.
-- **Region:** X: 0–2000, Y: 0–2000 (minus Phase 1 at X: 0–820, Y: 0–800)
-- **Area:** ~3.34 km² wrapping around Phase 1 on top and right
-- **Theme:** Exploration & unlock — players find Crystal boxes guarded by defensive bot outposts
-- **Terrain character:** More varied than Phase 1 — chokepoints, elevated areas, open plains, border ridges
+## 1. Where Phase 2 is
 
-## 2. Terrain Features to Generate
+Game coords, origin bottom-left, Y up, 1 node = 1 m. Phase 2 = start regions 122, 134 and 135 of server game
+engine 3 (see docs/game-design/progression.md §2/§4.1, \`region_map_image(phases: true, subregions: true)\`):
 
-### 2.1 Rolling Base Terrain (entire Phase 2)
-- Multi-octave sine noise for gentle undulation
-- Height range: 0.3–3.5m (always above water level 0m)
-- Algorithm:
-  \`\`\`
-  noise(x,y,seed) = sin(x*0.0131+seed+1.7)*cos(y*0.0173+seed*1.3)*0.5
-                   + sin(x*0.0293+y*0.0311+seed*2.1)*0.25
-                   + cos(x*0.0531-y*0.0471+seed*3.7)*0.125
-                   + sin(x*0.0971+y*0.0893+seed*5.3)*0.0625
-  base_height = max(0.3, 1.5 + noise(x,y,42)*1.2 + noise(x,y,123)*0.6 + fineNoise(x,y,77)*0.2)
-  \`\`\`
+| Region | Start region | Opens at | Levels | Area |
+|--------|--------------|----------|--------|------|
+| 1 Bridgehead | 122 | L9 | L10–L13 | x 0–1260, y 300–1150 (wrong: reaches into the lake, see progression.md §4.1) |
+| 2 Lake | 134 | L14 | L14–L16 | x 0–1260, y 1150–2100 minus an ellipse over the island (centre (630, 1550), 405 × 230 m) (wrong: the ellipse no longer fits the lake moved on 15.12., see progression.md §4.1) |
+| 3 East | 135 | L17 | L17–L21 | x 1260–2200, y 0–2100 |
 
-### 2.2 Ring Hill Formation
-- **Center:** (1350, 1650) — matches design doc range X: 900–1800, Y: 1200–2100
-- **Inner radius:** 200m, **Outer radius:** 420m
-- **Peak height:** ~22m with ±6m noise variation
-- **Profile:** Smooth bell curve across ring wall width
-- **4 Gaps (passes):** East (0°, width 0.38 rad), NNE (99°, 0.30), West (180°, 0.35), SSW (-72°, 0.28)
-- **Interior plateau:** 3–5m elevated, suitable for base building
-- Gaps create natural chokepoints where bot outposts can guard
+**Phase 1** (start region 121) is the noob band x 0–1260, y 0–200 (land up to y ≈ 170). **Do not change it**
+when working on Phase 2. Between the band and region 1 lies a water strait, y ≈ 175–295, crossed by Transporter.
 
-### 2.3 Eastern Border Ridge (Phase 2 → Phase 3)
-- **Position:** X: 1870–2070, ridge peak at X≈1960
-- **Height:** 16m base + ±4m noise
-- **3 Passes at:** Y≈400, Y≈1150, Y≈1750 (pass width: 90m with smoothstep)
-- Separates Phase 2 from Phase 3 territory
+## 2. Terrain features on PROD (from the PROD heightmap, 4 m sampling)
 
-### 2.4 Northern Border Ridge (Phase 2 → Phase 4)
-- **Position:** Y: 1870–2070, ridge peak at Y≈1960
-- **Height:** 14m base + ±4m noise
-- **3 Passes at:** X≈450, X≈1050, X≈1650 (pass width: 90m)
-- Separates Phase 2 from Phase 4 territory
+- **Strait and sea:** one water body from the strait (y ≈ 175–295) east into a sea that covers region 3 south of
+  y ≈ 950 (x 1260–2200), depth to ~14 m.
+- **Big lake (region 1/2):** x ≈ 110–1150, y ≈ 910–1800, depth to ~9 m, with **the island** in it: land
+  x ≈ 230–1000, y ≈ 1260–1585, up to ~42 m. Region 2's start region leaves out only the island ellipse (y 1320–1780), the lake's south half (y ≈ 920–1320) lies in start regions 122/134; the L15 quests ferry a
+  Badger to the island, resource region 302 is a ring on it.
+- **Region 3 lake:** x ≈ 1140–2020, y ≈ 1360–2020, depth to ~14 m.
+- **East ridge:** x ≈ 2020–2200 along y ≈ 260–2100, up to ~52 m — the wall towards the Phase 3 design area.
+- **Hills:** x ≈ 880–1170, y ≈ 810–1020 (to ~34 m, region 1); a mountain at x 0–160, y ≈ 940–1130 (to ~56 m);
+  smaller ones at (1275, 985), (1565, 1290), (1160, 1240).
+- **Pond:** x ≈ 690–775, y ≈ 490–575 next to the west L10 Spire (region 1).
+- Water share over x 0–2200, y 0–2100: ~32 %. Land per region: region 1 85 %, region 2 75 %, region 3 57 %.
 
-### 2.5 Scattered Hills (tactical cover)
-| Center X | Center Y | Radius | Height |
-|----------|----------|--------|--------|
-| 550      | 1100     | 85m    | 9m     |
-| 1700     | 400      | 65m    | 7m     |
-| 280      | 1550     | 75m    | 11m    |
-| 1100     | 500      | 95m    | 8m     |
-| 1680     | 1050     | 55m    | 6m     |
-| 850      | 350      | 70m    | 7m     |
-| 400      | 900      | 60m    | 5m     |
-
-### 2.6 Ponds (water features)
-| Center X | Center Y | Radius | Depth  |
-|----------|----------|--------|--------|
-| 1300     | 1680     | 30m    | -3.0m  | (inside ring)
-| 1400     | 1600     | 22m    | -2.0m  | (inside ring)
-| 750      | 1250     | 35m    | -2.5m  | (west of ring)
-
-### 2.7 Phase 1 Transition Zone
-- **Preserve:** All nodes at X<810, Y<790 (Phase 1 core)
-- **Blend zone:** 60m wide at Phase 1 boundary using smoothstep
-- **Edge fade:** Beyond X=2000 or Y=2000, fade to existing terrain over 100m
+Bots, resource and box regions sit on this terrain (progression.md §4.1). Raising or flooding ground under a
+bot realm, a camp region, a resource or box region or a start region breaks them: check with
+\`region_map_image\` before and after.
 
 ## 3. Technical Reference
 
 ### Heightmap Format
 - uint16 values, Little-Endian, GZIP-compressed
-- Conversion: \`height_m = uint16 * 0.1 - 200\`, \`uint16 = (height_m + 200) / 0.1\`
-- Key values: 0m (water) = uint16 2000, 0.5m (default) = uint16 2005
-- Tile layout: 160×160 nodes per tile, row-major order (tileY * tileXCount + tileX)
+- Conversion (TerrainUtil): \`height_m = uint16 * 0.01 - 200\`, \`uint16 = (height_m + 200) / 0.01\`
+- Key values: 0 m (water level) = uint16 20000, 0.5 m = uint16 20050
+- Tile layout: 160×160 nodes per tile, tiles row-major (tileY * tileXCount + tileX), inside a tile localY * 160 + localX;
+  planet 117: 32 × 32 tiles
 
 ### REST Endpoints
 - Download: \`GET /rest/terrainHeightMap/{planetId}\` (GZIP binary, public)
 - Upload: \`POST /rest/editor/planeteditor/updateCompressedHeightMap/{planetId}\` (GZIP binary, requires JWT)
 - Auth: \`POST /rest/user/auth\` with HTTP Basic → returns JWT token
 
-## 4. Procedure
+## 4. Procedure for a change
 
-1. Use \`terrain_minimap\` tool to view current terrain state for planet ${planetId}
-2. Write a Node.js script that:
-   a. Authenticates via \`POST /rest/user/auth\` (Basic auth admin@admin.com:1234 → JWT)
-   b. Downloads heightmap via \`GET /rest/terrainHeightMap/${planetId}\`
-   c. Decompresses GZIP, parses uint16 Little-Endian array
-   d. Iterates Phase 2 nodes (X: 0–2100, Y: 0–2100, skipping Phase 1 core)
-   e. Computes height = sum of all feature generators (base + ring + ridges + hills + ponds)
-   f. Applies Phase 1 transition blending
-   g. Packs back to uint16 LE, GZIP compresses
-   h. Uploads via \`POST /rest/editor/planeteditor/updateCompressedHeightMap/${planetId}\` with Bearer JWT
-3. Run the script
-4. Verify with \`terrain_minimap_image\` tool
-5. Apply changes with \`restart_planet_warm\` tool
+1. Look at the current state: \`terrain_minimap\` / \`terrain_minimap_image\` for planet ${planetId}, and
+   \`region_map_image(serverGameEngineConfigId: 3, phases: true, subregions: true)\`.
+2. Small rectangular changes: \`modify_heightmap_region\` (set / add / max / min in metres).
+   Larger changes: a Node.js script (examples in razarion-ai-content/scripts, e.g. l15-lake-cliff.mjs,
+   west-spire-pond.mjs) that downloads the heightmap, changes only the nodes of the area it is about, blends
+   the edge into the existing terrain, and uploads the result.
+3. Work locally first (RAZARION_BASE_URL of the local server); the PROD heightmap is changed only on request.
+4. Verify with \`terrain_minimap_image\` and \`region_map_image\`.
+5. Apply with \`restart_planet_warm\`.`,
 
-## 5. Expected Result
-
-The Phase 2 terrain should show:
-- A distinct ring-shaped hill formation in the center-west with 4 passable gaps
-- Brown/elevated border ridges along X≈2000 and Y≈2000 with passable gaps
-- Gently rolling green terrain throughout (no flat areas)
-- A few scattered hills providing tactical variety
-- 3 small ponds (2 inside ring, 1 outside)
-- Smooth transitions to Phase 1 (preserved) and to flat Phase 3/4 areas
-- Water coverage ~1.4%, height range roughly -10m to 30m`,
         },
       },
     ],

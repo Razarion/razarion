@@ -10,7 +10,7 @@ This document defines the game flow, progression, and content design for Razario
 
 **Core Loop:** Harvest resources → Build base → Deploy units → Complete quests → Fight bots/players → Level up → Unlock new units/buildings → Repeat
 
-**Player Goal:** Build and expand a base on a shared persistent planet, progress through four distinct map phases — from a safe beginner island to competitive alliance warfare.
+**Player Goal:** Build and expand a base on a shared persistent planet, progress through four distinct map phases — from a safe beginner band to competitive alliance warfare.
 
 **Session Length:** Designed for short sessions (10-20 min), with long-term progression across sessions.
 
@@ -20,112 +20,83 @@ This document defines the game flow, progression, and content design for Razario
 
 The planet is divided into **four geographic phases**. Each phase has its own gameplay identity, bot behavior, unlock mechanics, and difficulty. Players progress from Phase 1 to Phase 4 by leveling up. The phases are physically separated areas on the map.
 
-All four phases over the live planet minimap (5120 × 5120 m, origin bottom-left, Y up) — **Phase 1** as the terrain-derived polygon (corners in "Phase 1 boundary" below), **Phase 2–4** as their rectangle / L-shape regions:
+> **Live state (PROD, read 2026-12-24, server game engine 3, planet 117).** Phase 1 and Phase 2 are built; Phase 3 and Phase 4 exist only as design (§5, §6). The phases on PROD are the **start regions** of the server game engine — there is no separate phase polygon in the config.
 
-![All four phases over the live planet minimap](assets/phase1-boundary.svg)
+All phases over the PROD planet minimap (planet 117, 5120 × 5120 m, origin bottom-left, Y up) — Phase 1 and the three Phase 2 regions as they are configured on PROD, Phase 3 and 4 dashed (design only):
 
-*(If the SVG doesn't render inline, open [`assets/phase1-boundary.svg`](assets/phase1-boundary.svg) directly — it embeds the minimap + the phase regions.)*
+![All phases over the PROD planet minimap](assets/phases.svg)
+
+*(If the SVG doesn't render inline, open [`assets/phases.svg`](assets/phases.svg) directly — it embeds the minimap + the regions. R1–R3 are the start region polygons as they are in the PROD DB. **Known error:** start regions 122/134 do not fit the big lake, see §4.1. The bare minimap: [`assets/planet117-minimap.png`](assets/planet117-minimap.png), from `GET /rest/image/minimap/117`, 1000×1000 px → **5.12 m/px**.)*
 
 ### Phase Coordinates
 
-> **Phase 1 today (2026-12-02): the noob band.** Since the band rework (Oct/Nov 2026) Phase 1 is start region **121 "Phase 1"**, x 0–1260, y 0–200: four identical 315 m cells side by side, land up to ~y 160, water north of it — see [`phase-1-plan.md`](phase-1-plan.md) §6. The 7-corner terrain polygon below describes the island of June 2026 and is kept for the history of the phase boundaries; it is not re-verified against the current terrain.
+| Phase | PROD region (game coords, origin bottom-left, Y up) | Levels | Status |
+|-------|------------------------------------------------------|--------|--------|
+| 1 — Noob Band | start region **121 "Phase 1"**: x 0–1260, y 0–200 (land up to y ≈ 170, water north of it) | L1–L9 | live |
+| 2 — Semi-Noob Frontier | start regions **122**, **134**, **135** (§4.1): x 0–2200, y 300–2100 | L10–L21 | live |
+| 3 — The Siege | x 2000–5120, y < 2500 | design L18–L24 | design only |
+| 4 — Alliance Warzone | the rest of the planet (the L-shape north of Phase 2/3) | design L25+ | design only |
 
-| Phase | Region (game coords, origin bottom-left, Y up) | Area |
-|-------|------------------------------------------------|------|
-| 1 — Noob Island | **terrain polygon**, 7 corners (see "Phase 1 boundary" below) | ~0.43 km² |
-| 2 — Semi-Noob Frontier | X, Y < 2000, **minus** Phase 1 | ~3.6 km² |
-| 3 — The Siege | X 2000–5120, Y < 2500 | 7.80 km² |
-| 4 — Alliance Warzone | the remaining **L-shape** (everything above P2/P3) | ~14.4 km² |
-
-**Phase boundary logic** (evaluated in order):
-1. Inside the **Phase-1 terrain polygon** (corners below) → **Phase 1**
-2. X < 2000 and Y < 2000 → **Phase 2**
-3. X ≥ 2000 and Y < 2500 → **Phase 3**
-4. Everything else → **Phase 4**
-
-### Phase-1 boundary from the live minimap (terrain-derived)
-
-Read from the live planet minimap (`PlanetEntity.miniMapImage`, planet 117, served at `GET /rest/image/minimap/117`). Saved here: [`assets/planet1-minimap.png`](assets/planet1-minimap.png) — 1000×1000 px over the 5120 m planet → **5.12 m/px**. The actual Phase-1 zone is walled in by terrain, not a clean rectangle:
-
-- **North:** the mountain massif (x ≈ 0–520, south edge y ≈ 790–840) walls Phase 1 off.
-- **East:** the Phase-1 lake's far shore — ~810 m at the bottom (y≈0), narrowing to a **waist ~630 m at y≈350**, then curving back in toward the mountain. (June 2026: the naval bot RazCore Platform sat in this lake at ~(402, 282); today there is one Platform per cell of the band, phase-1-plan §4.3.)
-- **West / South:** the planet edges (x = 0, y = 0).
-
-**Terrain-derived Phase-1 boundary (game coords, origin bottom-left, Y up):**
-
-| # | X | Y |
-|---|-----|-----|
-| 1 | 0 | 0 |
-| 2 | 810 | 0 |
-| 3 | 804 | 162 |
-| 4 | 630 | 350 |
-| 5 | 402 | 589 |
-| 6 | 117 | 740 |
-| 7 | 0 | 756 |
-
-The boundary is drawn over the minimap in the map at the top of this section (the yellow **P1** polygon). The **NE corner is cut off** vs. a square — the `(820, 800)` corner is not Phase-1 land but Phase-2 water across the lake; that square corner was the *"spike of Phase 1 reaching into Phase 2"*, removed by following the lake + mountain.
-
-> Derived by sampling the minimap at 5.12 m/px; coordinates are approximate (±~15 m). This is **documentation only** — the server start regions (121/122) are not changed.
+- **Phase 1** is a band of four identical 315 m cells side by side, each with its own resource region (295–298), Extractor and Garrison camps (bots 1664–1671) and a water bot (Water 1–4, bots 1601/1652/1654/1659, in the water at y 206–252) — see [`phase-1-plan.md`](phase-1-plan.md) §6. Before the band rework (Oct/Nov 2026) Phase 1 was an island bounded by a 7-corner terrain polygon (x ≤ 810, y ≤ 756); that island no longer exists.
+- **Between Phase 1 and Phase 2** lies a water strait (y ≈ 175–295), the only way across is by Transporter (§2 "Phase Transition").
+- **Phase 2** has grown past the design rectangle (x, y < 2000): region 3 and the region-2+3 box region reach x 2200, region 2 and 3 reach y 2100. East of x ≈ 2020 a ridge (up to ~50 m high) runs along the whole of Phase 2. **The Phase 3 design boundary (x 2000) overlaps the live Phase 2 region 3** — to be moved when Phase 3 is built.
 
 ### Phase Transition
 
 Players transition between phases by reaching a required level. The transition is **not automatic** — the player must actively choose to leave.
 
-**Phase 1 → Phase 2:** at **Level 8** the player unlocks the **Transporter** to ferry a Builder across the water to the Phase 2 region; at **Level 9** a sequence of quests sells the old base and repositions the economy into Phase 2 (starting capital + frees the island for new players) — a clean "leaving home" moment. Mechanics live in [`phase-1-plan.md`](phase-1-plan.md) §5.
+**Phase 1 → Phase 2:** at **Level 8** the player loads a Builder into a **Transporter**, sails to the coast and unloads it (quests 485 "Load the Builder", 486 "Sail to the coast", 392 "Unload the Builder"); at **Level 9** the quests clear the noob band and rebuild the economy in Phase 2 (488 "Clear the Noob Island", 489 "Build a Harvester", 490 "Harvest on Phase 2") — a clean "leaving home" moment. Start region 122 (Phase 2 region 1) is open from **L9**. Mechanics live in [`phase-1-plan.md`](phase-1-plan.md) §5.
 
-**Later transitions** (Phase 2→3, 3→4): Mechanism TBD (may also use Transporters or other gating mechanics).
+**Inside Phase 2** the player moves on region by region: start region 134 (region 2) opens at **L14**, start region 135 (region 3) at **L17**. In L15 a Badger is ferried to the island in the region-2 lake (quests 498 "Load the Badger", 499 "Sail to the island", 500 "Land on the island").
+
+**Later transitions** (Phase 2→3, 3→4): not built; mechanism TBD.
 
 | Phase | Levels | Theme | Bot Behavior |
 |-------|--------|-------|-------------|
-| 1 - Noob Island | 1-9 | Safe tutorial & early growth | Passive, only fights back when attacked |
-| 2 - Semi-Noob Frontier | 10-17 | Exploration & unlock | Defensive outposts, guards territory |
-| 3 - The Siege | 18-24 | Survival & defense | Bots actively attack player bases |
-| 4 - Alliance Warzone | 25+ | PvP & diplomacy | Bots can be allied, player conflict focus |
+| 1 - Noob Band | 1-9 (live) | Safe tutorial & early growth | Region camps per cell (Extractor, Garrison) and a water bot per cell; they fight within their realm |
+| 2 - Semi-Noob Frontier | 10-21 (live, highest level on PROD: 21) | Exploration & unlock | Region camps (L10 Spires, Uplinks, island camps) and fixed outposts guard boxes and crystals |
+| 3 - The Siege | 18-24 (design) | Survival & defense | Bots actively attack player bases |
+| 4 - Alliance Warzone | 25+ (design) | PvP & diplomacy | Bots can be allied, player conflict focus |
 
 ---
 
-## 3. Phase 1: Noob Island
+## 3. Phase 1: Noob Band
 
-> **Full spec → [`phase-1-plan.md`](phase-1-plan.md)** (the live localhost config: units, economy, levels, bots, quests, map). Phase 1 is built and playable.
+> **Full spec → [`phase-1-plan.md`](phase-1-plan.md)** (units, economy, levels, bots, quests, map). Phase 1 is built and live.
 
-A safe, isolated tutorial area where new players learn the game over **9 levels (L1–L9)**. Bots are mostly passive (the Extractor camps; the Garrison camps and the Platform fight within their realm), resources are abundant, and quests guide the player through every basic mechanic — harvest, build, fight — and finally ferry a Builder across the water to Phase 2. All unit/level/quest/bot/map detail lives in the plan doc; this overview only places Phase 1 in the overall arc (see §2 and the difficulty curve in §10).
+A safe tutorial area where new players learn the game over **9 levels (L1–L9)**. It is the start region 121, a band of four identical cells; new players start in the middle of the band. Bots are region camps that fight within their realm — an Extractor camp and a Garrison camp per cell — plus a water bot per cell in the strait to Phase 2. Resources are abundant (8 nodes per cell), and quests guide the player through every basic mechanic — harvest, build, fight — and finally ferry a Builder across the water to Phase 2. All unit/level/quest/bot/map detail lives in the plan doc; this overview only places Phase 1 in the overall arc (see §2 and the difficulty curve in §10).
 
 ---
 
 ## 4. Phase 2: Semi-Noob Frontier
 
-> **Full spec → [`phase-2-plan.md`](phase-2-plan.md)** (production-grounded config with real unit IDs: Crystal unlocks, boxes, bots, quests, levels, map).
+> **Full spec → [`phase-2-plan.md`](phase-2-plan.md)** (§0 is the live state: quests L10–L20, bots, unlock rhythm).
 
-Players leave Noob Island for a larger, more dangerous frontier. The headline mechanic: **buildings and the stronger combat unit are unlocked by spending Crystals found in boxes**, not by leveling — turning Phase 2 into a treasure hunt where two players at the same level can field different rosters. Defensive bots on visible bot-ground patches guard the best crystals; killing bot units can also drop crystals. All unit/crystal/box/bot/quest/map detail lives in the plan doc.
+Players leave the noob band for a larger, more dangerous frontier. The headline mechanic: **buildings and the stronger combat unit are unlocked by spending Crystals found in boxes**, not by leveling — turning Phase 2 into a treasure hunt where two players at the same level can field different rosters. Defensive bots guard the best crystals; the Spire and the Uplink camps drop a box one time in five. All unit/crystal/box/bot/quest/map detail lives in the plan doc.
 
 ### 4.1 Phase 2 Sub-Regions
 
-Phase 2 is divided into **four progression sub-regions**, built out over time. Only **Sub-region 1** is defined now; **Sub-regions 2–4** are future content (L14+) and will be added later as simple axis-aligned rectangles (AABBs) in the remaining Phase-2 area.
+Phase 2 is divided into **three live sub-regions**, each a start region of its own with a minimal level (the names "Bridgehead", "Lake", "East" are descriptive, not config names). They are mirrored in the razarion-ai-content MCP server (`P2_SUBREGIONS` in `src/index.ts`) and can be overlaid on the live map with `region_map_image(subregions: true)`.
 
-**Sub-region 1 — "Bridgehead" (L10–L13).** The arrival zone: the player always crosses from Phase 1 (Noob Island) into Sub-region 1, which wraps the island on its north and east. It holds the entire current L10–L13 content (Beginner spawn, crystal boxes, Razarion fields, the Spire and Badger bots). Because it must exclude the island, it is **not an AABB**.
+| Sub-region | Start region | Opens at | Levels | Area (game coords) |
+|------------|--------------|----------|--------|--------------------|
+| 1 — "Bridgehead" | 122 "Phase 2 region 1" | L9 | L10–L13 | rectangle x 0–1260, y 300–1150 — **wrong on PROD:** reaches into the lake (y ≈ 910–1150) |
+| 2 — "Lake" | 134 "Phase 2 region 2" | L14 | L14–L16 | x 0–1260, y 1150–2100 **minus** an ellipse over the island (centre (630, 1550), 405 × 230 m, y 1320–1780) — 55-corner polygon — **wrong on PROD:** the ellipse is still where the island was before 15.12.; the lake south of it (y ≈ 1150–1320) is not cut out |
+| 3 — "East" | 135 "Phase 2 region 3" | L17 | L17–L21 | rectangle x 1260–2200, y 0–2100 |
 
-- **Outer rectangle:** X 0–850, Y 0–1150 (top-left (0,1150), bottom-right (850,0))
-- **Minus** the Noob Island polygon (Phase 1) → non-AABB
-- **Area:** ~0.55 km² (0.98 km² rectangle − 0.43 km² island)
-- **Polygon** (game coords, origin bottom-left, Y up, CCW):
+**Sub-region 1 — "Bridgehead" (L10–L13).** The landing zone south of the big lake: the player crosses the strait from Phase 1 and rebuilds here.
+- Resource region 299 (rich Razarion, type 3, count 100), box regions 38 (3 boxes / 600 s) and 40 "Phase 2 L11 boxes" (x 300–950, y 400–600, 3 boxes / 300 s).
+- Bots: **L10 Spire camps** (bot 1678, 5 camps in x 160–1080, y 410–480), **Uplink camps** (bot 1672, 6 camps in x 295–965, y 480–570), **Badger** (1608, x 476–604, y 672–768) and **Badger 2** (1675, x 772–900, y 660–756).
+- Terrain: a pond at x 688–776, y 492–576 next to the west Spire; a hill up to ~34 m at x 880–1170, y 810–1020; the big lake starts at y ≈ 910; start region 122 reaches up to y 1150 into the lake (known error, see region 2).
 
-  | # | X | Y | note |
-  |---|-----|------|------|
-  | 1 | 810 | 0    | island leaves the south edge |
-  | 2 | 850 | 0    | rectangle SE |
-  | 3 | 850 | 1150 | rectangle NE |
-  | 4 | 0   | 1150 | rectangle NW |
-  | 5 | 0   | 756  | island reaches the west edge |
-  | 6 | 117 | 740  | island boundary … |
-  | 7 | 402 | 589  | |
-  | 8 | 630 | 350  | |
-  | 9 | 804 | 162  | back toward corner 1 |
+**Sub-region 2 — "Lake" (L14–L16).** The big lake (x ≈ 110–1150, y ≈ 910–1800) with the island in it (land up to ~42 m, x ≈ 230–1000, y ≈ 1260–1585). **Known error (open):** start regions 122/134 on PROD do not fit the lake. They split at the straight line y 1150, which runs through the lake, so region 1 reaches into the lake; region 2 leaves out an ellipse (centre (630, 1550), y 1320–1780) that no longer covers the lake: the lake and the island moved south on 15.12. (`l14-lake-south.sql`, island −115 m) and the start regions were not moved with them. Meant: the border between region 1 and 2 follows the lake's south shore (y ≈ 910–1290), and region 2 leaves out the whole lake with the island.
+- Resource region 300 (type 3, count 73) and 302 "Phase 2 island" (type 3, count 30, ring on the island), box region 39 "Phase 2 region 2+3" (x 0–2200, y 0–2100, box type 3, 10 boxes / 600 s).
+- Bots: **Water front** (1609, x 270–340, y 1040–1159) and **Water front 2** (1676, x 885–955, y 1070–1189) in the south of the lake, on the border to region 1, **Water back** (1632, x 597–693, y 1415–1507) in the middle of the island, **Island camps** (1677, 4 camps on the island), **Tesla land** (1633).
+- L14 builds a harbour at the lake (quest 501), L15 ferries a Badger to the island.
 
-> **Content rescope (follow-up):** the resource (id 218), box (id 11) and Beginner-start (id 122) regions currently span x≈0–1191 / y≈0–1200 — **wider than Sub-region 1**. They must be clipped to the Sub-region 1 polygon so L10–L13 content spawns only inside it.
-
-**Graphic representation:** each sub-region is surfaced as a **ground-colour tint** (see [terrain-rendering.md](../architecture/terrain-rendering.md)). The tint is derived in `ground-material.ts` from world XZ and multiplied over `diffuseFinal` before the light block — keeping the sandy base and only shifting hue. Sub-region 1 ("Bridgehead") uses a warm welcoming green `(1.00, 1.03, 0.93)`; Sub-regions 2–4 get their tints when defined. The non-rectangular island edge of Sub-region 1 needs a small zone mask (the later AABB sub-regions can be done analytically).
-
-These sub-regions are mirrored in the razarion-ai-content MCP server (`P2_SUBREGIONS` in `src/index.ts`) and can be overlaid on the live map with `region_map_image(subregions: true)` for verification.
+**Sub-region 3 — "East" (L17–L21).** About half water: sea in the south (y < ~950) and a second lake (x ≈ 1140–2020, y ≈ 1360–2020); the ridge to Phase 3 along x ≈ 2020–2200.
+- Resource region 301 (type 3, count 200), box region 39 (shared with sub-region 2).
+- Bots: **Team ship** (1635), **Team datacenter** (1640), **Island** (1642), **Messenger** (1647), **Occupy 5m** (1648), **Beach mountain** (1650).
 
 ---
 
@@ -192,7 +163,7 @@ Players need to think about:
 ### 5.6 Map Layout
 
 - **Region:** X: 2000–5120, Y: 0–2500, 3120 x 2500 m = 7.80 km²
-- Located to the right of Phase 2, separated by terrain barriers along X=2000
+- Located to the right of Phase 2, separated by terrain barriers along X=2000 (design). On PROD the ridge east of Phase 2 runs along x ≈ 2020–2200 and Phase 2 region 3 reaches x 2200 (§2)
 - Harsh, contested territory
 - Fewer safe spots — players must create their own safety through defense
 - Siege Bot bases are positioned to threaten multiple player build areas
@@ -295,7 +266,7 @@ The endgame phase where the game transitions from PvE to PvP. Key ideas:
 
 | Phase | Unit/Building Costs | Resource Availability |
 |-------|--------------------|--------------------|
-| 1 - Noob Island | see [`phase-1-plan.md`](phase-1-plan.md) §2.2 | Abundant, close to base |
+| 1 - Noob Band | see [`phase-1-plan.md`](phase-1-plan.md) §2.2 | Abundant, close to base |
 | 2 - Semi-Noob | see [`phase-2-plan.md`](phase-2-plan.md) §2.2 (+ Crystals for unlocks) | Spread out, some guarded |
 | 3 - The Siege | 100-200 Razarion (design) | Exposed, requires defense |
 | 4 - Alliance Warzone | TBD | Contested between factions |
@@ -308,12 +279,12 @@ Strategic level→phase map only. Per-level XP, item limits, and unlocks are in 
 
 | Levels | Phase | Where the detail lives |
 |-------|-------|------------------------|
-| L1–L9 | Phase 1 | phase-1-plan.md §3 — live XP (10→80), limits, quests |
-| L10–L19 | Phase 2 | phase-2-plan.md §3 (Crystal unlock spine) / §7.3 (level limits) |
+| L1–L9 | Phase 1 (live) | phase-1-plan.md §3 — live XP (10→80), limits, quests |
+| L10–L21 | Phase 2 (live: L10–L13 region 1, L14–L16 region 2, L17–L21 region 3) | phase-2-plan.md §0 (live quests and unlocks), §3 (Crystal unlock spine) / §7.3 (level limits) |
 | L18–L24 | Phase 3 | design only — Artillery, Fortified Tower (L18), Repair Station (L21) |
 | L25+ | Phase 4 | design only — Alliance system |
 
-> **Phase 2/3 boundary is unresolved:** phase-2-plan.md extends Phase 2 to **L19**, while the Phase-3 design here starts at **L18** — overlap to be reconciled (see phase-2-plan.md §8).
+> **Phase 2/3 boundary is unresolved:** on PROD Phase 2 runs to **L21** (the highest level, 21 levels in all; L18–L21 have quests in region 3), while the Phase-3 design here starts at **L18** — to be reconciled when Phase 3 is built (see phase-2-plan.md §8).
 
 ---
 
@@ -321,7 +292,7 @@ Strategic level→phase map only. Per-level XP, item limits, and unlocks are in 
 
 ```
 Phase 1 (L1-L9):   SAFE        — Learn basics, mostly-passive bots, guided quests   ("from safety to confidence")
-Phase 2 (L10-L19): EXPLORATORY — Find crystals, unlock new tech, fight defensive bots ("discovering what's possible")
+Phase 2 (L10-L21): EXPLORATORY — Find crystals, unlock new tech, fight defensive bots ("discovering what's possible")
 Phase 3 (L18-L24): INTENSE     — Survive bot attack waves, build defenses             ("I need to fight to survive")
 Phase 4 (L25+):    POLITICAL   — Choose alliances, guild warfare, player conflict      ("competing with other players")
 ```

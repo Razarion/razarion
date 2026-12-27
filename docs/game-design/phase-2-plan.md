@@ -52,7 +52,7 @@
 
 ## 0. Live state (2026-12-02)
 
-Read from production (server-game-engine 3). Phase 2 is split into sub-regions with their own start regions: **122 "Phase 2 region 1"** (from L9, the landing region), **134 "Phase 2 region 2"** (from L14), **135 "Phase 2 region 3"** (from L17) — see [`progression.md`](progression.md) §5.
+Read from production (server-game-engine 3). Phase 2 is split into sub-regions with their own start regions: **122 "Phase 2 region 1"** (from L9, the landing region), **134 "Phase 2 region 2"** (from L14), **135 "Phase 2 region 3"** (from L17) — see [`progression.md`](progression.md) §4.1.
 
 ### 0.1 Quests L10–L20
 

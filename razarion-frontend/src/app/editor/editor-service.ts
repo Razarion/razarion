@@ -179,6 +179,17 @@ export class EditorService {
     return this.readObjectNameIds(RESOURCE_ITEM_TYPE_EDITOR_PATH);
   }
 
+  /**
+   * Level id -> level number of all levels (start regions and quest groups refer to levels by id).
+   */
+  readLevelNumbers(): Promise<Map<number, number>> {
+    return this.levelEditorControllerClient.readAll().then(levels => {
+      const levelNumbers = new Map<number, number>();
+      levels.forEach(level => levelNumbers.set(level.id, level.number));
+      return levelNumbers;
+    });
+  }
+
   readLevelObjectNameIds(): Promise<ObjectNameId[]> {
     return new Promise((resolve) => {
       this.levelEditorControllerClient.getObjectNameIds().then(objectNameIds => {
