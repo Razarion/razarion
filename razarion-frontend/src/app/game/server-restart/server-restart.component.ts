@@ -1,3 +1,4 @@
+import {getPlanetPath} from '../../auth/auth.interceptor';
 import {Component, NgZone, OnDestroy} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {ServerRestartPresenter} from '../../gwtangular/GwtAngularFacade';
@@ -149,7 +150,8 @@ export class ServerRestartComponent implements ServerRestartPresenter, OnDestroy
         return;
       }
       this.healthCheckInFlight = true;
-      fetch(ServerRestartComponent.HEALTH_URL, {
+      // The server of the player's planet is the one that went down (docs/game-design/planet-split.md)
+      fetch(getPlanetPath() + ServerRestartComponent.HEALTH_URL, {
         cache: 'no-store',
         signal: AbortSignal.timeout(ServerRestartComponent.HEALTH_TIMEOUT_MS)
       })

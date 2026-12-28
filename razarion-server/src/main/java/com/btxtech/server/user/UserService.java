@@ -18,6 +18,7 @@ import com.btxtech.server.model.engine.LevelUnlockEntity;
 import com.btxtech.server.model.engine.quest.QuestConfigEntity;
 import com.btxtech.server.repository.UserRepository;
 import com.btxtech.server.service.engine.LevelCrudService;
+import com.btxtech.server.service.engine.PlanetRouteService;
 import com.btxtech.server.service.engine.QuestConfigService;
 import com.btxtech.server.service.engine.ServerGameEngineService;
 import com.btxtech.server.service.history.HistoryService;
@@ -118,6 +119,16 @@ public class UserService implements UserDetailsService {
      */
     private final Map<String, String> anonymousMap = new ConcurrentHashMap<>();
     /**
+     * httpSessionId -&gt; the {@link #ANONYMOUS_COOKIE} token this server last gave that session. The
+     * first requests of a page go out in parallel before the browser has a session cookie, so the
+     * server may open two sessions with two players: the browser then keeps the session cookie of one
+     * answer and the anonymous cookie of the other. This server never noticed - the session decides
+     * here - but the server of the other planet only has the cookie: on PROD 2026-12-28 it took an L12
+     * player for his L1 twin and sent him back, and the two servers bounced him forever. Compared on
+     * every request, so a wrong cookie is set right on the next one.
+     */
+    private final Map<String, String> cookieTokenBySession = new ConcurrentHashMap<>();
+    /**
      * Serialises the creation of anonymous players per http session - see getOrCreateUserId().
      * Striped rather than one lock per session so nothing grows with the number of sessions.
      */
@@ -150,6 +161,10 @@ public class UserService implements UserDetailsService {
     @Autowired
     @Lazy
     private ClientSystemConnectionService clientSystemConnectionService;
+    /** Which server runs which planet - the cleanup leaves the players of other planets to their server. */
+    @Autowired(required = false)
+    @Lazy
+    private PlanetRouteService planetRouteService;
     /** For committing a new anonymous player on its own, see {@link #createAnonymousUser}. */
     @Autowired(required = false)
     private PlatformTransactionManager transactionManager;
@@ -392,8 +407,12 @@ public class UserService implements UserDetailsService {
         // First request of this http session: the player is either new or coming back, and in both
         // cases the cookie has to be (re)issued - a new token, or another 30 days for the old one.
         boolean firstOfSession = !anonymousMap.containsKey(httpSessionId);
-        String userId = getOrCreateUserId(null, httpSessionId, readAnonymousCookie());
-        if (firstOfSession) {
+        String cookie = readAnonymousCookie();
+        String userId = getOrCreateUserId(null, httpSessionId, cookie);
+        String given = cookieTokenBySession.get(httpSessionId);
+        // given == null: this session has not had its cookie yet - the first try can come to nothing
+        // (response already sent), and then it has to be the next request.
+        if (firstOfSession || given == null || !given.equals(cookie)) {
             writeAnonymousCookie(attr, userId);
         }
         return userId;
@@ -430,6 +449,7 @@ public class UserService implements UserDetailsService {
         String httpSessionId = session.getId();
         synchronized (anonymousCreationLocks[Math.floorMod(httpSessionId.hashCode(), anonymousCreationLocks.length)]) {
             anonymousMap.remove(httpSessionId);
+            cookieTokenBySession.remove(httpSessionId);
         }
         try {
             session.invalidate();
@@ -438,17 +458,36 @@ public class UserService implements UserDetailsService {
         }
     }
 
+    private UserEntity findUserInOwnTransaction(String userId) {
+        if (transactionManager == null) {
+            return userRepository.findByUserId(userId).orElse(null);
+        }
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        transactionTemplate.setReadOnly(true);
+        return transactionTemplate.execute(status -> userRepository.findByUserId(userId).orElse(null));
+    }
+
     private void writeAnonymousCookie(ServletRequestAttributes attr, String userId) {
         HttpServletResponse response = attr != null ? attr.getResponse() : null;
         if (response == null || response.isCommitted()) {
             return;
         }
-        UserEntity userEntity = userRepository.findByUserId(userId).orElse(null);
+        // Read in a transaction of its own. A player just created by createAnonymousUser() is committed,
+        // but the caller's transaction does not see him if it read before (MariaDB repeatable read):
+        // a browser with the cookie of a player who is gone looked that token up first, found nobody,
+        // got a new player - and no cookie, because here the new row was not there. On the next
+        // planet's server he was a stranger and started on level 1 (local phone test 2026-12-28).
+        UserEntity userEntity = findUserInOwnTransaction(userId);
         String token = userEntity != null ? userEntity.getAnonymousToken() : null;
         if (token == null) {
             return;
         }
         Duration maxAge = userEntity.getProgressSavedDate() != null ? SAVED_PROGRESS_COOKIE_MAX_AGE : ANONYMOUS_COOKIE_MAX_AGE;
+        jakarta.servlet.http.HttpSession session = attr.getRequest().getSession(false);
+        if (session != null) {
+            cookieTokenBySession.put(session.getId(), token);
+        }
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(ANONYMOUS_COOKIE, token)
                 .httpOnly(true)
                 .secure(attr.getRequest().isSecure())
@@ -568,6 +607,7 @@ public class UserService implements UserDetailsService {
     private void forgetAnonymousSessions(String userId) {
         if (userId != null) {
             anonymousMap.values().removeIf(userId::equals);
+            cookieTokenBySession.keySet().retainAll(anonymousMap.keySet());
             recentlyCreatedAnonymousUsers.remove(userId);
         }
     }
@@ -1144,6 +1184,7 @@ public class UserService implements UserDetailsService {
                 .stream()
                 .filter(userEntity -> userEntity.createRegisterState() == UserContext.RegisterState.UNREGISTERED)
                 .filter(userEntity -> userEntity.getAnonymousToken() == null)
+                .filter(this::isOnThisPlanet)   // the other planet's server cleans its own
                 .forEach(userEntity -> {
                     logger.info("Removing unregistered user startup: {}", userEntity);
                     forgetAnonymousSessions(userEntity.getUserId());
@@ -1240,6 +1281,9 @@ public class UserService implements UserDetailsService {
         // timestamp to null, so anyone currently playing is out of both queries by construction.
         removeBasesOfRetainedUsers(cutoff);
         for (UserEntity userEntity : userRepository.findInactiveForGood(cutoff, now.minusDays(UNREGISTERED_RETENTION_DAYS))) {
+            if (!isOnThisPlanet(userEntity)) {
+                continue;
+            }
             if (userEntity.createRegisterState() != UserContext.RegisterState.UNREGISTERED || userEntity.getProgressSavedDate() != null) {
                 continue;
             }
@@ -1298,10 +1342,26 @@ public class UserService implements UserDetailsService {
      * The open-connection map is the authority on who is playing, not the row - that is the whole
      * point, since the row is what is wrong.
      */
+    /**
+     * Whether the player belongs to the planet this server runs. A server knows only its own
+     * connections: to the server of planet 2 every player of planet 1 looks disconnected. See
+     * docs/game-design/planet-split.md.
+     */
+    private boolean isOnThisPlanet(UserEntity userEntity) {
+        if (planetRouteService == null || !planetRouteService.isConfigured() || userEntity.getLevel() == null) {
+            return true;
+        }
+        return planetRouteService.foreignPlanetPath(userEntity.getLevel().getId()) == null;
+    }
+
     private void closeConnectionsThatEndedWithoutSayingSo(LocalDateTime cutoff) {
         var openConnections = clientSystemConnectionService.getOpenConnections();
         for (UserEntity userEntity : userRepository.findOpenSince(cutoff)) {
             if (openConnections.containsKey(userEntity.getUserId())) {
+                continue;
+            }
+            if (!isOnThisPlanet(userEntity)) {
+                // Connected to the server of his planet, not to this one
                 continue;
             }
             logger.info("System connection of {} ended without a close event, opened {}",
@@ -1357,6 +1417,9 @@ public class UserService implements UserDetailsService {
     private void deleteAnonymousUsersThatNeverConnected(LocalDateTime cutoff, Set<String> gameOpen) {
         var cutoffDate = Date.from(cutoff.atZone(ZoneId.systemDefault()).toInstant());
         for (UserEntity userEntity : userRepository.findNeverConnectedBefore(cutoffDate)) {
+            if (!isOnThisPlanet(userEntity)) {
+                continue;
+            }
             if (userEntity.createRegisterState() != UserContext.RegisterState.UNREGISTERED) {
                 continue;
             }
@@ -1377,6 +1440,9 @@ public class UserService implements UserDetailsService {
         List<UserEntity> oldUnverified = userRepository.findUnverifiedUsersOlderThan(cutoff);
 
         for (UserEntity user : oldUnverified) {
+            if (!isOnThisPlanet(user)) {
+                continue;   // his base is on the other planet's server, which deletes him
+            }
             logger.info("Deleting unverified user older than 24h: {}", user);
             removeUserFromRunningPlanet(user.getUserId());
             forgetAnonymousSessions(user.getUserId());

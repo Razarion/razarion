@@ -26,6 +26,7 @@ import {SelectionService as TsSelectionService} from "../selection.service";
 import {AdvancedDynamicTexture} from '@babylonjs/gui/2D/advancedDynamicTexture';
 import {TextBlock} from '@babylonjs/gui/2D/controls/textBlock';
 import {Rectangle} from '@babylonjs/gui/2D/controls/rectangle';
+import {Image} from '@babylonjs/gui/2D/controls/image';
 
 import {Nullable} from '@babylonjs/core/types';
 import {BabylonLightning} from "./babylon-lightning";
@@ -104,6 +105,9 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
   private harvestingBeamEffect: BabylonHarvestingBeam | null = null;
   private nameBlock: TextBlock | null = null;
   private emoteBubble: Rectangle | null = null;
+  /** Over an own building that stands still for want of something, see setStatusIcon. */
+  private statusIcon: Image | null = null;
+  private statusIconSource: string | null = null;
   private static readonly EMOTE_MILLIS = 3500;
   private buildup: number | null = null;
   private progress: number = 0;
@@ -479,6 +483,51 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
       this.nameBlock = null;
     }
     this.removeEmote();
+    this.setStatusIcon(null);
+  }
+
+  /**
+   * An icon over an own building that stands still for want of something: a factory with something
+   * to build and no Razarion for it, a radar without power (playtest 2026-12-28: the player looks at
+   * the building, not at the cockpit, and with several of them the cockpit does not say which). Own
+   * buildings only - over an enemy's it would tell that the enemy is broke or out of power. The
+   * renderer sets it from the ids the client reports (BabylonRenderServiceAccessImpl.statusIconOf)
+   * and again for a building that comes back into view; null takes it down.
+   * <p>
+   * On the same layer as the names and the emotes, where the name would stand - an own unit has no
+   * name. It pulses slowly, like the warnings in the cockpit, and takes no taps.
+   */
+  setStatusIcon(source: string | null): void {
+    if (source === this.statusIconSource) {
+      return;
+    }
+    if (this.statusIcon) {
+      BabylonBaseItemImpl.nameTexture?.removeControl(this.statusIcon);
+      this.statusIcon.dispose();
+      this.statusIcon = null;
+      this.statusIconSource = null;
+    }
+    if (!source || GwtHelper.gwtIssueStringEnum(this.diplomacy, Diplomacy) !== Diplomacy.OWN) {
+      return;
+    }
+    const icon = new Image('status icon', source);
+    icon.width = '44px';
+    icon.height = '44px';
+    icon.isPointerBlocker = false;
+    BabylonBaseItemImpl.unitNameTexture(this.rendererService.getScene()).addControl(icon);
+    icon.linkWithMesh(this.getContainer());
+    icon.linkOffsetY = -70 - this.baseItemType.getPhysicalAreaConfig().getRadius() * 2;
+    this.statusIcon = icon;
+    this.statusIconSource = source;
+    const start = performance.now();
+    const pulse = () => {
+      if (this.statusIcon !== icon) {
+        return;
+      }
+      icon.alpha = 0.7 + 0.3 * Math.cos((performance.now() - start) / 1600 * 2 * Math.PI);
+      requestAnimationFrame(pulse);
+    };
+    requestAnimationFrame(pulse);
   }
 
   /**
@@ -908,6 +957,10 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
       toBeBuiltType.getPhysicalAreaConfig().getRadius()
     );
     this.factoryBuildPreviewBuildupEffect.init();
+    // The unit itself, ready when it leaves the factory - made in a quiet moment of the build
+    if (GwtHelper.gwtIssueStringEnum(this.diplomacy, Diplomacy) === Diplomacy.OWN) {
+      this.babylonModelService.prepareSpareModel3D(model3DId, this.diplomacy);
+    }
   }
 
   /**
@@ -1698,6 +1751,14 @@ export class BabylonBaseItemImpl extends BabylonItemImpl implements BabylonBaseI
     this.unloading = null;
     if (this.nameBlock) {
       this.nameBlock.linkWithMesh(this.getContainer());
+    }
+    // Same for the status icon: a building scrolled back into view is set up on the placeholder,
+    // and the icon stayed where the disposed placeholder was (2026-12-28)
+    if (this.statusIcon) {
+      this.statusIcon.linkWithMesh(this.getContainer());
+    }
+    if (this.emoteBubble) {
+      this.emoteBubble.linkWithMesh(this.getContainer());
     }
     if (this.position3D) {
       // Skip the interpolation for this one step: it would otherwise lerp the real model in from

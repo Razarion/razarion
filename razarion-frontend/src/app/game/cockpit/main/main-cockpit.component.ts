@@ -69,10 +69,19 @@ export class MainCockpitComponent implements MainCockpit {
    */
   private lastRazarionState: 'OK' | 'EMPTY' | 'FULL' | null = null;
   /**
+   * An own factory stands still because the base cannot pay its next step (the server says so, see
+   * SyncFactory.waitingForRazarion). The counter alone did not tell: the browser's count can show a
+   * few Razarion the server does not have, and the factory just stopped (playtest 2026-12-28).
+   */
+  factoryWaitingForRazarion = false;
+  /**
    * The cap, read once from the planet config. 0 means unlimited, so FULL can never trigger.
    * Null until the config is available, which keeps the very first update from claiming FULL.
    */
   private maxRazarion: number | null = null;
+  // The planet the player is on, and whether it is PvP - read once the engine is up, see readPlanet
+  planetName: string | null = null;
+  planetPvp = false;
   displayHouseSpace = "";
   displayEnergyString = "";
   displayXp2LevelUp = "";
@@ -210,6 +219,7 @@ export class MainCockpitComponent implements MainCockpit {
   displayLevel(levelNumber: number): void {
     this.zone.run(() => {
       this.levelNumber = levelNumber;
+      this.readPlanet();
       this.cockpitDisplayService.currentLevelNumber = levelNumber;
       this.progressSaveService.onLevel(levelNumber);
     });
@@ -219,7 +229,8 @@ export class MainCockpitComponent implements MainCockpit {
     this.zone.run(() => {
       this.resources = resources;
       this.readMaxRazarion();
-      this.razarionState = this.toRazarionState(resources);
+      this.readPlanet();
+      this.razarionState = this.factoryWaitingForRazarion ? 'EMPTY' : this.toRazarionState(resources);
       // Only the edge is announced, and never the first one. The state itself is on screen for as
       // long as it lasts, in the colour of the field; a splash on every update would be one per
       // tick.
@@ -239,7 +250,30 @@ export class MainCockpitComponent implements MainCockpit {
     });
   }
 
+  displayRadarsWithoutPower(radarIds: string): void {
+    // An icon over each radar without power, where the player looks - as over a waiting factory
+    this.renderService.setRadarsWithoutPower(MainCockpitComponent.toIds(radarIds));
+  }
+
+  private static toIds(ids: string | null): number[] {
+    return (ids ?? '').split(',').filter(id => id.length > 0).map(id => Number(id));
+  }
+
+  displayFactoryWaitingForRazarion(factoryIds: string): void {
+    const ids = MainCockpitComponent.toIds(factoryIds);
+    // An icon over each of them - where the player looks while the factory stands still
+    this.renderService.setFactoriesWaitingForRazarion(ids);
+    this.zone.run(() => {
+      this.factoryWaitingForRazarion = ids.length > 0;
+      // Recomputes the field: waiting shows as empty, and turning empty posts the splash once
+      this.displayResources(this.resources);
+    });
+  }
+
   razarionTooltip(): string {
+    if (this.factoryWaitingForRazarion) {
+      return 'A factory is waiting for Razarion - it builds on as soon as a harvester brings some in.';
+    }
     switch (this.razarionState) {
       case 'EMPTY':
         return 'Out of Razarion - factories and builders have stopped. Send a harvester to a Razarion field.';
@@ -271,6 +305,19 @@ export class MainCockpitComponent implements MainCockpit {
    * constructor. Failing to read it leaves maxRazarion null, and a null cap simply means no FULL
    * warning: the safe way to be wrong here.
    */
+  private readPlanet(): void {
+    if (this.planetName !== null) {
+      return;
+    }
+    try {
+      const planetConfig = this.gwtAngularService.gwtAngularFacade.gameUiControl.getPlanetConfig();
+      this.planetName = planetConfig.getInternalName() ?? '';
+      this.planetPvp = planetConfig.isPvp();
+    } catch (e) {
+      // Engine not up yet. Tried again on the next level or resource update.
+    }
+  }
+
   private readMaxRazarion(): void {
     if (this.maxRazarion !== null) {
       return;

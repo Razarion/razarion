@@ -58,7 +58,8 @@ class ServerLevelQuestServiceDeadEndTest {
             xConversionService,
             metaConversionService,
             historyService,
-            new QueuedEngineEventExecutor(true));
+            new QueuedEngineEventExecutor(true),
+            mock(PlanetRouteService.class));
 
     @Test
     void playerWithoutQuestsLeftIsLevelledUpAndGetsTheNextLevelsQuest() {

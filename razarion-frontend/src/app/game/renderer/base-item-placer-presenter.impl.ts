@@ -153,6 +153,7 @@ export class BaseItemPlacerPresenterImpl implements BaseItemPlacerPresenter {
       this.rendererService.reportFirstInteraction('BUILD_PLACER_SHOWN', this.buildTypeDetail);
     } else {
       this.rendererService.reportFirstInteraction('PLACER_SHOWN');
+      this.rendererService.preloadSpawnAudio(baseItemPlacer.getBaseItemTypeId());
     }
     this.cleanupPreviousPlacer();
     this.activationGeneration++;
@@ -506,7 +507,7 @@ export class BaseItemPlacerPresenterImpl implements BaseItemPlacerPresenter {
     // has created it - the rings bridge that gap on the green disc the player just confirmed.
     this.rendererService.showGroundCommandMarker(position.x, position.z, this.discRadius, 'build', position.y);
     if (!this.buildPlacer) {
-      this.rendererService.startDeployBeam(position.x, position.z, position.y);
+      this.rendererService.startDeployBeam(position.x, position.z, position.y, baseItemPlacer.getBaseItemTypeId());
     }
     baseItemPlacer.onPlace(position.x, position.z);
     if (!this.buildPlacer) {

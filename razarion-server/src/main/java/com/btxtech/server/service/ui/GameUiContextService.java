@@ -6,6 +6,7 @@ import com.btxtech.server.repository.ui.GameUiContextRepository;
 import com.btxtech.server.service.engine.AbstractConfigCrudService;
 import com.btxtech.server.service.engine.DbPropertiesService;
 import com.btxtech.server.service.engine.LevelCrudService;
+import com.btxtech.server.service.engine.PlanetRouteService;
 import com.btxtech.server.service.engine.ServerGameEngineService;
 import com.btxtech.server.service.engine.ServerLevelQuestService;
 import com.btxtech.server.service.engine.StartPositionFinderService;
@@ -41,6 +42,7 @@ public class GameUiContextService extends AbstractConfigCrudService<GameUiContex
     private final DbPropertiesService dbPropertiesService;
     private final BaseItemService baseItemService;
     private final StartPositionFinderService startPositionFinderService;
+    private final PlanetRouteService planetRouteService;
     /**
      * The static config the game engine runs with, handed over by {@link InitializeService} at start,
      * on reloadStatic and on a terrain rebuild. Null until the first one, then loadCold reads the database.
@@ -57,6 +59,7 @@ public class GameUiContextService extends AbstractConfigCrudService<GameUiContex
                                 AlarmService alarmService, DbPropertiesService dbPropertiesService,
                                 BaseItemService baseItemService,
                                 StartPositionFinderService startPositionFinderService,
+                                PlanetRouteService planetRouteService,
                                 InitializeService initializeService) {
         super(GameUiContextEntity.class, gameUiContextRepository);
         this.staticGameConfigService = staticGameConfigService;
@@ -68,6 +71,7 @@ public class GameUiContextService extends AbstractConfigCrudService<GameUiContex
         this.dbPropertiesService = dbPropertiesService;
         this.baseItemService = baseItemService;
         this.startPositionFinderService = startPositionFinderService;
+        this.planetRouteService = planetRouteService;
         initializeService.receiveStaticGameConfig(staticGameConfig -> engineStaticGameConfig = staticGameConfig);
     }
 
@@ -93,6 +97,11 @@ public class GameUiContextService extends AbstractConfigCrudService<GameUiContex
         if (userContext.getLevelId() == null) {
             alarmService.riseAlarm(Alarm.Type.USER_HAS_NO_LEVEL, userContext.getUserId());
             userContext.levelId(levelCrudPersistence.getStarterLevelId());
+        }
+        String foreignPlanetPath = planetRouteService.foreignPlanetPath(userContext.getLevelId());
+        if (foreignPlanetPath != null) {
+            // The planet of this player runs on another server: the client goes there
+            return new ColdGameUiContext().planetPath(foreignPlanetPath);
         }
         CachedProperties properties = cachedProperties();
         coldGameUiContext.audioConfig(properties.audioConfig());
@@ -196,8 +205,12 @@ public class GameUiContextService extends AbstractConfigCrudService<GameUiContex
     }
 
     public GameUiContextEntity load4Level(int levelId) {
+        // The query compares level numbers: with one GAME_UI_CONTEXT row the level id passed here
+        // found it all the same, with one row per planet it would always find the last one
         return ((GameUiContextRepository) getJpaRepository())
-                .findTopByMinimalLevelNumber(levelId)
+                .findByMinimalLevelNumberDesc(levelCrudPersistence.getLevelNumber4Id(levelId))
+                .stream()
+                .findFirst()
                 .orElseThrow();
     }
 

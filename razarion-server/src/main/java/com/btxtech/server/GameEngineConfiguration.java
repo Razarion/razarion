@@ -260,8 +260,9 @@ public class GameEngineConfiguration {
     @Scope("prototype")
     public SyncHarvester syncHarvester(BaseItemService baseItemService,
                                        ResourceService resourceService,
-                                       GameLogicService gameLogicService) {
-        return new SyncHarvester(baseItemService, resourceService, gameLogicService);
+                                       GameLogicService gameLogicService,
+                                       SyncItemContainerServiceImpl syncItemContainerService) {
+        return new SyncHarvester(baseItemService, resourceService, gameLogicService, syncItemContainerService);
     }
 
     @Bean

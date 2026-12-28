@@ -4,7 +4,6 @@ import com.btxtech.server.model.Roles;
 import com.btxtech.server.service.ContentDigest;
 import com.btxtech.server.service.engine.ServerGameEngineService;
 import com.btxtech.server.service.engine.ServerTerrainShapeService;
-import com.btxtech.server.service.ui.GameUiContextService;
 import com.btxtech.shared.CommonUrl;
 import com.btxtech.shared.dto.ServerGameEngineConfig;
 import com.btxtech.shared.rest.TerrainShapeController;
@@ -29,15 +28,12 @@ public class TerrainShapeControllerImpl {
     private static final long PREFETCH_TTL_MILLIS = 60_000;
     private final ServerTerrainShapeService serverTerrainShapeService;
     private final ServerGameEngineService serverGameEngineCrudPersistence;
-    private final GameUiContextService gameUiContextService;
     private volatile PrefetchUrls prefetchUrls;
 
     public TerrainShapeControllerImpl(ServerTerrainShapeService serverTerrainShapeService,
-                                      ServerGameEngineService serverGameEngineCrudPersistence,
-                                      GameUiContextService gameUiContextService) {
+                                      ServerGameEngineService serverGameEngineCrudPersistence) {
         this.serverTerrainShapeService = serverTerrainShapeService;
         this.serverGameEngineCrudPersistence = serverGameEngineCrudPersistence;
-        this.gameUiContextService = gameUiContextService;
     }
 
     /**
@@ -74,7 +70,9 @@ public class TerrainShapeControllerImpl {
         PrefetchUrls urls = prefetchUrls;
         long now = System.currentTimeMillis();
         if (urls == null || now - urls.loadedAt() > PREFETCH_TTL_MILLIS) {
-            int planetId = gameUiContextService.starterPlanetConfig().getId();
+            // The planet this server runs: a new player's on the first planet, an arriving one's on the
+            // planet server he was sent to (/planet2 ...).
+            int planetId = serverGameEngineCrudPersistence.planetId();
             // Not the height map itself any more. A new player's game starts on the tiles around
             // their spawn and fetches the rest behind it (TeaVMNativeTerrainShapeAccess); the whole
             // map from here would put its 2 MB back in front of the start. The spawn differs per
@@ -90,7 +88,7 @@ public class TerrainShapeControllerImpl {
 
     @PreAuthorize("hasAuthority('ADMIN')")
     public void createTerrainShape(int planetId) {
-        ServerGameEngineConfig serverGameEngineConfig = serverGameEngineCrudPersistence.read().get(0);
+        ServerGameEngineConfig serverGameEngineConfig = serverGameEngineCrudPersistence.serverGameEngineConfig();
         serverTerrainShapeService.createTerrainShape(serverGameEngineConfig, planetId);
     }
 

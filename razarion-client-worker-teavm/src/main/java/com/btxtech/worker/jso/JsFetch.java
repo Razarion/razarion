@@ -15,7 +15,15 @@ public final class JsFetch {
     private JsFetch() {
     }
 
-    @JSBody(params = {"url"}, script = "return fetch(url);")
+    /**
+     * JS expression: {@code url} with the path of the planet server in front if it is a REST url
+     * (/planet2/rest/...). A worker has no localStorage; the page passes the path as query parameter
+     * of the worker script url (TeaVMClientGameEngineControl).
+     */
+    public static final String PLANET_URL = "((url.indexOf('/rest') === 0"
+            + " ? (new URLSearchParams(self.location.search).get('planetPath') || '') : '') + url)";
+
+    @JSBody(params = {"url"}, script = "return fetch(" + PLANET_URL + ");")
     public static native JSPromise<JsResponse> fetch(String url);
 
     /**

@@ -4,6 +4,7 @@ import com.btxtech.client.jso.JsConsole;
 import com.btxtech.client.jso.JsURLSearchParams;
 import com.btxtech.client.jso.JsWindow;
 import com.btxtech.client.jso.JsWorker;
+import com.btxtech.client.jso.PlanetPath;
 import com.btxtech.client.jso.SharedTickBufferReader;
 import com.btxtech.shared.CommonUrl;
 import com.btxtech.shared.gameengine.GameEngineControlPackage;
@@ -77,7 +78,10 @@ public class TeaVMClientGameEngineControl extends GameEngineControl {
     public void loadWorker(DeferredStartup deferredStartup) {
         this.deferredStartup = deferredStartup;
         try {
-            worker = JsWorker.create(CommonUrl.getWorkerScriptUrl(), "GameEngine");
+            // The worker has no localStorage: its REST calls learn the planet server from its url (JsFetch.PLANET_URL)
+            String planetPath = PlanetPath.get();
+            worker = JsWorker.create(CommonUrl.getWorkerScriptUrl()
+                    + (planetPath.isEmpty() ? "" : "&planetPath=" + planetPath), "GameEngine");
             worker.setOnMessage(evt -> safeWasmCall(() -> {
                 JSObject data = evt.getData();
                 if (isConnectionMessage(data)) {

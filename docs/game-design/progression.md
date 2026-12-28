@@ -10,7 +10,7 @@ This document defines the game flow, progression, and content design for Razario
 
 **Core Loop:** Harvest resources → Build base → Deploy units → Complete quests → Fight bots/players → Level up → Unlock new units/buildings → Repeat
 
-**Player Goal:** Build and expand a base on a shared persistent planet, progress through four distinct map phases — from a safe beginner band to competitive alliance warfare.
+**Player Goal:** Build and expand a base on a shared persistent planet, progress through four distinct map phases — from a safe beginner band to competitive alliance warfare. Since 2026-12-28 there are two planets: a PvE planet for learning (L1–L11) and a PvP planet from L12 on (§2).
 
 **Session Length:** Designed for short sessions (10-20 min), with long-term progression across sessions.
 
@@ -20,9 +20,11 @@ This document defines the game flow, progression, and content design for Razario
 
 The planet is divided into **four geographic phases**. Each phase has its own gameplay identity, bot behavior, unlock mechanics, and difficulty. Players progress from Phase 1 to Phase 4 by leveling up. The phases are physically separated areas on the map.
 
-> **Live state (PROD, read 2026-12-24, server game engine 3, planet 117).** Phase 1 and Phase 2 are built; Phase 3 and Phase 4 exist only as design (§5, §6). The phases on PROD are the **start regions** of the server game engine — there is no separate phase polygon in the config.
+> **Live state (PROD, read 2026-12-28).** Phase 1 and Phase 2 are built; Phase 3 and Phase 4 exist only as design (§5, §6). The phases on PROD are the **start regions** of the server game engines — there is no separate phase polygon in the config.
+>
+> **Two planets since 2026-12-28** ([`planet-split.md`](planet-split.md)): **planet 1** (planet 119, 1280 × 1280 m, PvE, server game engine 3, at `/`) holds Phase 1 and Phase 2 region 1 for **L1–L11**; **planet 2** (planet 117, 5120 × 5120 m, **PvP**, server game engine 4, at `/planet2`) holds everything from **L12** on. Planet 1 is a cut of planet 117 with the same coordinates, so the positions below hold on both. On planet 2 the old noob band is the **landing coast** (start region 137).
 
-All phases over the PROD planet minimap (planet 117, 5120 × 5120 m, origin bottom-left, Y up) — Phase 1 and the three Phase 2 regions as they are configured on PROD, Phase 3 and 4 dashed (design only):
+All phases over the minimap of planet 117 (5120 × 5120 m, origin bottom-left, Y up) as they were before the planet split — Phase 1 and the three Phase 2 regions, Phase 3 and 4 dashed (design only). Phase 1 and region 1 are now on planet 1 at the same coordinates; on planet 2 the band of Phase 1 is the landing coast:
 
 ![All phases over the PROD planet minimap](assets/phases.svg)
 
@@ -32,8 +34,8 @@ All phases over the PROD planet minimap (planet 117, 5120 × 5120 m, origin bott
 
 | Phase | PROD region (game coords, origin bottom-left, Y up) | Levels | Status |
 |-------|------------------------------------------------------|--------|--------|
-| 1 — Noob Band | start region **121 "Phase 1"**: x 0–1260, y 0–200 (land up to y ≈ 170, water north of it) | L1–L9 | live |
-| 2 — Semi-Noob Frontier | start regions **122**, **134**, **135** (§4.1): x 0–2200, y 300–2100 | L10–L21 | live |
+| 1 — Noob Band | planet 1, start region **121 "Phase 1"**: x 0–1260, y 0–200 (land up to y ≈ 170, water north of it) | L1–L9 | live |
+| 2 — Semi-Noob Frontier | planet 1: start region **122** (L9–L11); planet 2: landing coast **137** (from L12), **134** (L14), **135** (L17) (§4.1): x 0–2200, y 0–2100 | L10–L21 | live |
 | 3 — The Siege | x 2000–5120, y < 2500 | design L18–L24 | design only |
 | 4 — Alliance Warzone | the rest of the planet (the L-shape north of Phase 2/3) | design L25+ | design only |
 
@@ -47,14 +49,16 @@ Players transition between phases by reaching a required level. The transition i
 
 **Phase 1 → Phase 2:** at **Level 8** the player loads a Builder into a **Transporter**, sails to the coast and unloads it (quests 485 "Load the Builder", 486 "Sail to the coast", 392 "Unload the Builder"); at **Level 9** the quests clear the noob band and rebuild the economy in Phase 2 (488 "Clear the Noob Island", 489 "Build a Harvester", 490 "Harvest on Phase 2") — a clean "leaving home" moment. Start region 122 (Phase 2 region 1) is open from **L9**. Mechanics live in [`phase-1-plan.md`](phase-1-plan.md) §5.
 
+**Planet 1 → planet 2:** reaching **Level 12** the base on planet 1 goes (as surrendered), a dialog says where the player goes and that it is PvP; on "Take off" the page reloads on planet 2, where he builds a new base on the landing coast (start region 137, x 0–1260, y 0–165) and a note welcomes him once it stands. Level, xp, unlocks and crystals come along. From the coast two land bridges (x 330 and 930) lead north to region 1 of planet 2.
+
 **Inside Phase 2** the player moves on region by region: start region 134 (region 2) opens at **L14**, start region 135 (region 3) at **L17**. In L15 a Badger is ferried to the island in the region-2 lake (quests 498 "Load the Badger", 499 "Sail to the island", 500 "Land on the island").
 
 **Later transitions** (Phase 2→3, 3→4): not built; mechanism TBD.
 
 | Phase | Levels | Theme | Bot Behavior |
 |-------|--------|-------|-------------|
-| 1 - Noob Band | 1-9 (live) | Safe tutorial & early growth | Region camps per cell (Extractor, Garrison) and a water bot per cell; they fight within their realm |
-| 2 - Semi-Noob Frontier | 10-21 (live, highest level on PROD: 21) | Exploration & unlock | Region camps (L10 Spires, Uplinks, island camps) and fixed outposts guard boxes and crystals |
+| 1 - Noob Band | 1-9 (live, planet 1) | Safe tutorial & early growth | Region camps per cell (Extractor, Garrison) and a water bot per cell; they fight within their realm |
+| 2 - Semi-Noob Frontier | 10-21 (live, highest level on PROD: 21; L10-L11 on planet 1, from L12 on planet 2, PvP) | Exploration & unlock | Region camps (L10 Spires, Uplinks, island camps) and fixed outposts guard boxes and crystals |
 | 3 - The Siege | 18-24 (design) | Survival & defense | Bots actively attack player bases |
 | 4 - Alliance Warzone | 25+ (design) | PvP & diplomacy | Bots can be allied, player conflict focus |
 
@@ -80,13 +84,13 @@ Phase 2 is divided into **three live sub-regions**, each a start region of its o
 
 | Sub-region | Start region | Opens at | Levels | Area (game coords) |
 |------------|--------------|----------|--------|--------------------|
-| 1 — "Bridgehead" | 122 "Phase 2 region 1" | L9 | L10–L13 | rectangle x 0–1260, y 300–1150 — **wrong on PROD:** reaches into the lake (y ≈ 910–1150) |
+| 1 — "Bridgehead" | 122 "Phase 2 region 1" (planet 1); on planet 2 the landing coast 137 (L12) | L9 / L12 | L10–L11 on planet 1, L12–L13 on planet 2 | rectangle x 0–1260, y 300–1150 — **wrong on PROD:** reaches into the lake (y ≈ 910–1150) |
 | 2 — "Lake" | 134 "Phase 2 region 2" | L14 | L14–L16 | x 0–1260, y 1150–2100 **minus** an ellipse over the island (centre (630, 1550), 405 × 230 m, y 1320–1780) — 55-corner polygon — **wrong on PROD:** the ellipse is still where the island was before 15.12.; the lake south of it (y ≈ 1150–1320) is not cut out |
 | 3 — "East" | 135 "Phase 2 region 3" | L17 | L17–L21 | rectangle x 1260–2200, y 0–2100 |
 
-**Sub-region 1 — "Bridgehead" (L10–L13).** The landing zone south of the big lake: the player crosses the strait from Phase 1 and rebuilds here.
+**Sub-region 1 — "Bridgehead" (L10–L13).** The landing zone south of the big lake: the player crosses the strait from Phase 1 and rebuilds here. It exists on both planets: on **planet 1** for L10–L11 (Spire and Uplink camps, the north of it is sea from y ≈ 905); on **planet 2** for L12–L13, reached from the landing coast over the bridges (copies of the Spire and Uplink camps for quest 492, the Badgers for L13).
 - Resource region 299 (rich Razarion, type 3, count 100), box regions 38 (3 boxes / 600 s) and 40 "Phase 2 L11 boxes" (x 300–950, y 400–600, 3 boxes / 300 s).
-- Bots: **L10 Spire camps** (bot 1678, 5 camps in x 160–1080, y 410–480), **Uplink camps** (bot 1672, 6 camps in x 295–965, y 480–570), **Badger** (1608, x 476–604, y 672–768) and **Badger 2** (1675, x 772–900, y 660–756).
+- Bots: **L10 Spire camps** (bot 1678, 5 camps in x 160–1080, y 410–480) and **Uplink camps** (bot 1672, 6 camps in x 295–965, y 480–570) on planet 1; on planet 2 their copies (1680, 1679) and **Badger** (1608, x 476–604, y 672–768) and **Badger 2** (1675, x 772–900, y 660–756).
 - Terrain: a pond at x 688–776, y 492–576 next to the west Spire; a hill up to ~34 m at x 880–1170, y 810–1020; the big lake starts at y ≈ 910; start region 122 reaches up to y 1150 into the lake (known error, see region 2).
 
 **Sub-region 2 — "Lake" (L14–L16).** The big lake (x ≈ 110–1150, y ≈ 910–1800) with the island in it (land up to ~42 m, x ≈ 230–1000, y ≈ 1260–1585). **Known error (open):** start regions 122/134 on PROD do not fit the lake. They split at the straight line y 1150, which runs through the lake, so region 1 reaches into the lake; region 2 leaves out an ellipse (centre (630, 1550), y 1320–1780) that no longer covers the lake: the lake and the island moved south on 15.12. (`l14-lake-south.sql`, island −115 m) and the start regions were not moved with them. Meant: the border between region 1 and 2 follows the lake's south shore (y ≈ 910–1290), and region 2 leaves out the whole lake with the island.
@@ -175,6 +179,8 @@ Players need to think about:
 ## 6. Phase 4: Alliance Warzone (Open Design)
 
 > **Status: Early concept — many details TBD**
+
+> **Live since 2026-12-28:** [`planet-split.md`](planet-split.md) brought PvP forward to **L12**, on a planet of its own (planet 1 PvE up to L11, planet 2 PvP from L12). Guilds, protection rules and guild costs come later.
 
 ### 6.1 Vision
 
@@ -279,8 +285,8 @@ Strategic level→phase map only. Per-level XP, item limits, and unlocks are in 
 
 | Levels | Phase | Where the detail lives |
 |-------|-------|------------------------|
-| L1–L9 | Phase 1 (live) | phase-1-plan.md §3 — live XP (10→80), limits, quests |
-| L10–L21 | Phase 2 (live: L10–L13 region 1, L14–L16 region 2, L17–L21 region 3) | phase-2-plan.md §0 (live quests and unlocks), §3 (Crystal unlock spine) / §7.3 (level limits) |
+| L1–L9 | Phase 1 (live, planet 1) | phase-1-plan.md §3 — live XP (10→80), limits, quests |
+| L10–L21 | Phase 2 (live: L10–L11 region 1 on planet 1; from L12 on planet 2, PvP: L12–L13 landing coast and region 1, L14–L16 region 2, L17–L21 region 3) | phase-2-plan.md §0 (live quests and unlocks), §3 (Crystal unlock spine) / §7.3 (level limits) |
 | L18–L24 | Phase 3 | design only — Artillery, Fortified Tower (L18), Repair Station (L21) |
 | L25+ | Phase 4 | design only — Alliance system |
 
@@ -292,7 +298,7 @@ Strategic level→phase map only. Per-level XP, item limits, and unlocks are in 
 
 ```
 Phase 1 (L1-L9):   SAFE        — Learn basics, mostly-passive bots, guided quests   ("from safety to confidence")
-Phase 2 (L10-L21): EXPLORATORY — Find crystals, unlock new tech, fight defensive bots ("discovering what's possible")
+Phase 2 (L10-L21): EXPLORATORY — Find crystals, unlock new tech, fight defensive bots ("discovering what's possible"); PvP from L12 (planet 2)
 Phase 3 (L18-L24): INTENSE     — Survive bot attack waves, build defenses             ("I need to fight to survive")
 Phase 4 (L25+):    POLITICAL   — Choose alliances, guild warfare, player conflict      ("competing with other players")
 ```

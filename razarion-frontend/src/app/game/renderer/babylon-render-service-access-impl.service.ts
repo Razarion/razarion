@@ -1007,6 +1007,8 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
 
   createTerrainTile(terrainTile: TerrainTile): BabylonTerrainTile {
     try {
+      // The paths are the noob island's: they belong on the PvE planet only (docs/game-design/planet-split.md)
+      GroundPaths.setEnabled(!this.gwtAngularService.gwtAngularFacade.gameUiControl?.getPlanetConfig()?.isPvp?.());
       // Built outside Angular. A tile goes up in dozens of small tasks - idle callbacks, a timer
       // every 16 ms for its objects and sprites, the terrain helper's answers - and inside the zone
       // every one of them ended in a change detection run over the whole cockpit: 40 % of the main
@@ -1065,6 +1067,10 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
           }
         });
       this.babylonBaseItems.push(item);
+      const statusIcon = this.statusIconOf(item.getId());
+      if (statusIcon) {
+        item.setStatusIcon(statusIcon);
+      }
       this.tsSelectionService.tryReattachItem(item);
       // After the reattach, so a listener sees the item in the state the player sees it in.
       for (const listener of this.baseItemCreatedListeners) {
@@ -2756,9 +2762,36 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
    * der Deploy-Knopf gedrückt wird, sollte etwas da sein"). The spawn that follows is not shown
    * again; if none follows (the server refused the spot) the beam goes out after MAX_HOLD_MS.
    */
-  startDeployBeam(x: number, y: number, height: number): void {
+  /**
+   * The player's own deploy: beam and sound the moment the button is pressed. The sound came with the
+   * server's spawn, a round trip later - and on the first deploy only after its download had started
+   * then too (phone test 2026-12-28). startSpawn leaves both out for this spawn.
+   */
+  startDeployBeam(x: number, y: number, height: number, baseItemTypeId: number): void {
     this.deployBeam = {at: performance.now(), x, y};
     this.playSpawnEffect(x, y, height);
+    const spawnAudioId = this.spawnAudioIdOf(baseItemTypeId);
+    if (spawnAudioId != null) {
+      this.babylonAudioService.playAudioAtPosition(spawnAudioId, new Vector3(x, height, y));
+    }
+  }
+
+  /** Fetches the spawn sound of the unit the start placer deploys while the player still places it. */
+  preloadSpawnAudio(baseItemTypeId: number): void {
+    const spawnAudioId = this.spawnAudioIdOf(baseItemTypeId);
+    if (spawnAudioId != null) {
+      this.babylonAudioService.preloadAudio(spawnAudioId).catch(() => {
+        // Played without the preload then, as before
+      });
+    }
+  }
+
+  private spawnAudioIdOf(baseItemTypeId: number): number | null {
+    try {
+      return this.gwtAngularService.gwtAngularFacade.itemTypeService?.getBaseItemTypeAngular(baseItemTypeId)?.getSpawnAudioId() ?? null;
+    } catch (e) {
+      return null;
+    }
   }
 
   private playSpawnEffect(x: number, y: number, height: number): void {
@@ -2794,7 +2827,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       // BabylonSpawnEffect, which replaced the node particle set "Spawn" (see there).
       this.playSpawnEffect(x, y, z);
     }
-    if (spawnAudioId != null && this.isNearPicture(x, y, z)) {
+    if (spawnAudioId != null && !ownDeploy && this.isNearPicture(x, y, z)) {
       // Spatial: the server broadcasts every spawn on the planet (bot respawns, other players), so
       // a flat playAudio() rang out for spawns nobody could see.
       //
@@ -3303,6 +3336,42 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     return this.babylonBaseItems
       .filter(item => item.isSelected() && GwtHelper.gwtIssueStringEnum(item.diplomacy, Diplomacy) === Diplomacy.OWN)
       .map(item => item.getId());
+  }
+
+  /**
+   * The own factories that stand still for lack of Razarion, as the worker last reported them. Kept
+   * here and not only on the items: a factory scrolled out of view and back is a new instance.
+   */
+  private factoriesWaitingForRazarion = new Set<number>();
+
+  /** The own radars while the base lacks power for them, as GameUiControl last reported them. */
+  private radarsWithoutPower = new Set<number>();
+
+  setFactoriesWaitingForRazarion(factoryIds: number[]): void {
+    this.factoriesWaitingForRazarion = new Set(factoryIds);
+    this.updateStatusIcons();
+  }
+
+  setRadarsWithoutPower(radarIds: number[]): void {
+    this.radarsWithoutPower = new Set(radarIds);
+    this.updateStatusIcons();
+  }
+
+  private updateStatusIcons(): void {
+    for (const item of this.babylonBaseItems) {
+      item.setStatusIcon(this.statusIconOf(item.getId()));
+    }
+  }
+
+  /** Which icon an own building stands under, see BabylonBaseItemImpl.setStatusIcon. */
+  private statusIconOf(itemId: number): string | null {
+    if (this.factoriesWaitingForRazarion.has(itemId)) {
+      return 'babylon-gui/factory-waits-razarion.svg';
+    }
+    if (this.radarsWithoutPower.has(itemId)) {
+      return 'babylon-gui/radar-no-power.svg';
+    }
+    return null;
   }
 
   /** The live instance for an id, or null while the item is out of view and not rendered. */

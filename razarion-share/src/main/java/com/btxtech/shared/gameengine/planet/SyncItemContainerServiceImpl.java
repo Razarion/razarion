@@ -449,7 +449,7 @@ public class SyncItemContainerServiceImpl implements SyncItemContainerService {
             if (baseItemTypeId != null && syncBaseItem.getItemType().getId() != baseItemTypeId) {
                 return null;
             }
-            if (!playerBase.isEnemy(syncBaseItem.getBase())) {
+            if (!syncBaseItem.isEnemy(playerBase)) {
                 return null;
             }
             if (placeConfig.checkInside(syncBaseItem)) {

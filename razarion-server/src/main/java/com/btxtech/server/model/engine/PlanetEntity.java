@@ -37,6 +37,7 @@ public class PlanetEntity extends BaseEntity {
     private int houseSpace;
     private int startRazarion;
     private int maxRazarion;
+    private boolean pvp;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn
     private BaseItemTypeEntity startBaseItemType;
@@ -65,7 +66,8 @@ public class PlanetEntity extends BaseEntity {
                 .size(size)
                 .houseSpace(houseSpace)
                 .startRazarion(startRazarion)
-                .maxRazarion(maxRazarion);
+                .maxRazarion(maxRazarion)
+                .pvp(pvp);
         if (groundConfig != null) {
             planetConfig.setGroundConfigId(groundConfig.getId());
         }
@@ -82,6 +84,7 @@ public class PlanetEntity extends BaseEntity {
         houseSpace = planetConfig.getHouseSpace();
         startRazarion = planetConfig.getStartRazarion();
         maxRazarion = planetConfig.getMaxRazarion();
+        pvp = planetConfig.isPvp();
         size = planetConfig.getSize();
         this.startBaseItemType = startBaseItemType;
         if (this.itemTypeLimitation == null) {

@@ -19,6 +19,7 @@ export abstract class GwtAngularFacade {
   baseItemUiService!: BaseItemUiService
   modelDialogPresenter!: ModelDialogPresenter;
   serverRestartPresenter!: ServerRestartPresenter;
+  planetChangePresenter!: PlanetChangePresenter;
   inventoryTypeService!: InventoryTypeService;
   inventoryUiService!: InventoryUiService;
   terrainUiService!: TerrainUiService;
@@ -334,6 +335,11 @@ export interface PlanetConfig {
 
   /** Razarion a base can hold at most. 0 means unlimited, as PlayerBase.addResource reads it. */
   getMaxRazarion(): number;
+
+  getInternalName(): string;
+
+  /** The players of this planet are enemies of each other, see docs/game-design/planet-split.md. */
+  isPvp(): boolean;
 
   imitation4ItemType(itemTypeId: number): number;
 }
@@ -792,6 +798,12 @@ export interface MainCockpit {
 
   displayEnergy(consuming: number, generating: number): void;
 
+  /** The own factories that stand still for lack of Razarion, ids comma separated. See MainCockpit.displayFactoryWaitingForRazarion (Java). */
+  displayFactoryWaitingForRazarion(factoryIds: string): void;
+
+  /** The own radars while the base lacks power for them, ids comma separated. See MainCockpit.displayRadarsWithoutPower (Java). */
+  displayRadarsWithoutPower(radarIds: string): void;
+
   showRadar(radarState: RadarState): void;
 
   blinkAvailableUnlock(show: boolean): void
@@ -1005,6 +1017,14 @@ export interface ModelDialogPresenter {
   showRegisterDialog(): void;
 
   showSetUserNameDialog(): void;
+}
+
+/**
+ * The level reached belongs to a planet another server runs (docs/game-design/planet-split.md).
+ * Shows where the player goes and reloads when he takes off.
+ */
+export interface PlanetChangePresenter {
+  onPlanetChange(): void;
 }
 
 /**

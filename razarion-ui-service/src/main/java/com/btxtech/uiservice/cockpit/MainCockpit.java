@@ -16,6 +16,21 @@ public interface MainCockpit {
 
     void displayEnergy(int consuming, int generating);
 
+    /**
+     * Own factories that have something to build and stand still because the base has no Razarion
+     * for it - the player sees a factory stop and must know why, and which one. Their ids, comma
+     * separated; empty once all build again.
+     */
+    default void displayFactoryWaitingForRazarion(String factoryIds) {
+    }
+
+    /**
+     * The own radars while the base has not enough power for them: they stand there and the map loses
+     * the others, an icon over each says why. Their ids, comma separated; empty with power.
+     */
+    default void displayRadarsWithoutPower(String radarIds) {
+    }
+
     void showRadar(GameUiControl.RadarState radarState);
 
     void blinkAvailableUnlock(boolean show);

@@ -32,6 +32,7 @@ Game design and progression:
 - [Game Progression](game-design/progression.md) - Game flow, phases, units, quests, and balancing
 - [Phase 1 Plan](game-design/phase-1-plan.md) - Noob band: units, levels, bots, quests, map (live spec)
 - [Phase 2 Plan](game-design/phase-2-plan.md) - Frontier: live bots and quests (§0) and the June planning
+- [Planet Split](game-design/planet-split.md) - Concept: PvE planet 1 up to L11, PvP planet 2 from L12, guilds
 
 ### Deployment
 Deployment and operations:

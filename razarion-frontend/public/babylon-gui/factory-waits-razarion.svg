@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <!-- Over an own factory that stands still for lack of Razarion: the Razarion crystal in the amber of
+       the cockpit counter, on the dark red of its empty state, with a small hourglass for "waits". -->
+  <circle cx="32" cy="32" r="29" fill="#7f1d1d" fill-opacity="0.9" stroke="#f87171" stroke-width="3"/>
+  <g stroke="#1d1300" stroke-width="2" stroke-linejoin="round">
+    <polygon points="26,12 36,24 26,52 16,24" fill="#fbbf24"/>
+    <polygon points="26,12 31,24 26,52 21,24" fill="#fde68a"/>
+    <line x1="16" y1="24" x2="36" y2="24"/>
+  </g>
+  <g transform="translate(38 30)" stroke="#1d1300" stroke-width="1.5" stroke-linejoin="round">
+    <rect x="0" y="0" width="16" height="22" rx="3" fill="#fee2e2"/>
+    <polygon points="3,3 13,3 8,11 13,19 3,19 8,11" fill="#fbbf24"/>
+  </g>
+</svg>

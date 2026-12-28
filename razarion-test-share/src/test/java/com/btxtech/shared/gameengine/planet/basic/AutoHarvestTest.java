@@ -135,7 +135,7 @@ public class AutoHarvestTest {
     }
 
     private SyncBaseItem harvester(Character character) {
-        return item(character, new SyncHarvester(null, null, null));
+        return item(character, new SyncHarvester(null, null, null, null));
     }
 
     private SyncBaseItem item(Character character, SyncHarvester syncHarvester) {

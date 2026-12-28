@@ -8,6 +8,7 @@ import com.btxtech.server.service.history.CommunityTickerService;
 import com.btxtech.server.user.UserService;
 import com.btxtech.shared.datatypes.ChatMessage;
 import jakarta.transaction.Transactional;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -55,12 +56,17 @@ public class ChatService {
     static final String REEL_TEXT = "A new crossing to the mainland is on our Instagram";
     /** A post or reel of any account, with or without a query; only the shortcode is kept. */
     private static final Pattern INSTAGRAM_URL = Pattern.compile("^https://(?:www\\.)?instagram\\.com/(?:[A-Za-z0-9_.]+/)?(reel|p)/([A-Za-z0-9_-]{5,40})/?(?:\\?.*)?$");
+    static final long RELAY_MILLIS = 3000;
     private final ChatMessagesRepository chatMessagesRepository;
     private final UserService userService;
     private final ClientSystemConnectionService clientSystemConnectionService;
     private final Map<String, Deque<Long>> sentPerUser = new ConcurrentHashMap<>();
     private final Logger logger = LoggerFactory.getLogger(ChatService.class);
     private OperatorAlertService operatorAlertService;
+    // Planet split: one server per planet, one chat for all. A message goes out to this server's
+    // players at once; the other servers pick it up from the database (relayFromOtherServers).
+    private final Set<Long> sentHere = ConcurrentHashMap.newKeySet();
+    private volatile Long relayedUpTo;
 
     public ChatService(ChatMessagesRepository chatMessagesRepository, UserService userService, ClientSystemConnectionService clientSystemConnectionService, CommunityTickerService communityTickerService) {
         this.chatMessagesRepository = chatMessagesRepository;
@@ -76,6 +82,35 @@ public class ChatService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setOperatorAlertService(OperatorAlertService operatorAlertService) {
         this.operatorAlertService = operatorAlertService;
+    }
+
+    private void broadcast(ChatMessageEntity chatMessageEntity) {
+        sentHere.add(chatMessageEntity.getId());
+        clientSystemConnectionService.sendChatMessage(chatMessageEntity.toChatMessage());
+    }
+
+    /**
+     * The messages written by another server - the server of the other planet - to this server's
+     * players, a few seconds late. A message of this server is skipped: it went out when it was
+     * written. With one server there is nothing to relay and this costs one small query.
+     */
+    @Scheduled(fixedDelay = RELAY_MILLIS)
+    @Transactional
+    public void relayFromOtherServers() {
+        try {
+            if (relayedUpTo == null) {
+                relayedUpTo = chatMessagesRepository.findTopByOrderByIdDesc().map(ChatMessageEntity::getId).orElse(0L);
+                return;
+            }
+            for (ChatMessageEntity entity : chatMessagesRepository.findTop200ByIdGreaterThanOrderByIdAsc(relayedUpTo)) {
+                if (!sentHere.remove(entity.getId())) {
+                    clientSystemConnectionService.sendChatMessage(entity.toChatMessage());
+                }
+                relayedUpTo = entity.getId();
+            }
+        } catch (Exception e) {
+            logger.warn("Chat: relay from other servers failed: {}", e.getMessage());
+        }
     }
 
     /** What a client joining the chat is shown: the latest messages, oldest first. */
@@ -103,7 +138,7 @@ public class ChatService {
         var chatMessageEntity = chatMessagesRepository.save(new ChatMessageEntity()
                 .init(userContext.getUserId(), name, text));
 
-        clientSystemConnectionService.sendChatMessage(chatMessageEntity.toChatMessage());
+        broadcast(chatMessageEntity);
         if (operatorAlertService != null) {
             operatorAlertService.onChatMessage(userContext.getUserId(), name);
         }
@@ -117,14 +152,14 @@ public class ChatService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empty answer");
         }
         var chatMessageEntity = chatMessagesRepository.save(new ChatMessageEntity().init(null, ASSISTANT_NAME, text));
-        clientSystemConnectionService.sendChatMessage(chatMessageEntity.toChatMessage());
+        broadcast(chatMessageEntity);
     }
 
     void announceLeftNoobIsland(String userId) {
         try {
             String name = userService.getUserNames(Set.of(userId)).getOrDefault(userId, guestName(userId));
             var chatMessageEntity = chatMessagesRepository.save(new ChatMessageEntity().init(null, NEWS_NAME, leftNoobIslandText(name)));
-            clientSystemConnectionService.sendChatMessage(chatMessageEntity.toChatMessage());
+            broadcast(chatMessageEntity);
         } catch (Exception e) {
             logger.warn("Chat: left-noob-island announcement failed: {}", e.getMessage());
         }
@@ -147,7 +182,7 @@ public class ChatService {
         var chatMessageEntity = chatMessagesRepository.save(new ChatMessageEntity()
                 .init(null, NEWS_NAME, REEL_TEXT)
                 .instagramUrl(permalink));
-        clientSystemConnectionService.sendChatMessage(chatMessageEntity.toChatMessage());
+        broadcast(chatMessageEntity);
         return true;
     }
 

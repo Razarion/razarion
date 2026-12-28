@@ -883,7 +883,11 @@ public class BaseItemService {
     public boolean isEnemy(SyncBaseItem syncBaseItem1, SyncBaseItem syncBaseItem2) {
         PlayerBase playerBase1 = syncBaseItem1.getBase();
         PlayerBase playerBase2 = syncBaseItem2.getBase();
-        return playerBase1.isEnemy(playerBase2);
+        return isEnemy(playerBase1, playerBase2);
+    }
+
+    public boolean isEnemy(PlayerBase playerBase1, PlayerBase playerBase2) {
+        return playerBase1.isEnemy(playerBase2, planetConfig != null && planetConfig.isPvp());
     }
 
     public boolean isHouseSpaceExceeded(PlayerBaseFull playerBase, BaseItemType toBeBuiltType) {

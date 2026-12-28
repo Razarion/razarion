@@ -121,6 +121,14 @@ public class MainCockpitService {
         mainCockpit.displayItemCount(itemCount, usedHouseSpace, houseSpace);
     }
 
+    public void displayRadarsWithoutPower(String radarIds) {
+        mainCockpit.displayRadarsWithoutPower(radarIds);
+    }
+
+    public void displayFactoryWaitingForRazarion(String factoryIds) {
+        mainCockpit.displayFactoryWaitingForRazarion(factoryIds);
+    }
+
     public void onEnergyChanged(int consuming, int generating) {
         mainCockpit.displayEnergy(consuming, generating);
     }

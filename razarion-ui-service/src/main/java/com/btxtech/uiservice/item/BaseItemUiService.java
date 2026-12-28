@@ -77,11 +77,15 @@ public class BaseItemUiService {
     private final Provider<UserUiService> userUiService;
     private final BabylonRendererService babylonRendererService;
     private PlayerBaseDto myBase;
+    // Other players count as enemies, see PlanetConfig#isPvp
+    private boolean pvp;
     private int resources;
     private int houseSpace;
     private int usedHouseSpace;
     private int itemCount;
     private boolean hasRadar;
+    /** The ids of the own finished radars, comma separated in id order, see getRadarIds(). */
+    private String radarIds = "";
     private NativeSyncBaseItemTickInfo[] nativeSyncBaseItemTickInfos = new NativeSyncBaseItemTickInfo[0];
     private SyncBaseItemSetPositionMonitor syncBaseItemSetPositionMonitor;
     private ViewField viewField;
@@ -148,6 +152,7 @@ public class BaseItemUiService {
         int houseSpace = 0;
         int usedHouseSpace = 0;
         boolean radar = false;
+        List<Integer> radarItemIds = new ArrayList<>();
         DecimalPosition viewFiledCenter = viewField != null ? viewField.calculateCenter() : null;
         if (syncBaseItemSetPositionMonitor != null) {
             syncBaseItemSetPositionMonitor.setInvisibleSyncBaseItemTickInfo(null, null, null);
@@ -179,6 +184,7 @@ public class BaseItemUiService {
                     }
                     if (baseItemType.getSpecialType() != null && baseItemType.getSpecialType().isMiniTerrain() && isBuildup) {
                         radar = true;
+                        radarItemIds.add(nativeSyncBaseItemTickInfo.id);
                     }
                 }
                 updateSyncItemMonitor(nativeSyncBaseItemTickInfo);
@@ -309,10 +315,24 @@ public class BaseItemUiService {
                 cockpitStateChangedCallback.run();
             }
         }
-        if (hasRadar != radar) {
+        radarItemIds.sort(null);
+        StringBuilder ids = new StringBuilder();
+        for (Integer id : radarItemIds) {
+            if (ids.length() > 0) {
+                ids.append(',');
+            }
+            ids.append(id);
+        }
+        if (hasRadar != radar || !radarIds.contentEquals(ids)) {
             hasRadar = radar;
+            radarIds = ids.toString();
             gameUiControl.get().onRadarStateChanged(hasRadar);
         }
+    }
+
+    /** The own finished radars, ids comma separated ("" for none): an icon goes over them without power. */
+    public String getRadarIds() {
+        return radarIds;
     }
 
     public void onProjectileFired(int syncBaseItemId, int tagetSyncBaseItemId, DecimalPosition targetPosition) {
@@ -448,12 +468,23 @@ public class BaseItemUiService {
 
     public boolean isMyEnemy(SyncBaseItemSimpleDto syncBaseItem) {
         try {
-            return getBase(syncBaseItem).getCharacter() == Character.BOT;
+            return isEnemyBase(getBase(syncBaseItem));
         } catch (Exception e) {
             // This may happen if own base gets lost and notified while items are still in syncItemStates variable
             // Occurs white BaseItemPlacer in GameUiControl restart base scenario after base is lost
             return true;
         }
+    }
+
+    public void setPvp(boolean pvp) {
+        this.pvp = pvp;
+    }
+
+    private boolean isEnemyBase(PlayerBaseDto base) {
+        if (base.getCharacter() == Character.BOT) {
+            return true;
+        }
+        return pvp && base.getCharacter() == Character.HUMAN && (myBase == null || base.getBaseId() != myBase.getBaseId());
     }
 
     public boolean isMyEnemy(BabylonBaseItem babylonBaseItem) {
@@ -462,7 +493,7 @@ public class BaseItemUiService {
 
     public boolean isMyEnemy(NativeSyncBaseItemTickInfo nativeSyncBaseItemTickInfo) {
         try {
-            return getBase(nativeSyncBaseItemTickInfo.baseId).getCharacter() == Character.BOT;
+            return isEnemyBase(getBase(nativeSyncBaseItemTickInfo.baseId));
         } catch (Exception e) {
             // This may happen if own base gets lost and notified while items are still in syncItemStates variable
             // Occurs white BaseItemPlacer in GameUiControl restart base scenario after base is lost

@@ -330,6 +330,20 @@ When a game item needs to be rendered:
 8. Return RenderObject with node, animations, and effects
 ```
 
+
+### A spare copy for the unit a factory builds (2026-12-28)
+
+Copying a model costs: a Viper took 39-73 ms on a phone (`[TickApplySlow] createMaxType="Viper"`),
+right when it came out of the factory, and the picture stood still. When an own factory starts a
+unit, `BabylonModelService.prepareSpareModel3D` makes one hidden copy of its model in an idle moment
+(`requestIdleCallback`, at most 3 s late); `BabylonItemImpl` takes it with `takeModel3D` when the
+unit appears, else copies as before. Nothing is made at start, and never more than one copy per model
+and diplomacy.
+
+The own deploy's spawn sound plays with the beam when "Deploy" is pressed
+(`startDeployBeam`), not a round trip later with the server's spawn; the sound is fetched while the
+start placer is open (`preloadSpawnAudio`).
+
 ## REST API Reference
 
 ### GLTF

@@ -198,6 +198,9 @@
            the number appears at all, so it carries it. -->
       <span [ngClass]="'compact-status-razarion razarion-' + mainCockpit.razarionState">
         <i class="pi pi-sparkles"></i> {{ mainCockpit.resources }}
+        @if (mainCockpit.factoryWaitingForRazarion) {
+          <i class="pi pi-hourglass"></i>
+        }
       </span>
       <span><i class="pi pi-home"></i> {{ mainCockpit.displayHouseSpace }}</span>
       <!-- Power was only in the menu behind the burger, so on a phone nobody saw it run out - and over
@@ -472,6 +475,7 @@
   }
 
   <server-restart #serverRestartComponent></server-restart>
+  <planet-change #planetChangeComponent></planet-change>
 
   @if (!!modelDialogPresenter.title || modelDialogPresenter.showNext) {
     <div class="splash">

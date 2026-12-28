@@ -74,6 +74,16 @@ server.tool(
 );
 
 server.tool(
+  'pvp_report',
+  'How bad the scrapping on the PvP planet is, from the game history (all planets, up to 90 days, not only since the ' +
+    'recorder started): player units lost to other players and bases wiped per day and planet; per wipe the minutes ' +
+    'since the victim landed (first base on that planet), victim and killer level, units lost before, and what the ' +
+    'victim did in the 24 h after: rebuilt, played-on, left, or open (24 h not over).',
+  { days: z.number().optional().describe('Default 14, at most 90') },
+  async ({ days }) => ok(await get('/api/pvp?days=' + (days ?? 14))),
+);
+
+server.tool(
   'stalls',
   'Players with a base whose current quest has been open at least minMinutes, longest first, with what they did since ' +
     'the quest started. The place to look for where players get stuck.',

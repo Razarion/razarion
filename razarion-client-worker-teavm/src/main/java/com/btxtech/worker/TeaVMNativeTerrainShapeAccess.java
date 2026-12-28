@@ -916,9 +916,11 @@ public class TeaVMNativeTerrainShapeAccess implements NativeTerrainShapeAccess {
         return JsUint16ArrayWrapper.wrap(array);
     }
 
-    // Fetch helpers with callbacks
+    // Fetch helpers with callbacks. A REST url gets the path of the planet server in front
+    // (/planet2 ...): a worker has no localStorage, so the page passes it in the worker url
+    // (TeaVMClientGameEngineControl).
     @JSBody(params = {"url", "successCallback", "errorCallback"}, script =
-            "fetch(url)" +
+            "fetch(" + JsFetch.PLANET_URL + ")" +
             ".then(function(response) { " +
             "  if (!response.ok) throw new Error(response.status + ' ' + response.statusText);" +
             "  return response.json();" +
@@ -933,7 +935,7 @@ public class TeaVMNativeTerrainShapeAccess implements NativeTerrainShapeAccess {
 
     /** {@code priority} is a hint; a browser without it ignores the option. */
     @JSBody(params = {"url", "low", "successCallback", "errorCallback"}, script =
-            "fetch(url, low ? {priority: 'low'} : undefined)" +
+            "fetch(" + JsFetch.PLANET_URL + ", low ? {priority: 'low'} : undefined)" +
             ".then(function(response) { " +
             "  if (!response.ok) throw new Error(response.status + ' ' + response.statusText);" +
             "  return response.arrayBuffer();" +

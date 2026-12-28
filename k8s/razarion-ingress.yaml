@@ -18,6 +18,14 @@ spec:
     - host: razarion.com
       http:
         paths:
+          # Planet 2 (PvP) has its own server, see docs/game-design/planet-split.md
+          - path: /planet2/*
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: razarion-server-planet2-service
+                port:
+                  number: 80
           - path: /*
             pathType: ImplementationSpecific
             backend:
@@ -28,6 +36,14 @@ spec:
     - host: www.razarion.com
       http:
         paths:
+          # Planet 2 (PvP) has its own server, see docs/game-design/planet-split.md
+          - path: /planet2/*
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: razarion-server-planet2-service
+                port:
+                  number: 80
           - path: /*
             pathType: ImplementationSpecific
             backend:

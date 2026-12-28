@@ -1,5 +1,8 @@
 package com.btxtech.server.service.history;
 
+import com.btxtech.server.service.engine.ServerGameEngineService;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.btxtech.server.model.UserEntity;
 import com.btxtech.server.model.engine.LevelEntity;
 import com.btxtech.server.model.history.GameHistory;
@@ -83,6 +86,8 @@ public class HistoryService {
     private final RecorderFeedService recorderFeedService;
     private final Logger logger = LoggerFactory.getLogger(HistoryService.class);
     private final AtomicLong droppedCount = new AtomicLong();
+    private ServerGameEngineService serverGameEngineService;
+    private volatile Integer planetId;
     private final ExecutorService writeExecutor = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(QUEUE_CAPACITY),
@@ -97,6 +102,24 @@ public class HistoryService {
                     logger.warn("Game history write queue full ({}); dropping entries. Total dropped: {}", QUEUE_CAPACITY, dropped);
                 }
             });
+
+    /** Set by Spring; a setter so the tests can build the service without it. */
+    @Autowired(required = false)
+    public void setServerGameEngineService(@Lazy ServerGameEngineService serverGameEngineService) {
+        this.serverGameEngineService = serverGameEngineService;
+    }
+
+    /** This server's planet, read once: a server runs one planet for its whole life. */
+    private Integer planetId() {
+        if (planetId == null && serverGameEngineService != null) {
+            try {
+                planetId = serverGameEngineService.planetId();
+            } catch (Exception e) {
+                logger.warn("Game history: planet unknown: {}", e.getMessage());
+            }
+        }
+        return planetId;
+    }
 
     public HistoryService(MongoTemplate mongoTemplate, CommunityTickerService communityTickerService, RecorderFeedService recorderFeedService) {
         this.mongoTemplate = mongoTemplate;
@@ -463,7 +486,8 @@ public class HistoryService {
     private void save(GameHistory gameHistory) {
         Date now = new Date();
         gameHistory.serverTime(now);
-        Duration retention = retention(gameHistory.getType());
+        gameHistory.planetId(planetId());
+        Duration retention = retention(gameHistory);
         gameHistory.expireAt(retention != null ? new Date(now.getTime() + retention.toMillis()) : null);
         communityTickerService.onHistory(gameHistory);
         recorderFeedService.onHistory(gameHistory);
@@ -486,8 +510,14 @@ public class HistoryService {
      * everything a real user did is kept long. Adjust {@link #SHORT_RETENTION}/{@link #LONG_RETENTION}
      * (or return null here for "never expire") to tune.
      */
-    private static Duration retention(GameHistoryType type) {
+    static Duration retention(GameHistory gameHistory) {
+        GameHistoryType type = gameHistory.getType();
         if (type == null) {
+            return LONG_RETENTION;
+        }
+        if (gameHistory.isPlayerAgainstPlayer()
+                || (type == GameHistoryType.BASE_CREATED && gameHistory.getSource() == GameHistorySource.HUMAN)) {
+            // Few, and the scrapping on the PvP planet is measured over weeks - from the landing on
             return LONG_RETENTION;
         }
         return switch (type) {

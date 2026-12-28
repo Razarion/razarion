@@ -50,7 +50,8 @@ class ServerLevelQuestServiceOffTickTest {
                 mock(XConversionService.class),
                 mock(MetaConversionService.class),
                 mock(HistoryService.class),
-                executor);
+                executor,
+                mock(PlanetRouteService.class));
         LevelEntity level2 = mock(LevelEntity.class);
         when(level2.getXp2LevelUp()).thenReturn(30);
         when(levelCrudService.getEntity(2)).thenReturn(level2);

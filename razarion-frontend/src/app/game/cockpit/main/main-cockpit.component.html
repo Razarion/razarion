@@ -9,6 +9,13 @@
        space it costs. Each row closes the panel, since what it opens is a dialog that would
        otherwise sit on top of it. -->
   <div class="menu-list">
+    @if (planetName) {
+      <div class="menu-readout">
+        <i class="pi pi-globe"></i>
+        <span class="menu-label">Planet</span>
+        <span class="menu-value">{{ planetName }}@if (planetPvp) { · PvP }</span>
+      </div>
+    }
     <div class="menu-readout">
       <i class="pi pi-crown"></i>
       <span class="menu-label">Experience</span>
@@ -102,6 +109,16 @@
        field, and the field is where the eye belongs. -->
   <div class="hud-topbar hud-frame">
     <div class="hud-frame-inner hud-topbar-inner">
+      @if (planetName) {
+        <div class="hud-stat hud-planet" [pTooltip]="planetName + (planetPvp ? ' - PvP: the other players can attack you' : '')" tooltipPosition="bottom">
+          <i class="pi pi-globe hud-stat-icon"></i>
+          <span class="hud-stat-value hud-planet-name">{{ planetName }}</span>
+          @if (planetPvp) {
+            <span class="hud-stat-label hud-pvp">PvP</span>
+          }
+        </div>
+        <span class="hud-sep"></span>
+      }
       <!-- The player's own name: the others see it over the units, in the chat and in greetings,
            and without this the player did not know it. -->
       @if (presenceService.me(); as me) {
@@ -148,6 +165,9 @@
            [pTooltip]="razarionTooltip()">
         <i class="pi pi-sparkles hud-stat-icon"></i>
         <span class="hud-stat-value">{{ resources }}</span>
+        @if (factoryWaitingForRazarion) {
+          <span class="hud-stat-label">factory waits</span>
+        }
       </div>
 
       <!-- Who else is playing. Only once there is somebody: "0 online" would tell a newcomer the

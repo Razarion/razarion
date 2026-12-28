@@ -12,6 +12,7 @@ import com.btxtech.server.service.tracking.RedditConversionService;
 import com.btxtech.server.service.tracking.XConversionService;
 import com.btxtech.server.service.tracking.UserActivityService;
 import com.btxtech.server.user.UserService;
+import com.btxtech.shared.datatypes.LifecyclePacket;
 import com.btxtech.shared.datatypes.UserContext;
 import com.btxtech.shared.dto.SlaveQuestInfo;
 import com.btxtech.shared.gameengine.datatypes.BackupPlanetInfo;
@@ -46,6 +47,7 @@ public class ServerLevelQuestService implements QuestListener {
     private final MetaConversionService metaConversionService;
     private final HistoryService historyService;
     private final EngineEventExecutor engineEventExecutor;
+    private final PlanetRouteService planetRouteService;
 
     public ServerLevelQuestService(QuestService questService,
                                    ServerGameEngineService serverGameEngineCrudPersistence,
@@ -60,7 +62,9 @@ public class ServerLevelQuestService implements QuestListener {
                                    XConversionService xConversionService,
                                    MetaConversionService metaConversionService,
                                    HistoryService historyService,
-                                   EngineEventExecutor engineEventExecutor) {
+                                   EngineEventExecutor engineEventExecutor,
+                                   PlanetRouteService planetRouteService) {
+        this.planetRouteService = planetRouteService;
         this.engineEventExecutor = engineEventExecutor;
         this.questService = questService;
         this.serverGameEngineCrudPersistence = serverGameEngineCrudPersistence;
@@ -126,7 +130,11 @@ public class ServerLevelQuestService implements QuestListener {
                 redditConversionService.sendLevelUpEvent(userId, newLevel.getNumber());
                 xConversionService.sendLevelUpEvent(userId, newLevel.getNumber());
                 metaConversionService.sendLevelUpEvent(userId, newLevel.getNumber());
-                applyLevelUp(userId, userContext, newLevel);
+                if (applyLevelUp(userId, userContext, newLevel)) {
+                    // Gone to another planet: its server activates the next quest there
+                    userService.addCompletedServerQuest(userId, questConfig);
+                    return;
+                }
             } else {
                 logger.warn("No next level found for: {}", currentLevel);
             }
@@ -159,7 +167,7 @@ public class ServerLevelQuestService implements QuestListener {
      * {@link UserService#getUserContextTransactional} on the quest-listener path where no transaction is
      * open, the plain read behind the transactional backend entry points.
      */
-    private void applyLevelUp(String userId, UserContext userContext, LevelEntity newLevel) {
+    private boolean applyLevelUp(String userId, UserContext userContext, LevelEntity newLevel) {
         userContext.levelId(newLevel.getId());
         userContext.xp(0);
         historyService.onLevelUp(userId, newLevel);
@@ -169,6 +177,25 @@ public class ServerLevelQuestService implements QuestListener {
         serverGameEngineControlInstance.get().onLevelChanged(userId, newLevel.getId());
         userService.persistLevel(userId, newLevel);
         userService.persistXp(userId, 0);
+        return leavePlanetIfForeign(userId, newLevel);
+    }
+
+    /**
+     * The new level belongs to a planet another server runs (docs/game-design/planet-split.md):
+     * the base here goes, and the client reloads - the server it asks then sends it on to the
+     * planet's server, which starts the player there.
+     *
+     * @return true if the player left this planet
+     */
+    private boolean leavePlanetIfForeign(String userId, LevelEntity newLevel) {
+        String foreignPlanetPath = planetRouteService.foreignPlanetPath(newLevel.getId());
+        if (foreignPlanetPath == null) {
+            return false;
+        }
+        logger.info("User {} reached level {} and leaves for the planet at '{}'", userId, newLevel.getNumber(), foreignPlanetPath);
+        serverGameEngineControlInstance.get().leavePlanet(userId);
+        clientSystemConnectionService.sendLifecyclePacket(userId, new LifecyclePacket().setType(LifecyclePacket.Type.PLANET_CHANGE));
+        return true;
     }
 
     /**
@@ -199,6 +226,11 @@ public class ServerLevelQuestService implements QuestListener {
     }
 
     public void activateNextPossibleQuest(String userId) {
+        if (isOnForeignPlanet(userId)) {
+            // Another server runs the planet of this player: its quests are activated there, and
+            // the quests of this planet are not his - the dead-end rescue below would level him up
+            return;
+        }
         QuestConfig newQuest = userService.getAndSaveNewQuest(userId);
         while (newQuest == null && levelUpOutOfQuestDeadEnd(userId)) {
             newQuest = userService.getAndSaveNewQuest(userId);
@@ -256,8 +288,8 @@ public class ServerLevelQuestService implements QuestListener {
         }
         logger.warn("User {} ran out of quests on level {} with {} of {} xp - levelling him up to {} to break the dead end",
                 userId, currentLevel.getNumber(), userContext.getXp(), currentLevel.getXp2LevelUp(), nextLevel.getNumber());
-        applyLevelUp(userId, userContext, nextLevel);
-        return true;
+        // Gone to another planet: nothing more to ask for here
+        return !applyLevelUp(userId, userContext, nextLevel);
     }
 
     private boolean isUnfulfillableUnlockQuest(String userId, QuestConfig questConfig) {
@@ -347,6 +379,9 @@ public class ServerLevelQuestService implements QuestListener {
     public void reactivatePersistedQuests(BackupPlanetInfo backupPlanetInfo) {
         Map<String, QuestConfig> activeQuests = userService.findActiveQuests4Users();
         activeQuests.forEach((userId, questConfig) -> {
+            if (isOnForeignPlanet(userId)) {
+                return; // his quest runs on the server of his planet
+            }
             try {
                 resolveStartRegionIfNeeded(questConfig);
                 questService.activateCondition(userId, questConfig);
@@ -365,6 +400,14 @@ public class ServerLevelQuestService implements QuestListener {
             userService.clearActiveQuest(userId);
             historyService.onQuest(userId, oldQuest, GameHistoryType.QUEST_DEACTIVATED);
         }
+    }
+
+    private boolean isOnForeignPlanet(String userId) {
+        if (!planetRouteService.isConfigured()) {
+            return false;
+        }
+        Integer levelId = userService.getUserContextTransactional(userId).getLevelId();
+        return levelId != null && planetRouteService.foreignPlanetPath(levelId) != null;
     }
 
     private void resolveStartRegionIfNeeded(QuestConfig questConfig) {

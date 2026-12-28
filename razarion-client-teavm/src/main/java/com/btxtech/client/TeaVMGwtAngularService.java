@@ -1,6 +1,7 @@
 package com.btxtech.client;
 
 import com.btxtech.client.bridge.AngularProxyFactory;
+import com.btxtech.client.jso.JsWindow;
 import com.btxtech.client.jso.JsConsole;
 import com.btxtech.client.jso.facade.JsGameCommandService;
 import com.btxtech.client.jso.facade.JsGwtAngularFacade;
@@ -139,6 +140,17 @@ public class TeaVMGwtAngularService {
             return;
         }
         facade.onServerRestartAnnounced(seconds);
+    }
+
+    /**
+     * The new level belongs to another planet: Angular tells the player and reloads when he takes off.
+     */
+    public void onPlanetChange() {
+        if (facade == null) {
+            JsWindow.reload();
+            return;
+        }
+        facade.onPlanetChange();
     }
 
     public void onServerRestartCancelled() {

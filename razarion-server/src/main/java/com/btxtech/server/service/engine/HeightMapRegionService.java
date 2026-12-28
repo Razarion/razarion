@@ -6,7 +6,9 @@ import com.btxtech.shared.gameengine.planet.terrain.HeightMapBlocks;
 import com.btxtech.shared.gameengine.planet.terrain.TerrainUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
@@ -112,6 +114,14 @@ public class HeightMapRegionService {
     /** Planet -> the digest its {@link #maps} entry was last read for. */
     private final ConcurrentHashMap<Integer, String> currentDigests = new ConcurrentHashMap<>();
 
+    // The planet this server runs; null in tests, which then warm every planet
+    private ServerGameEngineService serverGameEngineService;
+
+    @Autowired(required = false)
+    public void setServerGameEngineService(@Lazy ServerGameEngineService serverGameEngineService) {
+        this.serverGameEngineService = serverGameEngineService;
+    }
+
     public HeightMapRegionService(PlanetCrudService planetCrudService) {
         this.planetCrudService = planetCrudService;
     }
@@ -134,6 +144,11 @@ public class HeightMapRegionService {
     @EventListener(ApplicationReadyEvent.class)
     public void warmUp() {
         startWarmUp("height-map-warm-up", () -> {
+            if (serverGameEngineService != null) {
+                // Only the planet this server runs: the others are served by their own server
+                warmUpPlanet(serverGameEngineService.planetId());
+                return;
+            }
             for (PlanetConfig planetConfig : planetCrudService.read()) {
                 warmUpPlanet(planetConfig.getId());
             }

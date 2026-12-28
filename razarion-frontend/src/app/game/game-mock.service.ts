@@ -634,6 +634,14 @@ export class GameMockService {
           return 100000;
         }
 
+        getInternalName(): string {
+          return 'Planet 1';
+        }
+
+        isPvp(): boolean {
+          return false;
+        }
+
         imitation4ItemType(itemTypeId: number): number {
           return 5;
         }

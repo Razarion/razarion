@@ -1,0 +1,27 @@
+@if (departing) {
+  <div class="planet-overlay">
+    <div class="planet-box hud-plate">
+      <i class="pi pi-globe planet-icon"></i>
+      <div class="planet-title">Level 12 - on to the next planet</div>
+      <div class="planet-text">
+        <div>You know your trade now: building, harvesting, fighting, the water and the unlocks.</div>
+        <div class="planet-pvp">The next planet is <b>PvP</b>: the other players are your enemies. You can
+          attack their bases - and they can attack yours.</div>
+        <div>Your level, your unlocks and your crystals come with you. Your base stays behind -
+          you start a new one where you land.</div>
+      </div>
+      <p-button label="Take off" icon="pi pi-send" (onClick)="takeOff()"></p-button>
+    </div>
+  </div>
+}
+
+@if (arrived && !departing) {
+  <div class="planet-arrival hud-plate">
+    <i class="pi pi-globe planet-arrival-icon"></i>
+    <div class="planet-arrival-text">
+      <div class="planet-arrival-title">Welcome to the new planet</div>
+      <div>Other players are enemies here - red on the map. Build up and keep an eye on your base.</div>
+    </div>
+    <p-button icon="pi pi-times" [text]="true" [rounded]="true" size="small" (onClick)="closeArrival()"></p-button>
+  </div>
+}

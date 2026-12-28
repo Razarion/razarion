@@ -25,13 +25,21 @@ export function prefetchTerrain(win: any = window): void {
   if (typeof win.fetch !== 'function') {
     return;
   }
-  win.fetch(PREFETCH_URL)
+  // A player of another planet is served by that planet's server (/planet2 ...), the same path the
+  // worker will fetch from - see auth.interceptor.ts getPlanetPath().
+  let planetPath = '';
+  try {
+    planetPath = (win.localStorage && win.localStorage.getItem('razarion.planetPath')) || '';
+  } catch (e) {
+    // no storage: the default planet
+  }
+  win.fetch(planetPath + PREFETCH_URL)
     .then((response: Response) => response.ok ? response.json() : [])
     .then((urls: string[]) => {
       for (const url of urls || []) {
         // Read to the end: a body nobody pulls may be held back, and a half-cached response is no
         // use to the worker.
-        win.fetch(url).then((response: Response) => response.arrayBuffer()).catch(() => {
+        win.fetch(planetPath + url).then((response: Response) => response.arrayBuffer()).catch(() => {
         });
       }
     })

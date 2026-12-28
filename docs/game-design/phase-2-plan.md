@@ -15,7 +15,9 @@
 >
 > **Bot naming convention:** **`(Bot1) X`** = the existing Phase-1 bot units (drop-free); **`(Bot2) X`** = the new drop-enabled Phase-2 variants (§4.1). Production internalNames are still **`(Bot) X`** today — rename `(Bot) X` → `(Bot1) X` is a pending cosmetic step bundled with the Phase-2 build (IDs unchanged; bot configs reference by ID).
 >
-> **Read §0 first.** §0 is Phase 2 as it is built (PROD 2026-12-02): §0.1 the quest arc, §0.2 the bots, §0.3–§0.5 the changes of 2026-12-02 and why. §1–§9 are the planning of June 2026; the bots that were actually built (§0.2) differ from the archetypes of §5, and the quest arc (§0.1) from the proposal of §7.4.
+> **Two planets since 2026-12-28** ([`planet-split.md`](planet-split.md)): L10–L11 are played on **planet 1** (planet 119, PvE, server-game-engine 3), everything from **L12** on **planet 2** (planet 117, **PvP**, server-game-engine 4), starting on the landing coast. Positions in this document are the same on both planets.
+>
+> **Read §0 first.** §0 is Phase 2 as it is built (PROD 2026-12-02, quests and bots re-read 2026-12-28): §0.1 the quest arc, §0.2 the bots, §0.3–§0.5 the changes of 2026-12-02 and why. §1–§9 are the planning of June 2026; the bots that were actually built (§0.2) differ from the archetypes of §5, and the quest arc (§0.1) from the proposal of §7.4.
 
 ## Contents
 
@@ -50,9 +52,9 @@
 
 ---
 
-## 0. Live state (2026-12-02)
+## 0. Live state (2026-12-02, re-read 2026-12-28)
 
-Read from production (server-game-engine 3). Phase 2 is split into sub-regions with their own start regions: **122 "Phase 2 region 1"** (from L9, the landing region), **134 "Phase 2 region 2"** (from L14), **135 "Phase 2 region 3"** (from L17) — see [`progression.md`](progression.md) §4.1.
+Read from production. Phase 2 is split into sub-regions with their own start regions: **122 "Phase 2 region 1"** (from L9, the landing region, planet 1, server-game-engine 3), and on planet 2 (server-game-engine 4) **137 "Planet 2 landing coast"** (from L12), **134 "Phase 2 region 2"** (from L14), **135 "Phase 2 region 3"** (from L17) — see [`progression.md`](progression.md) §4.1.
 
 ### 0.1 Quests L10–L20
 
@@ -68,9 +70,9 @@ flowchart TB
         direction LR
         Q405[405 Unlock Vipers +3] --> Q419[419 Nine Vipers<br/>from L12] --> Q412[412 Kill 3 at the Uplink camps] --> Q413[413 Pick up a box]
     end
-    subgraph L12["L12 · Second Round"]
+    subgraph L12["L12 · Second Round · planet 2"]
         direction LR
-        Q417[417 Unlock Vipers +3] --> N1[new: Twelve Vipers] --> N2[new: Kill 6]
+        Q417[417 Unlock Vipers +3] --> N1[491 Twelve Vipers] --> N2[492 Kill 5]
     end
     subgraph L13["L13 · The Badger"]
         direction LR
@@ -78,15 +80,15 @@ flowchart TB
     end
     subgraph L14["L14 · Fleet and House"]
         direction LR
-        N3[new: Unlock ×2<br/>Hydras +3, House] --> Q418[418 House<br/>from L12] --> Q435[435 Six Hydras] --> Q436[436 Sink 6 Hydras at Water front] --> Q437[437 Harvest 10]
+        Q501[501 Harbour at the lake] --> N3[493/494 Unlock ×2<br/>Hydras +3, House] --> Q418[418 House<br/>from L12] --> Q435[435 Six Hydras] --> Q436[436 Sink 6 Hydras at Water front] --> Q437[437 Harvest 10]
     end
     subgraph L15["L15 · Heavy Unit"]
         direction LR
-        Q444[444 Badger] --> Q445[445 Kill 3 Teslas at Water back] --> Q446[446 Kill 10 at the Water bots]
+        Q444[444 Badger] --> Q498[498 Load the Badger] --> Q499[499 Sail to the island] --> Q500[500 Land on the island] --> Q445[445 Kill 3 Teslas at Water back] --> Q446[446 Kill 10 at the Water bots]
     end
     subgraph L16["L16 · Push On"]
         direction LR
-        N4[new: Unlock ×2<br/>Badger +1, House +1] --> N5[new: Second House] --> Q453[453 Two Badgers] --> Q454[454 Reach a place] --> Q455[455 Pick up a box]
+        N4[495/496 Unlock ×2<br/>Badger +1, House +1] --> N5[497 Second House] --> Q453[453 Two Badgers] --> Q454[454 Reach a place] --> Q455[455 Pick up a box]
     end
     subgraph L17["L17 · Datacenter"]
         direction LR
@@ -104,7 +106,11 @@ flowchart TB
         direction LR
         Q481[481 Harvest 15] --> Q482[482 Kill a Drainer]
     end
-    L10 --> L11 --> L12 --> L13 --> L14 --> L15 --> L16 --> L17 --> L18 --> L19 --> L20
+    subgraph L21["L21"]
+        direction LR
+        Q483[483 Pick up 2 boxes] --> Q484[484 Reach a place]
+    end
+    L10 --> L11 --> L12 --> L13 --> L14 --> L15 --> L16 --> L17 --> L18 --> L19 --> L20 --> L21
     style L10 fill:#d4edda
     style L11 fill:#d4edda
     style L12 fill:#d4edda
@@ -116,6 +122,7 @@ flowchart TB
     style L18 fill:#f8d7da
     style L19 fill:#f8d7da
     style L20 fill:#f8d7da
+    style L21 fill:#f8d7da
     style N1 fill:#fff3cd
     style N2 fill:#fff3cd
     style N3 fill:#fff3cd
@@ -123,37 +130,41 @@ flowchart TB
     style N5 fill:#fff3cd
 ```
 
-Colours follow the sub-regions a player can start in: green = region 1 (from L9, the landing), blue = region 2 (from L14), red = region 3 (from L17); yellow = new quest. Level names are descriptive, like the quest names.
+Colours follow the sub-regions a player can start in: green = region 1 (from L9, the landing; from L12 the landing coast of planet 2), blue = region 2 (from L14), red = region 3 (from L17); yellow = quest that was new on 2026-12-02. L10–L11 are played on planet 1, L12 on on planet 2. Level names are descriptive, like the quest names.
 
-Level ids: L10=279, L11=280, L12=281, L13=282, L14=283, L15=284, L16=285, L17=286, L18=287, L19=288, L20=289. Rewards are XP only; each level's quest XP equals its `xp2LevelUp`. House space: planet **20** (§0.5), the base (Builder, Factory, Harvester, Radar, Powerplant) takes 5, every unit 1, a House gives +5.
+Level ids: L10=279, L11=280, L12=281, L13=282, L14=283, L15=284, L16=285, L17=286, L18=287, L19=288, L20=289, L21=290 (xp2LevelUp 200). Rewards are XP only; each level's quest XP equals its `xp2LevelUp`. House space: planet **20** (§0.5), the base (Builder, Factory, Harvester, Radar, Powerplant) takes 5, every unit 1, a House gives +5.
 
 | Quest | Lvl | Trigger | Target | Bot (if named) | XP | Unlock / house space | Change |
 |---|---|---|---|---|---|---|---|
 | 402 | L10 | HARVEST | 5 Razarion | | 20 | | |
-| 403 | L10 | SYNC_ITEM_KILLED | (Bot2) Spire ×1 | any (Spire outposts) | 40 | | |
+| 403 | L10 | SYNC_ITEM_KILLED | (Bot2) Spire ×1 | (Bot2) L10 Spire camps | 40 | | |
 | 404 | L10 | BOX_PICKED | 1 box | | 40 | → crystal for L11 | |
 | 405 | L11 | UNLOCKED | 1 unlock | | 30 | Viper +3 (1 crystal) | XP 40 → 30 |
 | 419 | L11 | SYNC_ITEM_CREATED | Viper ×9 (existing ones count) | | 30 | 5 + 9 = 14 / 20 | **moved from L12** (§0.4) |
 | 412 | L11 | SYNC_ITEM_KILLED | any 3 items | (Bot2) Uplink camps | 30 | | **Uplink camps** (§0.3) |
 | 413 | L11 | BOX_PICKED | 1 box | | 30 | → crystal for L12 | XP 40 → 30 |
 | 417 | L12 | UNLOCKED | 1 unlock | | 30 | **Viper +3** (1 crystal), moved from L13 | was the House unlock |
-| new | L12 | SYNC_ITEM_CREATED | Viper ×12 (existing ones count) | | 30 | 5 + 12 = 17 / 20 | **new** |
-| new | L12 | SYNC_ITEM_KILLED | any 6 items | — any enemy; the kills come from the Uplink camps and Spire outposts next to the landing (the Viper camps were removed 2026-12-04) | 60 | | **new** |
+| 491 | L12 | SYNC_ITEM_CREATED | Viper ×12 (existing ones count) | | 30 | 5 + 12 = 17 / 20 | **new** |
+| 492 | L12 | SYNC_ITEM_KILLED | any 5 items | (Bot2) Uplink camps (planet 2), (Bot2) L10 Spire camps (planet 2) — the copies on planet 2, north of the landing coast | 60 | | **new**; 6 any enemies until the planet split |
 | 421 | L13 | HARVEST | 5 Razarion | | 20 | | |
-| 423 | L13 | SYNC_ITEM_KILLED | (Bot2) Badger ×1 | (Bot2) Badger | 60 | | now with 12 Vipers |
+| 423 | L13 | SYNC_ITEM_KILLED | (Bot2) Badger ×1 | (Bot2) Badger, (Bot2) Badger 2 | 60 | | now with 12 Vipers |
 | 424 | L13 | BOX_PICKED | 1 box | | 40 | → crystal for L14 | |
-| new | L14 | UNLOCKED | 1 unlock | | 10 | **Hydra +3** or **House** (1 crystal each) | **new** |
-| new | L14 | UNLOCKED | 1 unlock | | 10 | the other one | **new** |
+| 501 | L14 | SYNC_ITEM_POSITION | Dockyard ×1 at the lake | | 10 | | added after 2026-12-02 |
+| 493 | L14 | UNLOCKED | 1 unlock | | 10 | **Hydra +3** or **House** (1 crystal each) | **new** |
+| 494 | L14 | UNLOCKED | 1 unlock | | 10 | the other one | **new** |
 | 418 | L14 | SYNC_ITEM_CREATED | House ×1 | | 20 | 20 → 25 | **moved from L12** |
 | 435 | L14 | SYNC_ITEM_CREATED | Hydra ×6 (at a place) | | 20 | 5 + 12 + Dockyard + 6 = 24 / 25 — without the House 24 > 20 | XP 30 → 20 |
-| 436 | L14 | SYNC_ITEM_KILLED | (Bot1) Hydra ×6 | (Bot2) Water front | 40 | | XP 60 → 40 |
+| 436 | L14 | SYNC_ITEM_KILLED | (Bot1) Hydra ×6 | (Bot2) Water front, (Bot2) Water front 2 | 40 | | XP 60 → 40 |
 | 437 | L14 | HARVEST | 10 Razarion | | 20 | | XP 30 → 20 |
 | 444 | L15 | SYNC_ITEM_CREATED | Badger ×1 | | 30 | Badger (2 crystals); 25 / 25 | |
-| 445 | L15 | SYNC_ITEM_KILLED | (Bot1) Tesla ×3 | (Bot2) Water back | 80 | | |
-| 446 | L15 | SYNC_ITEM_KILLED | any 10 items | (Bot2) Water front + back | 50 | | |
-| new | L16 | UNLOCKED | 1 unlock | | 10 | **Badger +1** (2) or **House +1** (2, moved from L17) | **new** |
-| new | L16 | UNLOCKED | 1 unlock | | 10 | the other one | **new** |
-| new | L16 | SYNC_ITEM_CREATED | House ×2 (existing ones count) | | 20 | 25 → 30; 26 / 30 with the second Badger | **new** |
+| 498 | L15 | SYNC_ITEM_LOADED | Badger ×1 into a transporter on the lake | | 5 | | added after 2026-12-02 |
+| 499 | L15 | LOADED_CONTAINER_POSITION | the loaded transporter at the island | | 5 | | added after 2026-12-02 |
+| 500 | L15 | SYNC_ITEM_POSITION | Badger ×1 on the island | | 10 | | added after 2026-12-02 |
+| 445 | L15 | SYNC_ITEM_KILLED | (Bot1) Tesla ×3 at a place | (Bot2) Water back | 60 | | XP 80 → 60 |
+| 446 | L15 | SYNC_ITEM_KILLED | any 10 items at a place | (Bot2) Water back, (Bot2) Island camps | 50 | | |
+| 495 | L16 | UNLOCKED | 1 unlock | | 10 | **Badger +1** (2) or **House +1** (2, moved from L17) | **new** |
+| 496 | L16 | UNLOCKED | 1 unlock | | 10 | the other one | **new** |
+| 497 | L16 | SYNC_ITEM_CREATED | House ×2 (existing ones count) | | 20 | 25 → 30; 26 / 30 with the second Badger | **new** |
 | 453 | L16 | SYNC_ITEM_CREATED | Badger ×2 | | 30 | | XP 40 → 30 |
 | 454 | L16 | SYNC_ITEM_POSITION | 1 item at a place | | 60 | | XP 80 → 60 |
 | 455 | L16 | BOX_PICKED | 1 box | | 30 | | XP 40 → 30 |
@@ -165,27 +176,38 @@ Level ids: L10=279, L11=280, L12=281, L13=282, L14=283, L15=284, L16=285, L17=28
 | 466 | L19 | SYNC_ITEM_KILLED | (Bot3) Messenger ×1 | (Bot3) Messagner | 110 | | |
 | 481 | L20 | HARVEST | 15 Razarion | | 50 | | |
 | 482 | L20 | SYNC_ITEM_KILLED | (Bot3) Drainer ×1 | | 110 | | |
+| 483 | L21 | BOX_PICKED | 2 boxes | | 60 | | |
+| 484 | L21 | SYNC_ITEM_POSITION | 1 item at a place | | 140 | | |
+
+**Unlocks on PROD (2026-12-28):** L11 Viper +3 (1 crystal) · L12 Viper +3 (1) · L14 Hydra +3 (1), House (1) · L15 Badger (2) · L16 Badger +1 (2), House +1 (2) · L17 Badger +1 (2) · L18 Badger +1 ×2 (2 each) · L19 Badger +1 ×2 (2 each) · L20 Badger +1 ×2 (2 each) · L21 Powerplant +1 (4), Tesla +1 (4).
 
 **Before 2026-12-02 21:07 UTC:** L11 405 → 412 (Spire outposts) → 413 and L12 417 House unlock → 418 House → 419 nine Vipers, 40 XP each; L13 unlocks Viper +3 without a quest; L14 435 / 436 / 437 at 30 / 60 / 30 without an unlock quest; L16 453 / 454 / 455 at 40 / 80 / 40; planet house space 15. Unlocks today: L11 Viper +3, L12 House, L13 Viper +3, L14 Hydra +3, L15 Badger, L16 Badger +1.
 
 ### 0.2 Bots
 
-| internalName | Display | Realm (x / y) | Composition (normal state) | Quests |
-|---|---|---|---|---|
-| (Bot2) Spire 1 | Spire | 242–282 / 380–420 | Builder, Factory, 2× (Bot1) Viper, 2× (Bot2) Spire | 403 (412 until §0.3 runs) |
-| (Bot2) Spire 2 | Spire | 90–130 / 382–422 | same | 403 (412 until §0.3 runs) |
-| (Bot2) Uplink camps — *region bot (§0.3)* | Uplink (until 2026-12-04 "Spire") | 6 camps, centres 20–600 / 380–425, realm r24 | per camp: (Bot2) **Uplink**, 2× (Bot1) Tesla | 412 |
-| ~~(Bot2) Viper camps~~ — *removed 2026-12-04* (`drop-viper-camps.sql`, §0.5) | — | was 4 camps of 3 (Bot1) Vipers in the strip of the Uplink camps | — | — |
-| (Bot2) Badger | Old Badger | 108–236 / 988–1084 | (Bot2) Badger, 3× (Bot1) Refinery | 423 |
-| (Bot2) Water front | Water front | 410–480 / 1626–1745 | Builder, Factory, 2× Dockyard, 15× (Bot1) Hydra, 3× (Bot2) Badger | 436, 446 |
-| (Bot2) Water back | Water back | 636–684 / 1804–1868 | Builder, 3× (Bot1) Tesla, Factory, 5× (Bot1) Viper | 445, 446 |
-| (Bot2) Tesla land | – | 1188–1244 / 1548–1604 | Builder, 9× (Bot1) Tesla | – |
-| (Bot3) Team datacenter | Datacenter | 1692–1732 / 1372–1436 | Builder, Factory, 4× (Bot2) Badger, 2× (Bot3) Datacenter | 456 (type) |
-| (Bot3) Team ship | Ship | 1598–1695 / 1361–1441 | Builder, Dockyard, 7× (Bot1) Hydra | – |
-| (Bot3) Occupy 5m | Occupy 5m | 1551–1667 / 214–289 | 2× Builder, 3× Factory, 20× (Bot1) Viper | – |
-| (Bot3) Isalnd | Isalnd | 1692–1748 / 1700–1820 | Builder, 2× Factory, 10× (Bot1) Viper, 5× (Bot1) Tesla, 2× (Bot2) Spire | 462 |
-| (Bot3) Beach mountain | – | 1456–1483 / 952–966 | Builder, 2× (Bot1) Tesla, Factory, 5× (Bot2) Badger, 2× (Bot3) Drainer | 482 (type) |
-| (Bot3) Messagner | – | position 2028/823 r50 | 2× (Bot3) Messenger | 466 |
+PROD 2026-12-28. Realms and camp areas as read on 2026-12-24 ([`progression.md`](progression.md) §4.1); the Phase-3 bots of region 3 as read on 2026-12-02.
+
+| internalName (id) | Planet | Display | Realm / camps (x / y) | Composition (normal state) | Quests |
+|---|---|---|---|---|---|
+| (Bot2) L10 Spire camps (1678) — *region bot* | 1 | Spire | 5 camps in 160–1080 / 410–480 | per camp: (Bot2) Spire, 2× (Bot1) Tesla | 403 |
+| (Bot2) Uplink camps (1672) — *region bot (§0.3)* | 1 | Uplink | 6 camps in 295–965 / 480–570 | per camp: (Bot2) Uplink, 2× (Bot1) Tesla | 412 |
+| (Bot2) L10 Spire camps (planet 2) (1680) | 2 | Spire | copy of 1678 | same | 492 |
+| (Bot2) Uplink camps (planet 2) (1679) | 2 | Uplink | copy of 1672 | same | 492 |
+| (Bot2) Badger (1608) | 2 | Old Badger | 476–604 / 672–768 | (Bot2) Badger, 3× (Bot1) Refinery | 423 |
+| (Bot2) Badger 2 (1675) | 2 | Old Badger | 772–900 / 660–756 | same | 423 |
+| (Bot2) Water front (1609) | 2 | Water front | 270–340 / 1040–1159 | Builder, Factory, 2× Dockyard, 15× (Bot1) Hydra, 3× (Bot2) Badger | 436 |
+| (Bot2) Water front 2 (1676) | 2 | Water front | 885–955 / 1070–1189 | same | 436 |
+| (Bot2) Water back (1632) | 2 | Water back | 597–693 / 1415–1507, on the island | Builder, 3× Factory, Refinery, 2× (Bot2) Uplink, 8× (Bot1) Tesla, 5× (Bot1) Viper | 445, 446 |
+| (Bot2) Island camps (1677) — *region bot* | 2 | Island camp | 4 camps on the island | per camp: (Bot1) Factory, 3× (Bot1) Viper | 446 |
+| (Bot2) Tesla land (1633) | 2 | – | 1188–1244 / 1548–1604 | Builder, 9× (Bot1) Tesla | – |
+| (Bot3) Team datacenter (1640) | 2 | Datacenter | 1692–1732 / 1372–1436 | Builder, Factory, 4× (Bot2) Badger, 2× (Bot3) Datacenter | 456 (type) |
+| (Bot3) Team ship (1635) | 2 | Ship | 1598–1695 / 1361–1441 | Builder, Dockyard, 7× (Bot1) Hydra | – |
+| (Bot3) Occupy 5m (1648) | 2 | Occupy 5m | 1551–1667 / 214–289 | 2× Builder, 3× Factory, 20× (Bot1) Viper | – |
+| (Bot3) Isalnd (1642) | 2 | Isalnd | 1692–1748 / 1700–1820 | Builder, 2× Factory, 10× (Bot1) Viper, 5× (Bot1) Tesla, 2× (Bot2) Spire | 462 |
+| (Bot3) Beach mountain (1650) | 2 | – | 1456–1483 / 952–966 | Builder, 2× (Bot1) Tesla, Factory, 5× (Bot2) Badger, 2× (Bot3) Drainer | 482 (type) |
+| (Bot3) Messagner (1647) | 2 | – | position 2028/823 r50 | 2× (Bot3) Messenger | 466 |
+
+Gone from PROD: the Spire outposts "(Bot2) Spire 1/2" (replaced by the L10 Spire camps) and the Viper camps (§0.5). The Phase-1 bots of planet 1 are in [`phase-1-plan.md`](phase-1-plan.md) §4.
 
 All except the Messenger bot run `autoAttack` and stand on bot ground. How outposts and region bots work: [`../architecture/bots.md`](../architecture/bots.md).
 

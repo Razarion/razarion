@@ -87,6 +87,9 @@ public class SyncBaseItem extends SyncItem {
      */
     private int loadReplans;
     static final int MAX_LOAD_REPLANS = 2;
+    /** The same as {@link #loadReplans} for the way to syncBoxItemToPick, see pickSyncBoxItem(). */
+    private int boxReplans;
+    static final int MAX_BOX_REPLANS = 3;
     /** The MASTER changed this item outside a command, the next tick syncs it (BaseItemService.tick). */
     private boolean syncRequested;
     private SyncBaseItem containedIn;
@@ -475,6 +478,7 @@ public class SyncBaseItem extends SyncItem {
             PickupBoxCommand pickupBoxCommand = (PickupBoxCommand) baseCommand;
             getSyncPhysicalMovable().setPath(pickupBoxCommand.getSimplePath());
             syncBoxItemToPick = boxService.getSyncBoxItem(pickupBoxCommand.getSynBoxItemId());
+            boxReplans = 0;
             return;
         }
 
@@ -558,7 +562,7 @@ public class SyncBaseItem extends SyncItem {
     }
 
     public boolean isEnemy(PlayerBase playerBase) {
-        return getBase().isEnemy(playerBase);
+        return baseItemService.isEnemy(getBase(), playerBase);
     }
 
     private void decreaseHealth(double damage, SyncBaseItem actor) {
@@ -672,15 +676,22 @@ public class SyncBaseItem extends SyncItem {
             if (!getAbstractSyncPhysical().canMove()) {
                 throw new IllegalStateException("SyncBaseItem out of range from Box and getSyncPhysicalArea can not move");
             }
-            if (getSyncPhysicalMovable().isDestinationUnreachable()) {
-                // The movement layer gave up: the box cannot be reached. See the same branch in
-                // SyncHarvester for why only this case ends the job.
-                stop(true);
-                return false;
+            if (getSyncPhysicalMovable().hasDestination()) {
+                return true;
             }
-            if (!getSyncPhysicalMovable().hasDestination()) {
-                throw new IllegalStateException("SyncBaseItem out of range from Box and SyncPhysicalMovable does not have a destination");
+            // At the end of the way, or the movement layer gave up, and still out of range. This threw
+            // in the browser and ended the pick on the server: the unit stood beside the box and the
+            // player clicked again until it worked (playtest Orion-94, 2026-12-28). Like a load
+            // (putInContainer) the server plans again from where the unit stands, a few times per
+            // order; the browser waits for its way or its give-up.
+            if (baseItemService.getGameEngineMode() != GameEngineMode.MASTER) {
+                return true;
             }
+            if (boxReplans >= MAX_BOX_REPLANS || !commandService.replanPickupBox(this, syncBoxItemToPick)) {
+                return false; // the caller stops the item
+            }
+            boxReplans++;
+            syncRequested = true;
             return true;
         }
         boxService.onSyncBoxItemPicked(syncBoxItemToPick, this);

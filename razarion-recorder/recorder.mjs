@@ -295,6 +295,14 @@ const server = createServer((req, res) => {
   if (url.pathname === '/api/players') return send(res, 200, players.list(Date.now()));
   if (url.pathname === '/api/chat') return send(res, 200, chat.list(Math.min(Number(url.searchParams.get('limit') || 100), 300)));
   if (url.pathname === '/api/funnel') return send(res, 200, players.funnel(Date.now()));
+  if (url.pathname === '/api/pvp') {
+    // Not from the tape: the server reads it from the game history, all planets, up to 90 days back
+    const days = Math.min(Math.max(Number(url.searchParams.get('days') || 14), 1), 90);
+    getJson(settings.baseUrl, auth, '/rest/recorder/pvp?days=' + days)
+      .then((report) => send(res, 200, report))
+      .catch((error) => send(res, 502, { error: error.message }));
+    return;
+  }
   if (url.pathname === '/api/stalls') return send(res, 200, players.stalls(Date.now(), Number(url.searchParams.get('min') || 5)));
   const playerMatch = url.pathname.match(/^\/api\/player\/([\w-]+)$/);
   if (playerMatch) {

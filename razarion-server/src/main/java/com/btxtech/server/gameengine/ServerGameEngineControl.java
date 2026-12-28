@@ -1,5 +1,11 @@
 package com.btxtech.server.gameengine;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Predicate;
+import com.btxtech.server.service.engine.PlanetRouteService;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.btxtech.server.rest.CallSign;
 import com.btxtech.server.model.engine.BackupPlanetOverview;
 import com.btxtech.server.service.engine.EngineEventExecutor;
@@ -54,6 +60,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public class ServerGameEngineControl implements GameLogicListener, BaseRestoreProvider, PlanetTickListener {
     private final Logger logger = LoggerFactory.getLogger(ServerGameEngineControl.class);
     private final Object reloadLook = new Object();
+    private PlanetRouteService planetRouteService;
     private final InitializeService initializeService;
     private final PlanetService planetService;
     private final StaticGameConfigService staticGameConfigPersistence;
@@ -132,6 +139,8 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
     public void start(BackupPlanetInfo backupPlanetInfo, boolean activateQuests) {
         ServerGameEngineConfig serverGameEngineConfig = serverGameEngineService.serverGameEngineConfig();
         PlanetConfig planetConfig = planetCrudService.read(serverGameEngineConfig.getPlanetConfigId());
+        // Read again on every start, a warm restart too: that is how PvP is switched off without a deploy
+        logger.info("Starting planet {} '{}', pvp={}", planetConfig.getId(), planetConfig.getInternalName(), planetConfig.isPvp());
         BackupPlanetInfo finaBackupPlanetInfo = setupBackupPlanetInfo(backupPlanetInfo, planetConfig);
         // No start position: the server runs the planet for everybody and holds the whole
         // height map in memory anyway. Null asks for all of it, which is what it needs.
@@ -158,16 +167,62 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
     }
 
     private BackupPlanetInfo setupBackupPlanetInfo(BackupPlanetInfo backupPlanetInfo, PlanetConfig planetConfig) {
-        if (backupPlanetInfo != null) {
-            return backupPlanetInfo;
-        } else {
+        BackupPlanetInfo info = backupPlanetInfo;
+        if (info == null) {
             try {
-                return planetBackupService.loadLastBackup(planetConfig.getId());
+                info = planetBackupService.loadLastBackup(planetConfig.getId());
             } catch (Throwable t) {
                 logger.error("Error loadLastBackup", t);
                 return null;
             }
         }
+        if (info != null && planetRouteService != null && planetRouteService.isConfigured()) {
+            int dropped = dropBasesOf(info, this::isOnForeignPlanet);
+            if (dropped > 0) {
+                logger.info("Backup of planet {}: {} bases of players of another planet not restored", planetConfig.getId(), dropped);
+            }
+        }
+        return info;
+    }
+
+    /** Set by Spring; a setter so the tests can build the control without it. */
+    @Autowired(required = false)
+    public void setPlanetRouteService(PlanetRouteService planetRouteService) {
+        this.planetRouteService = planetRouteService;
+    }
+
+    private boolean isOnForeignPlanet(String userId) {
+        try {
+            Integer levelId = userService.getUserContextTransactional(userId).getLevelId();
+            return levelId != null && planetRouteService.foreignPlanetPath(levelId) != null;
+        } catch (Exception e) {
+            return false;   // no such user any more: the restore deals with it as before
+        }
+    }
+
+    /**
+     * Planet split: the planet a player is on follows his level. A base in this planet's backup of a
+     * player who belongs to the other planet - the L1-L11 players on the old big planet the day it
+     * became planet 2 - would stand there for good: no server would ever clean it up. It is left out,
+     * with its units; the player starts on his own planet. Returns how many bases were left out.
+     */
+    static int dropBasesOf(BackupPlanetInfo info, Predicate<String> foreignUser) {
+        if (info.getPlayerBaseInfos() == null) {
+            return 0;
+        }
+        Set<Integer> dropped = new HashSet<>();
+        info.setPlayerBaseInfos(new ArrayList<>(info.getPlayerBaseInfos().stream().filter(base -> {
+            boolean drop = base.getUserId() != null && foreignUser.test(base.getUserId());
+            if (drop) {
+                dropped.add(base.getBaseId());
+            }
+            return !drop;
+        }).toList()));
+        if (!dropped.isEmpty() && info.getSyncBaseItemInfos() != null) {
+            info.setSyncBaseItemInfos(new ArrayList<>(info.getSyncBaseItemInfos().stream()
+                    .filter(item -> !dropped.contains(item.getBaseId())).toList()));
+        }
+        return dropped.size();
     }
 
     public void reloadStatic() {
@@ -260,6 +315,14 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
 
     public void onLevelChanged(String userId, int levelId) {
         runInTick(() -> baseItemService.updateLevel(userId, levelId));
+    }
+
+    /**
+     * The player goes to a planet another server runs (docs/game-design/planet-split.md): the base
+     * here goes, as if surrendered. Level, xp, unlocks and crystals live with the user, not the base.
+     */
+    public void leavePlanet(String userId) {
+        runInTick(() -> baseItemService.surrenderHumanBase(userId));
     }
 
     /**

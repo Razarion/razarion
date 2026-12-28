@@ -3,6 +3,8 @@ package com.btxtech.client.system.boot;
 import com.btxtech.client.jso.JsConsole;
 import com.btxtech.client.jso.JsJson;
 import com.btxtech.client.jso.JsObject;
+import com.btxtech.client.jso.JsWindow;
+import com.btxtech.client.jso.PlanetPath;
 import com.btxtech.client.JwtHelper;
 import com.btxtech.client.TeaVMClientMarshaller;
 import com.btxtech.client.rest.JsonDeserializer;
@@ -30,6 +32,20 @@ public class LoadGameUiContextlTask extends AbstractStartupTask {
         StringCallback onSuccess = text -> {
             try {
                 JsObject json = JsJson.parseObject(text);
+                if (!json.isNullOrUndefined("planetPath")) {
+                    // The planet of this player runs on another server
+                    if (!PlanetPath.mayBounce()) {
+                        // Two servers that disagree about the player would send him back and forth forever
+                        // (PROD 2026-12-28): stop here, the error reaches the server log.
+                        JsConsole.error("LoadGameUiContextlTask: sent to another planet too often, stopped at '"
+                                + PlanetPath.get() + "' -> '" + json.getString("planetPath") + "'");
+                        deferredStartup.failed(new IllegalStateException("planet redirect loop"));
+                        return;
+                    }
+                    PlanetPath.set(json.getString("planetPath"));
+                    JsWindow.reload();
+                    return;
+                }
                 // Store raw JSON for worker forwarding (avoids re-serializing StaticGameConfig etc.)
                 TeaVMClientMarshaller.storeRawColdContext(json);
                 ColdGameUiContext ctx = JsonDeserializer.deserializeColdGameUiContext(json);
@@ -46,7 +62,7 @@ public class LoadGameUiContextlTask extends AbstractStartupTask {
             deferredStartup.failed("LoadGameUiContextlTask fetch failed: " + errorMsg);
         };
 
-        fetchJson("/rest/game-ui-context-control/cold" + takeLandingCellQuery(), bearerToken, onSuccess, onError);
+        fetchJson(PlanetPath.prefix("/rest/game-ui-context-control/cold" + takeLandingCellQuery()), bearerToken, onSuccess, onError);
     }
 
     /**

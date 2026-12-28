@@ -16,6 +16,15 @@ export class GroundPaths {
   private static readonly URL = "renderer/paths/planet-117.json";
   private static paths: GroundPath[] = [];
   private static loading: Promise<void> | null = null;
+  private static enabled = true;
+
+  /**
+   * Off on a planet the network was not made for: it is drawn by coordinates, and on the PvP planet the
+   * noob island it runs over is the landing coast.
+   */
+  static setEnabled(enabled: boolean): void {
+    GroundPaths.enabled = enabled;
+  }
 
   /** Fetched once; resolves on failure too, a tile must never wait for ever on decoration. */
   static load(): Promise<void> {
@@ -32,12 +41,12 @@ export class GroundPaths {
 
   /** The paths loaded so far - empty until load() has resolved. */
   static getPaths(): GroundPath[] {
-    return GroundPaths.paths;
+    return GroundPaths.enabled ? GroundPaths.paths : [];
   }
 
   /** createPathTileMask over the loaded paths. */
   static createTileMask(x0: number, y0: number, size: number): Float32Array | null {
-    return createPathTileMask(GroundPaths.paths, x0, y0, size);
+    return createPathTileMask(GroundPaths.getPaths(), x0, y0, size);
   }
 }
 

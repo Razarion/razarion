@@ -71,4 +71,33 @@ class ChatServiceTest {
         // Once the window has moved past the first one, there is room again
         assertTrue(chatService.allowed("a", ChatService.WINDOW_MS + 1));
     }
+
+    /**
+     * Planet split: two servers, one chat. A message of the other planet's server reaches this one's
+     * players through the database; one written here, already sent, is not sent a second time.
+     */
+    @Test
+    void relaysTheOtherServersMessagesOnly() {
+        var repository = org.mockito.Mockito.mock(com.btxtech.server.repository.ChatMessagesRepository.class);
+        var connections = org.mockito.Mockito.mock(com.btxtech.server.gameengine.ClientSystemConnectionService.class);
+        var relaying = new ChatService(repository, null, connections, null);
+        org.mockito.Mockito.when(repository.findTopByOrderByIdDesc()).thenReturn(java.util.Optional.of(message(4L)));
+        relaying.relayFromOtherServers();   // starts after the newest message
+        var mine = message(5L);
+        org.mockito.Mockito.when(repository.save(org.mockito.ArgumentMatchers.any())).thenReturn(mine);
+        relaying.answer("Hello");
+        var theirs = message(6L);
+        org.mockito.Mockito.when(repository.findTop200ByIdGreaterThanOrderByIdAsc(4L)).thenReturn(java.util.List.of(mine, theirs));
+
+        relaying.relayFromOtherServers();
+
+        org.mockito.Mockito.verify(connections, org.mockito.Mockito.times(2)).sendChatMessage(org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verify(repository).findTop200ByIdGreaterThanOrderByIdAsc(4L);
+    }
+
+    private static com.btxtech.server.model.ChatMessageEntity message(long id) {
+        var entity = new com.btxtech.server.model.ChatMessageEntity().init(null, "x", "text " + id);
+        org.springframework.test.util.ReflectionTestUtils.setField(entity, "id", id);
+        return entity;
+    }
 }

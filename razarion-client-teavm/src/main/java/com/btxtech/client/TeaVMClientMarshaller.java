@@ -208,6 +208,7 @@ public class TeaVMClientMarshaller {
                 break;
 
             case INITIALISING_FAILED:
+            case FACTORY_WAITING_FOR_RAZARION:
                 data.add(fromJson(getArrayStringDirect(javaScriptObject, DATA_OFFSET_0), String.class));
                 break;
 
@@ -428,6 +429,7 @@ public class TeaVMClientMarshaller {
         result.set("houseSpace", config.getHouseSpace());
         result.set("startRazarion", config.getStartRazarion());
         result.set("maxRazarion", config.getMaxRazarion());
+        result.set("pvp", config.isPvp());
         if (config.getStartBaseItemTypeId() != null) result.set("startBaseItemTypeId", config.getStartBaseItemTypeId().intValue());
         if (config.getGroundConfigId() != null) result.set("groundConfigId", config.getGroundConfigId().intValue());
         return result;

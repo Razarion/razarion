@@ -8,6 +8,7 @@ import com.btxtech.shared.dto.MasterPlanetConfig;
 import com.btxtech.shared.gameengine.datatypes.GameEngineMode;
 import com.btxtech.shared.gameengine.datatypes.PlayerBase;
 import com.btxtech.shared.gameengine.datatypes.PlayerBaseFull;
+import com.btxtech.shared.gameengine.datatypes.config.PlanetConfig;
 import com.btxtech.shared.gameengine.datatypes.config.StaticGameConfig;
 import com.btxtech.shared.gameengine.datatypes.packets.PlayerBaseInfo;
 import com.btxtech.shared.gameengine.planet.bot.BotService;
@@ -28,7 +29,11 @@ public class DaggerMasterBaseTest extends AbstractDaggerIntegrationTest {
     }
 
     protected void setupMasterEnvironment(StaticGameConfig staticGameConfig) {
-        setupEnvironment(staticGameConfig, FallbackConfig.setupPlanetConfig());
+        setupMasterEnvironment(staticGameConfig, FallbackConfig.setupPlanetConfig());
+    }
+
+    protected void setupMasterEnvironment(StaticGameConfig staticGameConfig, PlanetConfig planetConfig) {
+        setupEnvironment(staticGameConfig, planetConfig);
         getPlanetService().initialise(getPlanetConfig(), GameEngineMode.MASTER, setupMasterPlanetConfig(), null, () -> getPlanetService().start(), null);
     }
 

@@ -226,6 +226,21 @@ no switch.
   it falls back to the first spot the terrain allows, because a factory without a rally point
   cannot be created.
 
+**A harvester out of its factory first** (`CommandService.setupPathOutOfBuilding`, 2026-12-28): a new
+unit is created in the factory's middle. Auto harvest sends a new harvester to the nearest crystal at
+once, and with a crystal in reach from there it harvested inside the factory and never came out. A
+harvester that stands in a building when it gets a harvest order now drives to a spot just outside
+first - toward the crystal, else up to 90° to the side - that is free (crystals too), in reach of
+the crystal, and on a straight way clear of crystals and buildings; `SyncHarvester` keeps driving
+while it still overlaps the building, then harvests. Without such a spot it harvests where it
+stands, as before. Test: `HarvesterLeavesFactoryTest` (PROD sizes, crystal 0.25 m off the factory).
+
+**Six units in a row** (`FactoryTest.sixVipersComeOutOneAfterTheOther`): factory and Viper as on PROD
+(radius 2.55, rally point 4 m off, 1 s intro, 2 s build), radar and powerplant 0.5 m beside the factory
+and four idle Vipers at the door: one Viper every 3 s. On a phone (2026-12-28) they came every 8 s -
+3 s plus the full 5 s spawn wait - which the way out does not explain; the most likely cause is the
+income of a single harvester.
+
 **Tests.** `BaseJamTest` (`razarion-test-share`, pathing/move) holds the nine scenes as assertions
 (arrive, no replan, within 80 ticks) plus a rally point taken by a later building. With the change
 switched off, 6 of 10 fail (the four pairs, the unit beside the factory, and the rally point).

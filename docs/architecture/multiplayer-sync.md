@@ -197,6 +197,36 @@ The 11.0 m were the catch-up jump; since 2026-12-23 the worker runs the missing 
 `PlantClusterSlaveSyncTest#driveOutOfThePlantsOnEveryBrowser` add 0 m under all three conditions;
 the crossing on a phone showed 1.22 m before the change.
 
+## Factory progress on the worker
+
+The worker builds on by itself between two syncs, with the same formula as the server
+(`SyncFactory.tick`), and pays each step from its own Razarion count. That count drifts: harvesting
+is simulated on both sides, but only quest rewards, sales and the inventory correct it
+(`RESOURCE_BALANCE_CHANGED`). A worker that thought it had Razarion built on while the server stood
+still, and the next sync threw the factory back - on a PvP planet with 0 Razarion it went up and
+jerked back over and over (PROD 2026-12-28).
+
+- **The server says when it waits.** On the first step it cannot pay, the master sets
+  `waitingForRazarion` and syncs it at once (`SyncBaseItemInfo.factoryWaitingForRazarion`). It clears
+  it once the base has the price of 2 s of building (`RESUME_TICKS`), and syncs again.
+- **The worker does not build while the server waits**, and `progressOfLateInfo` takes the larger
+  of the server's and its own progress then - the factory never goes back.
+- **The player sees it.** The worker sends the ids of the own waiting factories to the UI
+  (`FACTORY_WAITING_FOR_RAZARION`, comma separated, only on a change); the cockpit marks the Razarion
+  field red with "factory waits" (an hourglass on a phone), and a small icon stands over each such
+  factory (`BabylonBaseItemImpl.setStatusIcon`, re-linked when the real model replaces the
+  placeholder). An own radar without power gets the same kind of icon (`displayRadarsWithoutPower`).
+
+Tests: `FactoryProgressSlaveTest` (`workerThinksItHasRazarion` fails without the change).
+
+### Picking a box at an obstacle
+
+`CommandService.pickupBox` sends the pick also when the box itself is unreachable, with a path to
+the nearest free spot. The unit then stopped short and the pick was dropped - the player needed
+several tries (PROD 2026-12-28). Out of reach at the end of its way, the master plans again from
+there, up to `MAX_BOX_REPLANS` (3) times, before it gives up; the worker only waits.
+Test: `BoxPickReplanTest`.
+
 ## One Connection per Page
 
 Since 2026-11-29 a game page holds one WebSocket, `/connection`. The page holds it (`TeaVMClientServerSystemConnection`), not the worker:

@@ -22,6 +22,8 @@ public class JsMainCockpit implements MainCockpit {
         callMethod3I(js, "displayItemCount", itemCount, usedHouseSpace, houseSpace);
     }
     @Override public void displayEnergy(int consuming, int generating) { callMethod2D(js, "displayEnergy", consuming, generating); }
+    @Override public void displayFactoryWaitingForRazarion(String factoryIds) { callMethod1S(js, "displayFactoryWaitingForRazarion", factoryIds); }
+    @Override public void displayRadarsWithoutPower(String radarIds) { callMethod1S(js, "displayRadarsWithoutPower", radarIds); }
     @Override public void showRadar(GameUiControl.RadarState radarState) { callMethod1S(js, "showRadar", radarState.name()); }
     @Override public void blinkAvailableUnlock(boolean show) { callMethod1B(js, "blinkAvailableUnlock", show); }
     @Override public void techTreeHasNews() { callMethod0(js, "techTreeHasNews"); }

@@ -114,6 +114,9 @@ public class TeaVMLifecycleService {
             case PLANET_RESTART_COLD:
                 JsWindow.reload();
                 break;
+            case PLANET_CHANGE:
+                gwtAngularService.onPlanetChange();
+                break;
             case SERVER_RESTART_ANNOUNCEMENT:
                 onServerRestartAnnouncement(lifecyclePacket.getRestartInSeconds());
                 break;

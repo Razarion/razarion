@@ -26,6 +26,7 @@ public class PlanetConfig implements Config {
     private int houseSpace;
     private int startRazarion;
     private int maxRazarion;
+    private boolean pvp;
     @CollectionReference(CollectionReferenceType.BASE_ITEM)
     private Integer startBaseItemTypeId;
     private Integer groundConfigId;
@@ -92,6 +93,18 @@ public class PlanetConfig implements Config {
         this.maxRazarion = maxRazarion;
     }
 
+    /**
+     * Whether the human players of this planet are enemies of each other. Off: only bots are
+     * enemies (PvE). See docs/game-design/planet-split.md.
+     */
+    public boolean isPvp() {
+        return pvp;
+    }
+
+    public void setPvp(boolean pvp) {
+        this.pvp = pvp;
+    }
+
     public @Nullable Integer getStartBaseItemTypeId() {
         return startBaseItemTypeId;
     }
@@ -149,6 +162,11 @@ public class PlanetConfig implements Config {
 
     public PlanetConfig maxRazarion(int maxRazarion) {
         setMaxRazarion(maxRazarion);
+        return this;
+    }
+
+    public PlanetConfig pvp(boolean pvp) {
+        setPvp(pvp);
         return this;
     }
 

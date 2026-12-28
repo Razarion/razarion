@@ -46,6 +46,39 @@ public class FactoryProgressSlaveTest extends BaseBasicTest {
         Assert.assertEquals(server, setup.workerFactory().getBuildup(), 0.2);
     }
 
+    /**
+     * Playtest 2026-12-28 on planet 2: the server's base had 0 Razarion, the worker's count still
+     * some (it is simulated, harvest included, and drifts). The worker built on, every correction
+     * pulled the factory back. Now the server says it waits, the worker holds and never goes back,
+     * and once Razarion comes in the factory builds on.
+     */
+    @Test
+    public void workerThinksItHasRazarion() {
+        Setup setup = new Setup(3);
+        setup.tick(30);
+        setup.playerBase.setResources(0);
+        double last = -1;
+        for (int tick = 0; tick < 80; tick++) {
+            setup.tick(1);
+            SyncFactory worker = setup.workerFactory();
+            double shown = worker.isInWarmup() || !worker.isActive() ? -1 : worker.getBuildup();
+            if (shown >= 0 && last >= 0) {
+                Assert.assertTrue("tick " + tick + ": " + last + " -> " + shown, shown >= last - 0.0001);
+            }
+            last = shown;
+        }
+        double server = setup.factory.getSyncFactory().getBuildup();
+        Assert.assertTrue("server waits", setup.factory.getSyncFactory().isWaitingForRazarion());
+        Assert.assertTrue("worker waits", setup.workerFactory().isWaitingForRazarion());
+        Assert.assertEquals("worker holds near the server", server, setup.workerFactory().getBuildup(), 0.1);
+
+        setup.setResources(1000);
+        setup.tick(5);
+        Assert.assertFalse("builds again", setup.workerFactory().isWaitingForRazarion());
+        Assert.assertTrue("goes on", setup.factory.getSyncFactory().getBuildup() > server || !setup.factory.getSyncFactory().isActive()
+                || setup.factory.getSyncFactory().isInWarmup());
+    }
+
     private void assertNeverBack(int... late) {
         Setup setup = new Setup(late);
         int units = 1;

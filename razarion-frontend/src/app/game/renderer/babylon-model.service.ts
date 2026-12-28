@@ -56,6 +56,15 @@ export class BabylonModelService {
   // Mesh.createInstance() calls — Babylon batches all instances of one source mesh into a
   // single instanced draw call (main pass + shadow pass).
   private staticTemplates: Map<number, TransformNode> = new Map();
+  /**
+   * One finished, hidden copy of a model, made ahead while an own factory builds that unit - keyed by
+   * model and diplomacy. Copying a Viper took 39-73 ms on a phone at the very moment the unit left
+   * the factory, and the picture stood still (phone test 2026-12-28, [TickApplySlow] create=73
+   * createMaxType="Viper"). Made in an idle moment of the build instead, taken when the unit comes.
+   * Nothing is made at start, and never more than one per key.
+   */
+  private spareModels: Map<string, RenderObject> = new Map();
+  private spareModelsPending: Set<string> = new Set();
   private staticTemplateMeshes: Map<number, Mesh[]> = new Map();
   private staticTemplatesParent: TransformNode | null = null;
   private shadowsEnabledForStatics = true;
@@ -421,6 +430,58 @@ export class BabylonModelService {
       this.cloneTemplateAsInstances(child, cloned, sourceMeshSet);
     });
     return cloned;
+  }
+
+  /**
+   * Has a spare copy of the model made in an idle moment, see spareModels. For the unit an own
+   * factory has just started to build.
+   */
+  prepareSpareModel3D(model3DId: number, diplomacy: Diplomacy): void {
+    model3DId = GwtHelper.gwtIssueNumber(model3DId);
+    const key = BabylonModelService.spareKey(model3DId, diplomacy);
+    if (this.spareModels.has(key) || this.spareModelsPending.has(key) || !this.isModel3DReady(model3DId)) {
+      return;
+    }
+    this.spareModelsPending.add(key);
+    const make = () => {
+      this.spareModelsPending.delete(key);
+      if (this.spareModels.has(key) || !this.scene || this.scene.isDisposed) {
+        return;
+      }
+      try {
+        const spare = this.cloneModel3D(model3DId, null, diplomacy);
+        spare.getModel3D().setEnabled(false);
+        this.spareModels.set(key, spare);
+      } catch (e) {
+        // No spare then: the unit is copied when it comes, as before
+      }
+    };
+    const idle = (window as any).requestIdleCallback as ((cb: () => void, options?: { timeout: number }) => number) | undefined;
+    if (idle) {
+      idle(make, {timeout: 3000});
+    } else {
+      setTimeout(make, 500);
+    }
+  }
+
+  private static spareKey(model3DId: number, diplomacy: Diplomacy): string {
+    return model3DId + '/' + GwtHelper.gwtIssueStringEnum(diplomacy, Diplomacy);
+  }
+
+  /** The spare copy of the model if there is one (see spareModels), else a new copy. */
+  takeModel3D(model3DId: number, parent: Node | null, diplomacy: Diplomacy): RenderObject {
+    const key = BabylonModelService.spareKey(GwtHelper.gwtIssueNumber(model3DId), diplomacy);
+    const spare = this.spareModels.get(key);
+    if (spare) {
+      this.spareModels.delete(key);
+      const node = spare.getModel3D();
+      if (!node.isDisposed()) {
+        node.parent = parent;
+        node.setEnabled(true);
+        return spare;
+      }
+    }
+    return this.cloneModel3D(model3DId, parent, diplomacy);
   }
 
   cloneModel3D(model3DId: number, parent: Node | null, diplomacy?: Diplomacy): RenderObject {

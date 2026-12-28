@@ -5,7 +5,9 @@ import com.btxtech.server.gameengine.ClientGameConnectionService;
 import com.btxtech.server.gameengine.ClientSystemConnection;
 import com.btxtech.server.gameengine.ClientSystemConnectionService;
 import com.btxtech.server.model.UserEntity;
+import com.btxtech.server.model.engine.LevelEntity;
 import com.btxtech.server.repository.UserRepository;
+import com.btxtech.server.service.engine.PlanetRouteService;
 import com.btxtech.shared.gameengine.planet.BaseItemService;
 import com.btxtech.shared.gameengine.datatypes.PlayerBase;
 import org.junit.jupiter.api.BeforeEach;
@@ -268,6 +270,27 @@ class UnregisteredUserCleanupTest {
         userService.cleanupDisconnectedUnregisteredUsers();
 
         verify(userRepository, never()).delete(gameOnly);
+    }
+
+    /**
+     * Two servers share one database, one planet each. An unverified account of the other planet is
+     * that server's to delete: only it can take the base out of its running planet with the row.
+     */
+    @Test
+    void leavesAnUnverifiedUserOfTheOtherPlanetToItsServer() {
+        UserEntity elsewhere = anonymous(GONE);
+        LevelEntity level12 = new LevelEntity();
+        level12.setId(281);
+        elsewhere.setLevel(level12);
+        when(userRepository.findUnverifiedUsersOlderThan(any())).thenReturn(List.of(elsewhere));
+        PlanetRouteService planetRouteService = mock(PlanetRouteService.class);
+        when(planetRouteService.isConfigured()).thenReturn(true);
+        when(planetRouteService.foreignPlanetPath(281)).thenReturn("/planet2");
+        ReflectionTestUtils.setField(userService, "planetRouteService", planetRouteService);
+
+        userService.cleanupUnverifiedUsersAfter24h();
+
+        verify(userRepository, never()).delete(elsewhere);
     }
 
     private void gameConnectionOpen(String userId) {

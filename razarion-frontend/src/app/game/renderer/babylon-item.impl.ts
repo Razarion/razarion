@@ -114,7 +114,7 @@ export class BabylonItemImpl implements BabylonItem {
     const model3DId = itemType.getModel3DId();
     if (model3DId) {
       if (babylonModelService.isModel3DReady(model3DId)) {
-        this.renderObject = this.babylonModelService.cloneModel3D(model3DId, parent, diplomacy);
+        this.renderObject = this.babylonModelService.takeModel3D(model3DId, parent, diplomacy);
       } else {
         // The glb is still on the wire. Stand up an empty node rather than a stand-in shape: the
         // item is fully alive to the game (it takes positions, clicks and orders), it just has

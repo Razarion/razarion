@@ -41,6 +41,8 @@ public class GameEngineControlPackage {
         RESOURCE_DELETED,
         // Energy
         ENERGY_CHANGED,
+        // The own factories that stand still for lack of Razarion: their ids, comma separated ("" for none)
+        FACTORY_WAITING_FOR_RAZARION,
         // Base
         CREATE_HUMAN_BASE_WITH_BASE_ITEM,
         BASE_CREATED,

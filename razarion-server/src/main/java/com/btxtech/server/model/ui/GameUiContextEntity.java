@@ -42,6 +42,10 @@ public class GameUiContextEntity extends BaseEntity {
         return gameUiContextConfig;
     }
 
+    public Integer getPlanetId() {
+        return planetEntity != null ? planetEntity.getId() : null;
+    }
+
     public void fromConfig(GameUiContextConfig config, LevelEntity minimalLevel, PlanetEntity planetEntity) {
         setInternalName(config.getInternalName());
         gameEngineMode = config.getGameEngineMode();

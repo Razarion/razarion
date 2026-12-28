@@ -138,6 +138,7 @@ public final class TeaVMWorkerMarshaller {
             case CREATE_BOXES:
             case BOX_CREATED:
             case BOX_DELETED:
+            case FACTORY_WAITING_FOR_RAZARION:
             case BOX_PICKED:
             case ACTIVATE_QUEST:
             case UPDATE_LEVEL:
@@ -1312,6 +1313,7 @@ public final class TeaVMWorkerMarshaller {
         info.setCurrentBuildup(obj.getNullableInt("currentBuildup"));
         info.setBuilderBuilding(obj.getNullableBoolean("builderBuilding"));
         info.setFactoryBuildupProgress(obj.getNullableDouble("factoryBuildupProgress"));
+        info.setFactoryWaitingForRazarion(obj.getNullableBoolean("factoryWaitingForRazarion"));
         info.setTarget(obj.getNullableInt("target"));
         info.setFollowTarget(obj.getNullableBoolean("followTarget"));
 
@@ -1653,6 +1655,8 @@ public final class TeaVMWorkerMarshaller {
         config.setHouseSpace(obj.getInt("houseSpace"));
         config.setStartRazarion(obj.getInt("startRazarion"));
         config.setMaxRazarion(obj.getInt("maxRazarion"));
+        JSObject pvpObj = obj.get("pvp");
+        config.setPvp(!JsUtils.isNullOrUndefined(pvpObj) && obj.getBoolean("pvp"));
         config.setStartBaseItemTypeId(obj.getNullableInt("startBaseItemTypeId"));
         config.setGroundConfigId(obj.getNullableInt("groundConfigId"));
         return config;

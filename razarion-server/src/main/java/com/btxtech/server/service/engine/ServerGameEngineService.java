@@ -25,6 +25,7 @@ import com.btxtech.shared.gameengine.datatypes.config.bot.BotConfig;
 import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
@@ -36,11 +37,21 @@ import java.util.stream.Collectors;
 public class ServerGameEngineService extends AbstractConfigCrudService<ServerGameEngineConfig, ServerGameEngineConfigEntity> {
     private final Logger logger = LoggerFactory.getLogger(ServerGameEngineService.class);
     private final LevelCrudService levelCrudPersistence;
+    /**
+     * The SERVER_GAME_ENGINE_CONFIG row - and with it the planet - this server runs. 0: the first
+     * row, as before there were several planets. See docs/game-design/planet-split.md.
+     */
+    private final int serverGameEngineConfigId;
 
     public ServerGameEngineService(ServerGameEngineConfigRepository serverGameEngineConfigRepository,
-                                   LevelCrudService levelCrudPersistence) {
+                                   LevelCrudService levelCrudPersistence,
+                                   @Value("${razarion.planet.server-game-engine-config-id:0}") int serverGameEngineConfigId) {
         super(ServerGameEngineConfigEntity.class, serverGameEngineConfigRepository);
         this.levelCrudPersistence = levelCrudPersistence;
+        this.serverGameEngineConfigId = serverGameEngineConfigId;
+        if (serverGameEngineConfigId > 0) {
+            logger.info("This server runs server game engine config {}", serverGameEngineConfigId);
+        }
     }
 
     @Override
@@ -79,7 +90,18 @@ public class ServerGameEngineService extends AbstractConfigCrudService<ServerGam
         return serverGameEngineConfigEntity().toServerGameEngineConfig();
     }
 
+    /**
+     * The planet this server runs.
+     */
+    @Transactional
+    public int planetId() {
+        return serverGameEngineConfigEntity().getJsonPlanetConfigId();
+    }
+
     private ServerGameEngineConfigEntity serverGameEngineConfigEntity() {
+        if (serverGameEngineConfigId > 0) {
+            return getEntity(serverGameEngineConfigId);
+        }
         try {
             return getEntities().stream().findFirst().orElseThrow((Supplier<Throwable>) () -> new IllegalStateException("No ServerGameEngineConfigEntity in DB"));
         } catch (Throwable throwable) {

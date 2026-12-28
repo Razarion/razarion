@@ -35,6 +35,7 @@ import {EmoteService} from './emote/emote.service';
 import {InfoDialogComponent} from './info-dialog/info-dialog.component';
 import {BabylonAudioService} from './renderer/babylon-audio.service';
 import {ServerRestartComponent} from './server-restart/server-restart.component';
+import {PlanetChangeComponent} from './planet-change/planet-change.component';
 import {RadarComponent} from './cockpit/main/radar/radar.component';
 import {MinimapNavComponent} from './cockpit/main/radar/minimap-nav.component';
 import {SelectionShortcutsService} from './selection-shortcuts.service';
@@ -64,6 +65,7 @@ import {ProgressSaveService} from './progress/progress-save.service';
     EmoteBarComponent,
     InfoDialogComponent,
     ServerRestartComponent,
+    PlanetChangeComponent,
     RadarComponent,
     MinimapNavComponent,
     NgClass,
@@ -86,6 +88,8 @@ export class GameComponent implements OnInit {
   chatCockpitComponent!: ChatCockpitComponent;
   @ViewChild('serverRestartComponent', {static: true})
   serverRestartComponent!: ServerRestartComponent;
+  @ViewChild('planetChangeComponent', {static: true})
+  planetChangeComponent!: PlanetChangeComponent;
   @HostBinding("style.--cursor")
   cursor: string = '';
 
@@ -234,6 +238,7 @@ export class GameComponent implements OnInit {
     this.injector.get(ProgressSaveService).setBlocked(() => !!this.modelDialogPresenter.title || this.modelDialogPresenter.showNext);
     this.gwtAngularService.gwtAngularFacade.chatCockpit = this.chatCockpitComponent;
     this.gwtAngularService.gwtAngularFacade.serverRestartPresenter = this.serverRestartComponent;
+    this.gwtAngularService.gwtAngularFacade.planetChangePresenter = this.planetChangeComponent;
     this.gwtAngularService.gwtAngularFacade.baseItemPlacerPresenter = this.babylonRenderServiceAccessImpl.createBaseItemPlacerPresenter();
     this.actionService.setRendererService(this.babylonRenderServiceAccessImpl);
     // Created with the game: from here on the camera goes along with the orders of a guided quest.

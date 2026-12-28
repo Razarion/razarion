@@ -27,6 +27,11 @@ public class SyncBaseItemInfo {
     private Boolean builderBuilding;
     private Double factoryBuildupProgress;
     /**
+     * The factory cannot pay its next step: the master stands still until Razarion comes in, and the
+     * slave must not build on by itself. Null for false, to keep the packet small.
+     */
+    private Boolean factoryWaitingForRazarion;
+    /**
      * Type ids of the units waiting in the factory's build queue (behind the one currently building,
      * conveyed by toBeBuiltTypeId). Null/empty when the factory has nothing queued. Master-authoritative.
      */
@@ -116,6 +121,14 @@ public class SyncBaseItemInfo {
 
     public void setFactoryBuildupProgress(Double factoryBuildupProgress) {
         this.factoryBuildupProgress = factoryBuildupProgress;
+    }
+
+    public Boolean getFactoryWaitingForRazarion() {
+        return factoryWaitingForRazarion;
+    }
+
+    public void setFactoryWaitingForRazarion(Boolean factoryWaitingForRazarion) {
+        this.factoryWaitingForRazarion = factoryWaitingForRazarion;
     }
 
     public List<Integer> getFactoryBuildQueue() {
@@ -368,6 +381,7 @@ public class SyncBaseItemInfo {
                 " toBeBuiltTypeId:" + toBeBuiltTypeId +
                 " currentBuildup:" + currentBuildup +
                 " buildupProgress:" + factoryBuildupProgress +
+                " waitingForRazarion:" + factoryWaitingForRazarion +
                 " target:" + target +
                 " health:" + health +
                 " buildup:" + buildup +

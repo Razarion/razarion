@@ -96,6 +96,18 @@ public class SyncFactory extends SyncBaseAbility {
      */
     private static final int SYNC_THROTTLE_TICKS = 5;
     private int sendThrottleCounter;
+    /**
+     * Master-authoritative: the base could not pay a build step. The slave keeps its own Razarion
+     * count, which drifts from the master's (harvest is simulated on both, only rewards and sales are
+     * corrected); with it, it built on while the master stood still, and every correction pulled the
+     * factory back (playtest 2026-12-28, planet 2 with 0 Razarion). While this is set the slave does
+     * not build by itself, it follows the master's progress and never goes back.
+     * <p>
+     * Set at the first unpaid step, cleared only once the base holds {@link #RESUME_TICKS} steps in
+     * stock - a trickle of harvest would otherwise flip it, and force a sync, every few ticks.
+     */
+    private boolean waitingForRazarion;
+    private static final int RESUME_TICKS = 2 * PlanetService.TICKS_PER_SECONDS;
 
     @Inject
     public SyncFactory(CommandService commandService,
@@ -188,16 +200,32 @@ public class SyncFactory extends SyncBaseAbility {
                 buildFactor = 1.0 - buildup;
             }
 
-            if (!getSyncBaseItem().getBase().withdrawalResource(buildFactor * (double) toBeBuiltType.getPrice())) {
+            boolean master = baseItemService.getGameEngineMode() == GameEngineMode.MASTER;
+            if (!master && waitingForRazarion) {
+                // The master builds only as fast as Razarion comes in: its corrections move the factory
+                return true;
+            }
+            double stepPrice = buildFactor * (double) toBeBuiltType.getPrice();
+            if (!getSyncBaseItem().getBase().withdrawalResource(stepPrice)) {
+                if (master && !waitingForRazarion) {
+                    waitingForRazarion = true;
+                    sendThrottleCounter = 0;
+                    syncService.notifySendSyncBaseItem(getSyncBaseItem());
+                }
                 gameLogicService.onFactoryNoRazarion();
                 return true;
             }
             buildup += buildFactor;
+            boolean resumed = false;
+            if (master && waitingForRazarion && getSyncBaseItem().getBase().getResources() >= stepPrice * RESUME_TICKS) {
+                waitingForRazarion = false;
+                resumed = true;
+            }
             gameLogicService.onSyncFactoryProgress(getSyncBaseItem());
             // Throttled correction — the slave advances buildup with the same formula each tick.
             // Force a send the moment buildup completes so the slave holds the finished state in
             // lock-step with the master (which decides when the produced unit actually spawns).
-            throttledNotify(buildup >= 1.0);
+            throttledNotify(buildup >= 1.0 || resumed);
         }
         if (buildup >= 1.0) {
             // Built - create the unit inside the factory, it drives out by itself.
@@ -280,6 +308,10 @@ public class SyncFactory extends SyncBaseAbility {
                 || syncBaseItemInfo.getToBeBuiltTypeId() == null || toBeBuiltType.getId() != syncBaseItemInfo.getToBeBuiltTypeId()) {
             return serverProgress;
         }
+        if (Boolean.TRUE.equals(syncBaseItemInfo.getFactoryWaitingForRazarion())) {
+            // The master stands still or crawls: hold what is shown until it has caught up, never back
+            return Math.max(serverProgress, buildup);
+        }
         // One more: an info in time is applied before the worker's tick, a late one after it
         double possible = Math.min(1.0, serverProgress + (ticksAhead + 1) * buildFactorPerTick());
         return Math.max(serverProgress, Math.min(buildup, possible));
@@ -302,6 +334,7 @@ public class SyncFactory extends SyncBaseAbility {
             inWarmup = false;
             buildup = progress;
         }
+        waitingForRazarion = Boolean.TRUE.equals(syncBaseItemInfo.getFactoryWaitingForRazarion());
         rallyPoint = syncBaseItemInfo.getRallyPoint();
         buildQueue.clear();
         if (syncBaseItemInfo.getFactoryBuildQueue() != null) {
@@ -317,6 +350,9 @@ public class SyncFactory extends SyncBaseAbility {
             syncBaseItemInfo.setToBeBuiltTypeId(toBeBuiltType.getId());
         }
         syncBaseItemInfo.setFactoryBuildupProgress(inWarmup ? -1 : buildup);
+        if (waitingForRazarion) {
+            syncBaseItemInfo.setFactoryWaitingForRazarion(true);
+        }
         syncBaseItemInfo.setRallyPoint(rallyPoint);
         if (!buildQueue.isEmpty()) {
             List<Integer> queueIds = new ArrayList<>(buildQueue.size());
@@ -331,8 +367,14 @@ public class SyncFactory extends SyncBaseAbility {
         return inWarmup;
     }
 
+    /** The factory has something to build and its base cannot pay for it. See {@link #waitingForRazarion}. */
+    public boolean isWaitingForRazarion() {
+        return waitingForRazarion && isActive();
+    }
+
     public void stop() {
         buildup = 0;
+        waitingForRazarion = false;
         inWarmup = false;
         warmupTicksRemaining = -1;
         spawnWaitTicks = 0;

@@ -389,33 +389,39 @@ server.tool(
 // PLANET MANAGEMENT (restart bots, reload, etc.)
 // ============================================================
 
+// Planet split (docs/game-design/planet-split.md): one server per planet. The database is shared, so the
+// editor tools work through either server; what acts on a running planet goes to that planet's server.
+function planetPath(planet?: number): string {
+  return planet === 2 ? "/planet2" : "";
+}
+
 server.tool(
   "restart_bots",
   "Restart all bots on the running planet. Use after updating bot configs to apply changes.",
-  {},
-  async () => {
-    await apiPost("/rest/planet-mgmt-controller/restartBots");
-    return msg("Bots restarted.");
+  { planet: z.number().int().min(1).max(2).optional().describe("Which planet's server (planet split): 1 = the PvE planet at /, 2 = the PvP planet at /planet2. Default 1.") },
+  async ({ planet }) => {
+    await apiPost(planetPath(planet) + "/rest/planet-mgmt-controller/restartBots");
+    return msg(`Bots restarted (planet ${planet ?? 1}).`);
   }
 );
 
 server.tool(
   "reload_static",
   "Reload static configuration on the running server. Use after updating item types, levels, etc.",
-  {},
-  async () => {
-    await apiPost("/rest/planet-mgmt-controller/reloadStatic");
-    return msg("Static configuration reloaded.");
+  { planet: z.number().int().min(1).max(2).optional().describe("Which planet's server (planet split): 1 = the PvE planet at /, 2 = the PvP planet at /planet2. Default 1.") },
+  async ({ planet }) => {
+    await apiPost(planetPath(planet) + "/rest/planet-mgmt-controller/reloadStatic");
+    return msg(`Static configuration reloaded (planet ${planet ?? 1}).`);
   }
 );
 
 server.tool(
   "restart_planet_warm",
   "Warm restart of the planet. Reloads config without dropping player bases.",
-  {},
-  async () => {
-    await apiPost("/rest/planet-mgmt-controller/restartPlanetWarm");
-    return msg("Planet warm restart initiated.");
+  { planet: z.number().int().min(1).max(2).optional().describe("Which planet's server (planet split): 1 = the PvE planet at /, 2 = the PvP planet at /planet2. Default 1.") },
+  async ({ planet }) => {
+    await apiPost(planetPath(planet) + "/rest/planet-mgmt-controller/restartPlanetWarm");
+    return msg(`Planet warm restart initiated (planet ${planet ?? 1}).`);
   }
 );
 

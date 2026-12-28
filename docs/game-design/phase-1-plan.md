@@ -1,6 +1,6 @@
 # Phase 1 Plan: Noob Island
 
-> **Status: live spec, synced to PROD (razarion.com).** Phase 1 (levels L1–L9) is built and playable on **production** (`razarion.com`, planet 117, server-game-engine 3). **§4 bots, §5 quests and §6 map describe PROD as of 2026-12-02** (the noob band of four cells, region bots). §2 units and §3 levels were last synced on 2026-06-03 and are not re-verified here — read the live values from the editor before relying on them. The original design rationale (combat anchors, cost logic) is kept in §2.1/§2.2 as the *why* behind the numbers.
+> **Status: live spec, synced to PROD (razarion.com).** Phase 1 (levels L1–L9) is built and playable on **production** (`razarion.com`). **Since 2026-12-28 it is on planet 1** (planet 119 "Planet 1", PvE, server-game-engine 3, served at `/`): a 1280 × 1280 cut of planet 117 with the same coordinates, so every position in this document holds as it is. Planet 117 is now the PvP planet 2 from L12 on, and its noob band is the landing coast there — see [`planet-split.md`](planet-split.md). **§4 bots, §5 quests and §6 map describe PROD as of 2026-12-02** (the noob band of four cells, region bots). §2 units and §3 levels were last synced on 2026-06-03 and are not re-verified here — read the live values from the editor before relying on them. The original design rationale (combat anchors, cost logic) is kept in §2.1/§2.2 as the *why* behind the numbers.
 >
 > **Antagonist faction — RazCore:** the Phase-1 enemy bots are the **RazCore** mining corporation (an evil resource-extraction AI; the name is Glencore-flavored, deliberately apolitical). Their bot configs carry the player-facing display names **RazCore Extractor**, **RazCore Garrison**, and **RazCore Platform** (shown as the cockpit title). The player fights RazCore to reclaim the island's Razarion.
 >
@@ -41,8 +41,8 @@
 
 ## 1. Concept & Pacing
 
-**Phase 1 region:** Noob Island, bottom-left of Planet 1
-- Coordinates: terrain-bounded zone in the bottom-left (~0.43 km²); exact 7-corner boundary in [`progression.md`](progression.md) §2
+**Phase 1 region:** the noob band at the south edge of planet 1 (planet 119; until 2026-12-28 the same place on planet 117)
+- Coordinates: start region 121, x 0–1260, y 0–200 (§6); the 7-corner island of before the band rework (Oct/Nov 2026) is gone
 - Bounded by lake/water; Phase 2 lies across the water
 
 **Gameplay identity:** Mostly-safe tutorial area. The **RazCore Extractor** camps are **passive** (a lone Extractor, no weapon) — the player's first kill (L2). The **RazCore Garrison** camps (a lone Tesla, L5) and the **RazCore Platform** (naval, L7) fight within their realm (`autoAttack`) and gate the two combat quests. Resources are abundant.
@@ -242,9 +242,9 @@ The four **undeployed** units (8 `(Bot) Harvester`, 14 `(Bot) Powerplant`, 17 `(
 
 The live curve is **lean and flat**: only the Viper grows (3 → 6 at L4), Hydra appears at L7 (cap 3), Transporter at L8 (cap 1). Builder, Harvester, and Factory stay at **1** the whole phase. Unlock milestones: Viper L2 · Radar+Powerplant L3 · Dockyard L6 · Hydra L7 · Transporter L8.
 
-**Planet caps (`Planet.itemTypeLimitation`, planet 117):** Builder 2, Harvester 3, Viper 20, Factory 4, Radar 1, Powerplant 1, Dockyard 1, Hydra 10, Transporter 2, House 7. These are **far above** what the L1–L9 limits grant (Viper 6, Hydra 3, Factory 1, …), so the **per-level limits are the binding constraint** in Phase 1, not the planet caps.
+**Planet caps (`Planet.itemTypeLimitation`, planet 119 and 117 alike, PROD 2026-12-28):** Builder 5, Harvester 5, Viper 20, Factory 4, Radar 3, Powerplant 5, Badger 10, Dockyard 3, Hydra 10, Transporter 3, Tesla 8, House 7. These are **far above** what the L1–L9 limits grant (Viper 6, Hydra 3, Factory 1, …), so the **per-level limits are the binding constraint** in Phase 1, not the planet caps.
 
-**House space = 16 (`houseSpace`, no House building):** the largest L9 composition the level limits even allow is Builder 1 + Harvester 1 + Viper 6 + Hydra 3 + Transporter 1 = **12 units** — comfortably under 16. So **house space is not a binding constraint** in the live Phase 1; the level item-limits cap the army first.
+**House space = 20 (`houseSpace`, no House building; 16 until 2026-12-02, see [`phase-2-plan.md`](phase-2-plan.md) §0.5):** the largest L9 composition the level limits even allow is Builder 1 + Harvester 1 + Viper 6 + Hydra 3 + Transporter 1 = **12 units** — comfortably under 20. So **house space is not a binding constraint** in the live Phase 1; the level item-limits cap the army first.
 
 ### 3.1 Combat Capacity Curve
 
@@ -279,7 +279,7 @@ A short, mostly flat curve: a quick L1→L2 ramp, a flat 40 XP through the mid-g
 
 ## 4. Bots in Phase 1
 
-**Live PROD bot set — 12 configs on SGE 3** (read 2026-12-02, all of the **RazCore** faction), three per cell of the band (§6). Extractor and Garrison are **region bots**: one config per cell spreads its camps over a strip of the cell, placed anew at every planet restart; realm and item places are relative to the camp centre. The Platform is an **outpost** at a fixed spot on bot ground. How region bots place their camps: [`../architecture/bots.md`](../architecture/bots.md). Bot config ids change when a script recreates a bot — the **internalName** is the stable anchor.
+**Live PROD bot set — 12 configs on SGE 3** (read 2026-12-02, all of the **RazCore** faction), three per cell of the band (§6). Since 2026-12-28 SGE 3 runs planet 1 and also carries the two Phase-2 region bots of L10/L11 (L10 Spire camps 1678, Uplink camps 1672) — 14 configs. Extractor and Garrison are **region bots**: one config per cell spreads its camps over a strip of the cell, placed anew at every planet restart; realm and item places are relative to the camp centre. The Platform is an **outpost** at a fixed spot on bot ground. How region bots place their camps: [`../architecture/bots.md`](../architecture/bots.md). Bot config ids change when a script recreates a bot — the **internalName** is the stable anchor.
 
 ### 4.0 Bot Overview
 
@@ -513,7 +513,7 @@ The June 2026 bot set (6 Extractor outposts at fixed spots, one Garrison with Bu
 - **Levels** — live `itemTypeLimitation` + `xp2LevelUp` for L1–L9 (§3).
 - **Quests** — the 25-quest live arc, each level's XP summing to its `xp2LevelUp`, incl. the Phase-1→2 transition (§5, PROD 2026-12-02).
 - **Bots** — per cell of the band: 4 Extractor camps and 4 Garrison camps (region bots) and 1 Platform (§4, PROD 2026-12-02).
-- **Planet** — `startRazarion` 100, `houseSpace` 16, caps cover the phase (§3).
+- **Planet** — planet 119 "Planet 1" since 2026-12-28; `startRazarion` 100, `houseSpace` 20, caps cover the phase (§3).
 - **Map** — the noob band of four cells, bots staggered by distance from the spawn spots (§6).
 
 **Not blocking "final", but tracked (§8):** R1 (bot combat-unit HP) is mostly resolved — the deployed Viper is now HP 10; only the four undeployed units stay high. R2 (empty Mountain bot) is now resolved (deleted on PROD). Plus the remaining open design questions.

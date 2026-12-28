@@ -14,6 +14,8 @@ public class GameHistory {
     private Date expireAt;
     private GameHistoryType type;
     private GameHistorySource source;
+    // The planet of the server that wrote it: since the planet split two servers write here
+    private Integer planetId;
     private String httpSessionId;
 
     // Actor = the acting / owning party (the user whose base created the item, picked the box, ...).
@@ -443,5 +445,25 @@ public class GameHistory {
     public GameHistory y(Double y) {
         setY(y);
         return this;
+    }
+
+    public Integer getPlanetId() {
+        return planetId;
+    }
+
+    public void setPlanetId(Integer planetId) {
+        this.planetId = planetId;
+    }
+
+    public GameHistory planetId(Integer planetId) {
+        setPlanetId(planetId);
+        return this;
+    }
+
+    /** One player's unit or base taken out by another player, not by a bot: what PvP measures. */
+    public boolean isPlayerAgainstPlayer() {
+        return (type == GameHistoryType.ITEM_DESTROYED || type == GameHistoryType.BASE_DEFEATED)
+                && source == GameHistorySource.HUMAN
+                && userId != null && targetUserId != null && !userId.equals(targetUserId);
     }
 }

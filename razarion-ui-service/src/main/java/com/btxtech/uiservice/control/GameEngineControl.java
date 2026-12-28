@@ -128,6 +128,7 @@ import java.util.logging.Logger;
 
     public void init(ColdGameUiContext coldGameUiContext, DeferredStartup initializationReferredStartup) {
         this.terrainUiService.setPlanetConfig(coldGameUiContext.getWarmGameUiContext().getPlanetConfig());
+        this.baseItemUiService.setPvp(coldGameUiContext.getWarmGameUiContext().getPlanetConfig().isPvp());
         this.deferredStartup = initializationReferredStartup;
         sendToWorker(GameEngineControlPackage.Command.INITIALIZE,
                 coldGameUiContext.getStaticGameConfig(),
@@ -435,6 +436,9 @@ import java.util.logging.Logger;
                 break;
             case ENERGY_CHANGED:
                 gameUiControl.onEnergyChanged((Integer) controlPackage.getData(0), (Integer) controlPackage.getData(1));
+                break;
+            case FACTORY_WAITING_FOR_RAZARION:
+                gameUiControl.onFactoryWaitingForRazarion((String) controlPackage.getSingleData());
                 break;
             case BOX_CREATED:
                 boxUiService.addBox((SyncBoxItemSimpleDto) controlPackage.getSingleData());

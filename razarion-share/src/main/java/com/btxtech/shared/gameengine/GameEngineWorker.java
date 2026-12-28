@@ -110,6 +110,12 @@ public abstract class GameEngineWorker implements PlanetTickListener, QuestListe
     private PlayerBase playerBase;
     private boolean sendTickUpdate;
     private boolean initialSyncComplete;
+    /**
+     * What the client was last told: the ids of the own factories that stand still for lack of
+     * Razarion, comma separated, in id order ("" for none). The cockpit turns red, the renderer puts
+     * an icon over each of them.
+     */
+    private String factoriesWaitingForRazarionSent = "";
     private AbstractServerGameConnection serverConnection;
     private GameEngineMode gameEngineMode;
     private String gameSessionUuid;
@@ -483,10 +489,15 @@ public abstract class GameEngineWorker implements PlanetTickListener, QuestListe
         NativeTickInfo nativeTickInfo = new NativeTickInfo();
         List<NativeSyncBaseItemTickInfo> tmp = new ArrayList<>();
         TerrainAnalyzer terrainAnalyzer = terrainService.getTerrainAnalyzer();
+        List<Integer> waitingFactoryIds = new ArrayList<>();
         syncItemContainerService.iterateOverItems(true, true, null, syncItem -> {
             try {
                 if (syncItem instanceof SyncBaseItem) {
                     SyncBaseItem syncBaseItem = (SyncBaseItem) syncItem;
+                    if (playerBase != null && syncBaseItem.getSyncFactory() != null && syncBaseItem.getSyncFactory().isWaitingForRazarion()
+                            && playerBase.equals(syncBaseItem.getBase())) {
+                        waitingFactoryIds.add(syncBaseItem.getId());
+                    }
                     NativeSyncBaseItemTickInfo tickInfo = syncBaseItem.createNativeSyncBaseItemTickInfo(terrainAnalyzer);
                     tmp.add(fixGwtStructureCloneArrayProblem(tickInfo));
                 }
@@ -500,6 +511,19 @@ public abstract class GameEngineWorker implements PlanetTickListener, QuestListe
         nativeTickInfo.removeSyncBaseItemIds = convertAndClearRemoved();
         if (playerBase != null) {
             nativeTickInfo.resources = (int) playerBase.getResources();
+        }
+        waitingFactoryIds.sort(null);
+        StringBuilder ids = new StringBuilder();
+        for (Integer id : waitingFactoryIds) {
+            if (ids.length() > 0) {
+                ids.append(',');
+            }
+            ids.append(id);
+        }
+        String waiting = ids.toString();
+        if (!waiting.equals(factoriesWaitingForRazarionSent)) {
+            factoriesWaitingForRazarionSent = waiting;
+            sendToClient(GameEngineControlPackage.Command.FACTORY_WAITING_FOR_RAZARION, waiting);
         }
         return nativeTickInfo;
     }

@@ -308,6 +308,7 @@ public class JsonDeserializer {
         r.setHouseSpace(json.getInt("houseSpace"));
         r.setStartRazarion(json.getInt("startRazarion"));
         r.setMaxRazarion(json.getInt("maxRazarion"));
+        r.setPvp(!json.isNullOrUndefined("pvp") && json.getBoolean("pvp"));
         r.setStartBaseItemTypeId(json.getNullableInt("startBaseItemTypeId"));
         r.setGroundConfigId(json.getNullableInt("groundConfigId"));
         return r;

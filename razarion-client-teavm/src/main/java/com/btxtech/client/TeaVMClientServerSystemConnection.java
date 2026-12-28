@@ -5,6 +5,7 @@ import com.btxtech.client.jso.JsJson;
 import com.btxtech.client.jso.JsMessageEvent;
 import com.btxtech.client.jso.JsObject;
 import com.btxtech.client.jso.JsWindow;
+import com.btxtech.client.jso.PlanetPath;
 import com.btxtech.client.rest.JsonDeserializer;
 import com.btxtech.client.system.TeaVMWebSocketWrapper;
 import com.btxtech.shared.CommonUrl;
@@ -68,6 +69,7 @@ public class TeaVMClientServerSystemConnection extends AbstractServerSystemConne
     @Override
     public void init() {
         String wsUrl = JsWindow.getWebSocketProtocol() + "//" + JsWindow.getLocationHost()
+                + PlanetPath.get()
                 + CommonUrl.CONNECTION_WEB_SOCKET_ENDPOINT
                 + JwtHelper.bearerTokenToUrl(JwtHelper.getBearerTokenFromLocalStorage());
         webSocketWrapper.enableHeartbeat(ConnectionMarshaller.SYSTEM_PREFIX + ConnectionMarshaller.marshall(SystemConnectionPacket.PING, "null"));

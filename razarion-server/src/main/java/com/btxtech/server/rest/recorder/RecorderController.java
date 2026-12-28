@@ -3,6 +3,7 @@ package com.btxtech.server.rest.recorder;
 import com.btxtech.server.service.ChatService;
 import com.btxtech.server.service.engine.QuestConfigService;
 import com.btxtech.server.service.engine.StaticGameConfigService;
+import com.btxtech.server.service.history.PvpReportService;
 import com.btxtech.server.service.history.RecorderFeedService;
 import com.btxtech.server.user.UserService;
 import com.btxtech.shared.gameengine.datatypes.config.PlanetConfig;
@@ -47,6 +48,12 @@ public class RecorderController {
     private final UserService userService;
     private final PlanetService planetService;
     private final ChatService chatService;
+    private PvpReportService pvpReportService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setPvpReportService(PvpReportService pvpReportService) {
+        this.pvpReportService = pvpReportService;
+    }
 
     public RecorderController(RecorderFeedService recorderFeedService,
                               StaticGameConfigService staticGameConfigService,
@@ -117,6 +124,12 @@ public class RecorderController {
                         userService.getUserContextTransactional(info.getUserId()).getLevelId(),
                         userService.findActiveQuestId(info.getUserId())))
                 .toList();
+    }
+
+    /** How bad the scrapping on the PvP planet is, over the last {@code days}; see {@link PvpReportService}. */
+    @GetMapping(value = "pvp", produces = MediaType.APPLICATION_JSON_VALUE)
+    public PvpReportService.Report pvp(@RequestParam(value = "days", defaultValue = "14") int days) {
+        return pvpReportService.report(Math.max(1, Math.min(days, 90)));
     }
 
     /** Chat messages after {@code after} (id), oldest first; see {@link ChatService#after}. */

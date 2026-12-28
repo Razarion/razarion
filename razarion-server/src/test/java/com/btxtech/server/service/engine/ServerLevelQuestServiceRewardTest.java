@@ -48,7 +48,8 @@ class ServerLevelQuestServiceRewardTest {
             mock(XConversionService.class),
             mock(MetaConversionService.class),
             mock(HistoryService.class),
-            new QueuedEngineEventExecutor(true));
+            new QueuedEngineEventExecutor(true),
+            mock(PlanetRouteService.class));
 
     @BeforeEach
     void setUp() {

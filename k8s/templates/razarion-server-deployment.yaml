@@ -1,18 +1,20 @@
 apiVersion: apps/v1
 kind: Deployment
+# Planet split (docs/game-design/planet-split.md): one Deployment per planet, rendered from this template by
+# scripts/deploy.ps1 - __NAME__ razarion-server (planet 1, at /) and razarion-server-planet2 (planet 2, at /planet2).
 metadata:
-  name: razarion-server
+  name: __NAME__
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: razarion-server
+      app: __NAME__
   template:
     metadata:
       labels:
-        app: razarion-server
+        app: __NAME__
     spec:
       # Siehe razarion-server-priorityclass.yaml: ohne das ist der Pod mit Prioritaet 0
       # der bevorzugte Kandidat, wenn Autopilot einen Node aufraeumt und Platz braucht.
@@ -65,7 +67,7 @@ spec:
               cpu: "750m"
           livenessProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: __CONTEXT__/actuator/health/liveness
               port: 8080
             initialDelaySeconds: 120
             periodSeconds: 30
@@ -73,7 +75,7 @@ spec:
             failureThreshold: 5
           readinessProbe:
             httpGet:
-              path: /actuator/health/readiness
+              path: __CONTEXT__/actuator/health/readiness
               port: 8080
             initialDelaySeconds: 60
             periodSeconds: 10
@@ -122,6 +124,13 @@ spec:
               value: "-XX:MaxRAMPercentage=60.0 -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Xlog:gc*:stdout:time,uptime,level,tags -XX:StartFlightRecording=name=leak,delay=90m,duration=20m,settings=profile,maxsize=64m,filename=/tmp/leak.jfr"
             - name: SPRING_PROFILES_ACTIVE
               value: prod
+            # Which planet this pod runs, and where every planet is served (PlanetRouteService)
+            - name: SERVER_SERVLET_CONTEXT_PATH
+              value: "__CONTEXT__"
+            - name: RAZARION_PLANET_SERVER_GAME_ENGINE_CONFIG_ID
+              value: "__CONFIG_ID__"
+            - name: RAZARION_PLANET_PATHS
+              value: "119:,117:/planet2"
             - name: SPRING_DATASOURCE_URL
               value: jdbc:mariadb://mariadb-service:3306/razarion
             - name: SPRING_DATASOURCE_USERNAME

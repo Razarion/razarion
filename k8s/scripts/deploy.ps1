@@ -162,20 +162,30 @@ if (-not $announced) {
 #    Ueber eine Datei statt per Pipe, weil Windows PowerShell beim Weiterreichen an ein natives
 #    Programm eine Byte-Order-Mark voranstellen kann, an der der YAML-Parser scheitert.
 Write-Host "`n[5/6] Rolling out $Sha..." -ForegroundColor Yellow
+#    Planet split: one Deployment per planet from the same template (docs/game-design/planet-split.md).
 $Template = "$ProjectRoot\k8s\templates\razarion-server-deployment.yaml"
-$Rendered = Join-Path $env:TEMP "razarion-server-deployment.$Sha.yaml"
-[System.IO.File]::WriteAllText($Rendered, (Get-Content $Template -Raw).Replace('__TAG__', $Sha))
-kubectl apply -f $Rendered
-$applyExit = $LASTEXITCODE
-Remove-Item $Rendered -Force -ErrorAction SilentlyContinue
-if ($applyExit -ne 0) {
-    Write-Host "Rollout failed!" -ForegroundColor Red
-    exit 1
+$Planets = @(
+    @{ Name = 'razarion-server';         Context = '';         ConfigId = '3' },  # planet 1 (PvE, L1-L11), at /
+    @{ Name = 'razarion-server-planet2'; Context = '/planet2'; ConfigId = '4' }   # planet 2 (PvP, L12+), at /planet2
+)
+foreach ($Planet in $Planets) {
+    $Rendered = Join-Path $env:TEMP "$($Planet.Name)-deployment.$Sha.yaml"
+    $Yaml = (Get-Content $Template -Raw).Replace('__TAG__', $Sha).Replace('__NAME__', $Planet.Name).Replace('__CONTEXT__', $Planet.Context).Replace('__CONFIG_ID__', $Planet.ConfigId)
+    [System.IO.File]::WriteAllText($Rendered, $Yaml)
+    kubectl apply -f $Rendered
+    $applyExit = $LASTEXITCODE
+    Remove-Item $Rendered -Force -ErrorAction SilentlyContinue
+    if ($applyExit -ne 0) {
+        Write-Host "Rollout of $($Planet.Name) failed!" -ForegroundColor Red
+        exit 1
+    }
 }
 
 # Wait for rollout
 Write-Host "Waiting for rollout to complete..." -ForegroundColor Yellow
-kubectl rollout status deployment/razarion-server --timeout=300s
+foreach ($Planet in $Planets) {
+    kubectl rollout status deployment/$($Planet.Name) --timeout=300s
+}
 
 # 6. Invalidate CDN Cache
 Write-Host "`n[6/6] Invalidating CDN cache..." -ForegroundColor Yellow
@@ -197,5 +207,5 @@ $Duration = $EndTime - $StartTime
 Write-Host "`n=== Deploy Complete ===" -ForegroundColor Cyan
 Write-Host "Total time: $($Duration.Minutes)m $($Duration.Seconds)s" -ForegroundColor Gray
 Write-Host "Live: $Sha  https://github.com/Razarion/razarion/commit/$Sha" -ForegroundColor Gray
-Write-Host "Rollback: kubectl set image deployment/razarion-server razarion-server=us-central1-docker.pkg.dev/neural-passkey-426618-j3/razarion-repo/razarion-server:<sha>" -ForegroundColor DarkGray
+Write-Host "Rollback (both deployments, razarion-server and razarion-server-planet2): kubectl set image deployment/razarion-server razarion-server=us-central1-docker.pkg.dev/neural-passkey-426618-j3/razarion-repo/razarion-server:<sha>" -ForegroundColor DarkGray
 Set-Location $ProjectRoot

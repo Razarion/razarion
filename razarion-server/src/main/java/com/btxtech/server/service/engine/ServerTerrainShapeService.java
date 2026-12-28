@@ -100,14 +100,16 @@ public class ServerTerrainShapeService {
     public void start(ServerGameEngineConfig serverGameEngineConfig) {
         terrainShapes.clear();
         serializedTerrainShapes.clear();
-        planetCrudPersistence.read().forEach(planetConfig -> {
-            try {
-                createTerrainShape(serverGameEngineConfig, planetConfig);
-            } catch (Throwable t) {
-                alarmService.riseAlarm(TERRAIN_SHAPE_SETUP_FAILED, planetConfig.getId());
-                logger.log(Level.SEVERE, "createTerrainShape failed", t);
-            }
-        });
+        // Only the planet this server runs. There is one ground height map field, and the decals and bot
+        // grounds come from this server's configuration, so a shape built for another planet would be
+        // wrong - and with planets of different sizes the last one read would replace the height map.
+        PlanetConfig planetConfig = planetCrudPersistence.read(serverGameEngineConfig.getPlanetConfigId());
+        try {
+            createTerrainShape(serverGameEngineConfig, planetConfig);
+        } catch (Throwable t) {
+            alarmService.riseAlarm(TERRAIN_SHAPE_SETUP_FAILED, planetConfig.getId());
+            logger.log(Level.SEVERE, "createTerrainShape failed", t);
+        }
     }
 
     private void createTerrainShape(ServerGameEngineConfig serverGameEngineConfig, PlanetConfig planetConfig) {

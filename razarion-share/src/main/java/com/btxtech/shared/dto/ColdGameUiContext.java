@@ -19,6 +19,9 @@ public class ColdGameUiContext {
     private AudioConfig audioConfig;
     private InGameQuestVisualConfig inGameQuestVisualConfig;
     private WarmGameUiContext warmGameUiContext;
+    // Set only when the player's planet runs on another server: the path of that server, "" for
+    // the root. The client remembers it and reloads. See docs/game-design/planet-split.md.
+    private String planetPath;
 
     public UserContext getUserContext() {
         return userContext;
@@ -80,8 +83,21 @@ public class ColdGameUiContext {
         return this;
     }
 
+    public String getPlanetPath() {
+        return planetPath;
+    }
+
+    public void setPlanetPath(String planetPath) {
+        this.planetPath = planetPath;
+    }
+
     public ColdGameUiContext warmGameUiContext(WarmGameUiContext warmGameUiContext) {
         setWarmGameUiContext(warmGameUiContext);
+        return this;
+    }
+
+    public ColdGameUiContext planetPath(String planetPath) {
+        setPlanetPath(planetPath);
         return this;
     }
 }

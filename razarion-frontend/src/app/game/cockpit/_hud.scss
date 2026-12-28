@@ -194,6 +194,19 @@
   text-transform: uppercase;
 }
 
+/* The planet's name must not push the bar under the quest panel: a long one ends in "...", whole in the tooltip. */
+.game-main .hud-planet-name {
+  max-width: 6.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On a PvP planet the other players can attack: said in the colour of danger. */
+.game-main .hud-stat-label.hud-pvp {
+  color: #ff6b5b;
+}
+
 .game-main .hud-stat-value {
   color: var(--hud-text);
   font: 700 15px/1 var(--hud-font);

@@ -13,6 +13,7 @@ public class LifecyclePacket {
         RESTART,    // Everything stopped. Show dialog (blocking) to user. (E.g. other connection opened)
         PLANET_RESTART_WARM, // Warm restart
         PLANET_RESTART_COLD, // Cold restart (reload)
+        PLANET_CHANGE, // The new level belongs to another planet: tell the player, reload when he takes off
         // The whole server (JVM) goes down in restartInSeconds. The game keeps running until then,
         // the client only shows a countdown. Sent by the deploy script and by the shutdown hook.
         SERVER_RESTART_ANNOUNCEMENT

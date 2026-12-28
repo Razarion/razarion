@@ -415,6 +415,10 @@ public class GameUiControl { // Equivalent worker class is PlanetService
         handleRadarState(baseItemUiService.hasRadar());
     }
 
+    public void onFactoryWaitingForRazarion(String factoryIds) {
+        cockpitService.displayFactoryWaitingForRazarion(factoryIds != null ? factoryIds : "");
+    }
+
     public void onRadarStateChanged(boolean hasRadar) {
         handleRadarState(hasRadar);
     }
@@ -431,6 +435,7 @@ public class GameUiControl { // Equivalent worker class is PlanetService
             }
         }
         cockpitService.showRadar(radarState);
+        cockpitService.displayRadarsWithoutPower(radarState == RadarState.NO_POWER ? baseItemUiService.getRadarIds() : "");
     }
 
     public void onBaseLost() {

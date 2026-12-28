@@ -63,8 +63,8 @@ public class PlayerBase {
         return abandoned;
     }
 
-    public boolean isEnemy(PlayerBase playerBase) {
-        return !equals(playerBase) && character.isEnemy(playerBase.character);
+    public boolean isEnemy(PlayerBase playerBase, boolean pvp) {
+        return !equals(playerBase) && character.isEnemy(playerBase.character, pvp);
     }
 
     public String getUserId() {

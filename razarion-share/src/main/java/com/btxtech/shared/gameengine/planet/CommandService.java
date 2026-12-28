@@ -1,6 +1,7 @@
 package com.btxtech.shared.gameengine.planet;
 
 import com.btxtech.shared.datatypes.DecimalPosition;
+import com.btxtech.shared.datatypes.Line;
 import com.btxtech.shared.gameengine.ItemTypeService;
 import com.btxtech.shared.gameengine.datatypes.GameEngineMode;
 import com.btxtech.shared.gameengine.datatypes.command.AttackCommand;
@@ -23,6 +24,8 @@ import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.model.SyncBoxItem;
 import com.btxtech.shared.gameengine.planet.model.SyncResourceItem;
 import com.btxtech.shared.gameengine.planet.pathing.PathingService;
+import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
+import com.btxtech.shared.utils.MathHelper;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -241,7 +244,10 @@ public class CommandService {
     public void harvest(SyncBaseItem harvester, SyncResourceItem resource) {
         checkSyncBaseItem(harvester);
         HarvestCommand harvestCommand = new HarvestCommand();
-        SimplePath path = pathingService.setupPathToDestination(harvester, 0, resource);
+        SimplePath path = setupPathOutOfBuilding(harvester, resource);
+        if (path == null) {
+            path = pathingService.setupPathToDestination(harvester, 0, resource);
+        }
         if (moveIfPathTargetUnreachable(harvester, path)) {
             return;
         }
@@ -250,6 +256,76 @@ public class CommandService {
         harvestCommand.updateTimeStamp();
         harvestCommand.setTarget(resource.getId());
         executeCommand(harvestCommand);
+    }
+
+    /**
+     * A harvester standing in a building - the factory that just made it - and in reach of the crystal
+     * from there: the way to a spot just outside the building on the crystal's side, still in reach.
+     * Null if it does not stand in a building, or no such spot is in reach: then it harvests from
+     * where it is, as before.
+     */
+    private static final int OUT_OF_BUILDING_STEPS = 6;
+    private static final double OUT_OF_BUILDING_CLEARANCE = 0.5;
+    private static final double OUT_OF_BUILDING_STEP_ANGLE = Math.toRadians(15);
+
+    /**
+     * Nothing that does not move aside - a crystal, another building - on the straight way from where the
+     * harvester stands to the spot: out of a building the unit drives straight, and a crystal at the
+     * building's edge stopped it half way out.
+     */
+    private boolean isWayOutClear(SyncBaseItem harvester, SyncBaseItem building, DecimalPosition spot) {
+        DecimalPosition start = harvester.getAbstractSyncPhysical().getPosition();
+        double radius = harvester.getAbstractSyncPhysical().getRadius();
+        Line way = new Line(start, spot);
+        return syncItemContainerService.iterateOverItems(false, false, Boolean.TRUE, syncItem -> {
+            if (syncItem == harvester || syncItem == building || syncItem.getAbstractSyncPhysical().canMove()) {
+                return null;
+            }
+            if (way.getShortestDistance(syncItem.getAbstractSyncPhysical().getPosition()) < radius + syncItem.getAbstractSyncPhysical().getRadius()) {
+                return Boolean.FALSE;
+            }
+            return null;
+        });
+    }
+
+    private SimplePath setupPathOutOfBuilding(SyncBaseItem harvester, SyncResourceItem resource) {
+        SyncBaseItem building = harvester.getSyncHarvester().findBuildingAround();
+        if (building == null) {
+            return null;
+        }
+        DecimalPosition buildingPosition = building.getAbstractSyncPhysical().getPosition();
+        DecimalPosition resourcePosition = resource.getAbstractSyncPhysical().getPosition();
+        double harvesterRadius = harvester.getAbstractSyncPhysical().getRadius();
+        double angle = buildingPosition.equals(resourcePosition) ? 0 : buildingPosition.getAngle(resourcePosition);
+        // Half a metre clear of the building: a unit stops a little before its destination
+        double distance = building.getAbstractSyncPhysical().getRadius() + harvesterRadius + OUT_OF_BUILDING_CLEARANCE;
+        TerrainType terrainType = harvester.getAbstractSyncPhysical().getTerrainType();
+        // Toward the crystal first, then to both sides: the crystal itself can lie right where the
+        // building ends.
+        DecimalPosition outside = null;
+        for (int step = 0; step <= OUT_OF_BUILDING_STEPS && outside == null; step++) {
+            for (int side : step == 0 ? new int[]{1} : new int[]{1, -1}) {
+                DecimalPosition candidate = buildingPosition.getPointWithDistance(MathHelper.normaliseAngle(angle + side * step * OUT_OF_BUILDING_STEP_ANGLE), distance);
+                double gap = candidate.getDistance(resourcePosition) - harvesterRadius - resource.getAbstractSyncPhysical().getRadius();
+                if (gap < harvester.getSyncHarvester().getHarvestRange()
+                        // Free of everything, crystals too: aimed at the crystal itself, it stopped at the
+                        // crystal, half in the factory still
+                        && syncItemContainerService.isFreePosition(terrainType, candidate, harvesterRadius, false)
+                        && isWayOutClear(harvester, building, candidate)) {
+                    outside = candidate;
+                    break;
+                }
+            }
+        }
+        if (outside == null) {
+            return null;
+        }
+        try {
+            SimplePath path = pathingService.setupPathToDestination(harvester, outside);
+            return path.isDestinationReachable() ? path : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -322,8 +398,14 @@ public class CommandService {
         checkSyncBaseItem(picker);
         PickupBoxCommand pickupBoxCommand = new PickupBoxCommand();
         SimplePath path = pathingService.setupPathToDestination(picker, 0, box);
-        if (moveIfPathTargetUnreachable(picker, path)) {
-            return;
+        if (!path.isDestinationReachable()) {
+            // The box itself is not reachable (it stands at an obstacle), the ground next to it often
+            // is. This used to be a plain move there, without the pick: the unit drove to the box and
+            // stood beside it, and the player had to click again, several times (playtest Orion-94,
+            // 2026-12-28). Now it is a pick on the way to that spot; out of range at the end, the
+            // server plans again from there (SyncBaseItem.pickSyncBoxItem).
+            path = pathingService.setupPathToDestination(picker,
+                    correctDestination(picker, pathingService.toFreeDestination(picker, path.getAlternativeDestination())));
         }
         pickupBoxCommand.setSimplePath(path);
         pickupBoxCommand.setId(picker.getId());
@@ -382,6 +464,19 @@ public class CommandService {
             return false;
         }
         contained.getSyncPhysicalMovable().setPath(path);
+        return true;
+    }
+
+    /**
+     * MASTER only: a fresh way to the box for a unit that is to pick it but stands out of range at the
+     * end of its way (SyncBaseItem.pickSyncBoxItem). False if there is none that brings it closer.
+     */
+    public boolean replanPickupBox(SyncBaseItem picker, SyncBoxItem box) {
+        SimplePath path = pathingService.setupPathToDestination(picker, 0, box);
+        if (!path.isDestinationReachable() || path.getWayPositions() == null || path.getWayPositions().isEmpty()) {
+            return false;
+        }
+        picker.getSyncPhysicalMovable().setPath(path);
         return true;
     }
 

@@ -23,8 +23,14 @@ public enum Character {
         return !bot;
     }
 
-    public boolean isEnemy(Character other) {
+    /**
+     * Bots do not fight each other, BOT_NCP stands with the humans against the bots. Two humans
+     * are enemies only on a PvP planet.
+     */
+    public boolean isEnemy(Character other, boolean pvp) {
+        if (this == HUMAN && other == HUMAN) {
+            return pvp;
+        }
         return !(this == Character.BOT && other == Character.BOT) && !(this != Character.BOT && other != Character.BOT);
-
     }
 }

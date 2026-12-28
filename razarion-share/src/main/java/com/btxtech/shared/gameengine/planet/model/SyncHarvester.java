@@ -8,6 +8,7 @@ import com.btxtech.shared.gameengine.planet.BaseItemService;
 import com.btxtech.shared.gameengine.planet.GameLogicService;
 import com.btxtech.shared.gameengine.planet.PlanetService;
 import com.btxtech.shared.gameengine.planet.ResourceService;
+import com.btxtech.shared.gameengine.planet.SyncItemContainerServiceImpl;
 
 import jakarta.inject.Inject;
 
@@ -24,13 +25,16 @@ public class SyncHarvester extends SyncBaseAbility {
     private final ResourceService resourceService;
 
     private final BaseItemService baseItemService;
+    private final SyncItemContainerServiceImpl syncItemContainerService;
     private HarvesterType harvesterType;
     private SyncResourceItem resource;
     private boolean harvesting;
 
     @Inject
-    public SyncHarvester(BaseItemService baseItemService, ResourceService resourceService, GameLogicService gameLogicService) {
+    public SyncHarvester(BaseItemService baseItemService, ResourceService resourceService, GameLogicService gameLogicService,
+                         SyncItemContainerServiceImpl syncItemContainerService) {
         this.baseItemService = baseItemService;
+        this.syncItemContainerService = syncItemContainerService;
         this.resourceService = resourceService;
         this.gameLogicService = gameLogicService;
     }
@@ -72,6 +76,11 @@ public class SyncHarvester extends SyncBaseAbility {
             return true;
         }
         if (getSyncPhysicalMovable().hasDestination()) {
+            if (findBuildingAround() != null) {
+                // Still in the factory it was made in: out first, then harvest (see CommandService.harvest)
+                harvesting = false;
+                return true;
+            }
             getSyncPhysicalMovable().stop();
         }
 
@@ -114,9 +123,30 @@ public class SyncHarvester extends SyncBaseAbility {
 
     public void executeCommand(HarvestCommand harvestCommand) {
         resource = resourceService.getSyncResourceItem(harvestCommand.getTarget());
-        if (!isInRange(resource)) {
+        if (!isInRange(resource) || findBuildingAround() != null) {
             getSyncPhysicalMovable().setPath(harvestCommand.getSimplePath());
         }
+    }
+
+    /**
+     * The building this harvester stands in, null if none. A harvester comes out of its factory's
+     * middle; with a crystal in reach from there it harvested inside the factory and never came out
+     * (local playtest 2026-12-28).
+     */
+    public SyncBaseItem findBuildingAround() {
+        if (syncItemContainerService == null || !getAbstractSyncPhysical().canMove()) {
+            return null;
+        }
+        for (SyncBaseItem item : syncItemContainerService.findBaseItemsOverlapping(getAbstractSyncPhysical().getPosition(), getAbstractSyncPhysical().getRadius(), getSyncBaseItem())) {
+            if (!item.getAbstractSyncPhysical().canMove()) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    public double getHarvestRange() {
+        return harvesterType.getRange();
     }
 
     public boolean isInRange(SyncResourceItem target) throws TargetHasNoPositionException {

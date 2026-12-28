@@ -2,6 +2,7 @@ package com.btxtech.client.rest;
 
 import com.btxtech.client.JwtHelper;
 import com.btxtech.client.jso.JsConsole;
+import com.btxtech.client.jso.PlanetPath;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSFunctor;
 import org.teavm.jso.JSObject;
@@ -31,9 +32,9 @@ public class TeaVMRestAccess {
         };
 
         if (bearerToken != null) {
-            fetchWithAuth("GET", url, null, bearerToken, successCb, errorCb);
+            fetchWithAuth("GET", PlanetPath.prefix(url), null, bearerToken, successCb, errorCb);
         } else {
-            fetchNoAuth("GET", url, null, successCb, errorCb);
+            fetchNoAuth("GET", PlanetPath.prefix(url), null, successCb, errorCb);
         }
     }
 
@@ -53,9 +54,9 @@ public class TeaVMRestAccess {
         };
 
         if (bearerToken != null) {
-            fetchWithAuth("POST", url, jsonBody, bearerToken, successCb, errorCb);
+            fetchWithAuth("POST", PlanetPath.prefix(url), jsonBody, bearerToken, successCb, errorCb);
         } else {
-            fetchNoAuth("POST", url, jsonBody, successCb, errorCb);
+            fetchNoAuth("POST", PlanetPath.prefix(url), jsonBody, successCb, errorCb);
         }
     }
 
