@@ -571,6 +571,9 @@ export interface ComparisonConfig {
 
   /** The bots whose items count (QUEST_COMPARISON_BOT), null for any. */
   getBotIdsAngular?(): number[] | null;
+
+  /** Only units and buildings of other players count; bots as well while the progress names bots. */
+  isPlayersOnly?(): boolean;
 }
 
 // ---------- Renderer ----------

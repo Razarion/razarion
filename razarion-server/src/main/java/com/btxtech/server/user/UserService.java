@@ -1241,6 +1241,9 @@ public class UserService implements UserDetailsService {
      */
     @Transactional
     public void cleanupUnregisteredUsersStartup() {
+        if (isBasesStayForGood()) {
+            return;
+        }
         userRepository.findAll()
                 .stream()
                 .filter(userEntity -> userEntity.createRegisterState() == UserContext.RegisterState.UNREGISTERED)
@@ -1328,6 +1331,8 @@ public class UserService implements UserDetailsService {
      * player who saved his progress by the mail link: until 2026-11 he kept level and quests but
      * found his base gone an hour after leaving like everybody else, so saving had nothing to show
      * for itself in the game.
+     * <p>
+     * On the PvP planet nobody's base goes, see {@link #isBasesStayForGood()}.
      */
     @Transactional
     @Scheduled(fixedRate = 60000)
@@ -1338,6 +1343,9 @@ public class UserService implements UserDetailsService {
         Set<String> gameOpen = openGameConnectionUserIds();
         keepTheCloseStampFreshWhileTheGameIsOpen(gameOpen);
         deleteAnonymousUsersThatNeverConnected(cutoff, gameOpen);
+        if (isBasesStayForGood()) {
+            return;
+        }
         // Only users whose connection actually closed: onClientSystemConnectionOpened() resets the
         // timestamp to null, so anyone currently playing is out of both queries by construction.
         removeBasesOfRetainedUsers(cutoff);
@@ -1356,6 +1364,18 @@ public class UserService implements UserDetailsService {
             forgetAnonymousSessions(userEntity.getUserId());
             userRepository.delete(userEntity);
         }
+    }
+
+    /**
+     * On the PvP planet a base stands until another player or a bot destroys it, or its owner gives it
+     * up: the bases of players who are away are what the others attack. The players stay as well, a
+     * base without its owner fails on every planet restore ({@link #removeUserFromRunningPlanet}).
+     * Decided by the planet and not by the base, because the cleanups also run before the planet and
+     * its bases are restored. When the spawn points are taken, StartPositionFinderService looks for
+     * another free place.
+     */
+    private boolean isBasesStayForGood() {
+        return serverGameEngineCrudPersistence != null && serverGameEngineCrudPersistence.isPvpPlanet();
     }
 
     /**
@@ -1497,6 +1517,9 @@ public class UserService implements UserDetailsService {
     @Scheduled(fixedRate = 60000)
     @Transactional
     public void cleanupUnverifiedUsersAfter24h() {
+        if (isBasesStayForGood()) {
+            return;
+        }
         var cutoff = LocalDateTime.now().minusHours(24);
         List<UserEntity> oldUnverified = userRepository.findUnverifiedUsersOlderThan(cutoff);
 

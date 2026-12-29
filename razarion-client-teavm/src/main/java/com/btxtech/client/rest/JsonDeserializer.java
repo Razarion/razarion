@@ -678,6 +678,7 @@ public class JsonDeserializer {
         r.setPlaceConfig(deserializePlaceConfig(obj(json, "placeConfig")));
         r.setStartRegionId(json.getNullableInt("startRegionId"));
         r.setBotIds(intList(json, "botIds"));
+        r.setPlayersOnly(json.getBoolean("playersOnly"));
         return r;
     }
 

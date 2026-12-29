@@ -323,7 +323,9 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
     }
     if (this.conditionConfig?.getConditionTrigger()) {
       let conditionTrigger = GwtHelper.gwtIssue(this.conditionConfig?.getConditionTrigger());
-      this.title = QuestCockpitComponent.conditionTriggerToTitle(conditionTrigger);
+      this.title = this.conditionConfig?.getComparisonConfig()?.isPlayersOnly?.()
+        ? "Attack other players"
+        : QuestCockpitComponent.conditionTriggerToTitle(conditionTrigger);
       if (!this.title) {
         console.warn(`Unknown ConditionTrigger ${conditionTrigger}`);
         this.title = `Unknown ConditionTrigger ${conditionTrigger}`;
@@ -341,7 +343,13 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
 
     switch (GwtHelper.gwtIssue(this.conditionConfig?.getConditionTrigger())) {
       case ConditionTrigger.SYNC_ITEM_KILLED: {
-        this.specificOrCount("Units or buildings destroyed", "destroyed");
+        if (!this.conditionConfig?.getComparisonConfig().isPlayersOnly?.()) {
+          this.specificOrCount("Units or buildings destroyed", "destroyed");
+        } else if (this.questProgressInfo?.getBotBasesInformation()) {
+          this.specificOrCount("Units or buildings destroyed (bots count too)", "destroyed (bots count too)");
+        } else {
+          this.specificOrCount("Units or buildings of other players destroyed", "of other players destroyed");
+        }
         break;
       }
       case ConditionTrigger.HARVEST: {

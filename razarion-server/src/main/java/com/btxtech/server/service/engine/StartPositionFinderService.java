@@ -4,7 +4,9 @@ import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.dto.SlavePlanetConfig;
 import com.btxtech.shared.gameengine.planet.SyncItemContainerServiceImpl;
 import com.btxtech.shared.gameengine.datatypes.Character;
+import com.btxtech.shared.gameengine.datatypes.exception.PositionCanNotBeFoundException;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
+import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,8 @@ public class StartPositionFinderService {
     static final int FILL_WINDOW = 4;
     /** Points of one landing cell are 21 m apart, cells some 100 m - see #landingCells. */
     static final double CELL_GAP = 40;
+    /** Around a place outside the spawn points: no base item within the first distance, else the second. */
+    static final double[] FREE_PLACE_DISTANCES = {40, 25};
     private final Logger logger = LoggerFactory.getLogger(StartPositionFinderService.class);
     private final SyncItemContainerServiceImpl syncItemContainerService;
 
@@ -49,8 +53,9 @@ public class StartPositionFinderService {
      * while several players arriving within the same few seconds - before any of them has placed a
      * base and changed the counts - are still not all sent to the same spot.
      * <p>
-     * {@code positionMaxItems} only decides what is logged now. If even the emptiest point is more
-     * crowded than that, it is still returned: null used to send the client to a random point in
+     * If even the emptiest point holds more than {@code positionMaxItems}, a free place anywhere in the
+     * start region is looked for - on the PvP planet bases stay for good and the points fill up. Only
+     * without one the emptiest point is returned however crowded it is: null used to send the client to a random point in
      * the start region, and that fallback checks nothing at all
      * ({@code GeometricUtil.findFreeRandomPosition} passes a null predicate).
      * <p>
@@ -106,6 +111,12 @@ public class StartPositionFinderService {
             return positionFound;
         }
         if (lowestCount > slavePlanetConfig.getPositionMaxItems()) {
+            DecimalPosition freePlace = findFreePlaceInRegion(slavePlanetConfig);
+            if (freePlace != null) {
+                logger.info("Free position found at {} outside the spawn points, emptiest holds {} items, duration {}",
+                        freePlace, lowestCount, System.currentTimeMillis() - startTime);
+                return freePlace;
+            }
             // Still the emptiest spawn point: the client's own fallback is a random point in the
             // start region that checks nothing at all, which is worse than a crowded one.
             logger.warn("Free position not found, emptiest holds {} items, using {} anyway, duration {}",
@@ -118,6 +129,21 @@ public class StartPositionFinderService {
                 positionFound, lowestCount, emptiest.size(), slavePlanetConfig.getPositionPath().size(),
                 System.currentTimeMillis() - startTime);
         return positionFound;
+    }
+
+    private DecimalPosition findFreePlaceInRegion(SlavePlanetConfig slavePlanetConfig) {
+        if (slavePlanetConfig.getStartRegion() == null) {
+            return null;
+        }
+        for (double distance : FREE_PLACE_DISTANCES) {
+            try {
+                return syncItemContainerService.getFreeRandomPosition(TerrainType.LAND, slavePlanetConfig.getPositionRadius(), true,
+                        slavePlanetConfig.getStartRegion(), false, position -> countBaseItems(position, distance) == 0);
+            } catch (PositionCanNotBeFoundException e) {
+                logger.info("No free place {} m from every base item in the start region", distance);
+            }
+        }
+        return null;
     }
 
     /**

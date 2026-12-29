@@ -31,7 +31,7 @@ public class BaseItemTypeComparison extends AbstractBaseItemComparison {
 
     @Inject
     public BaseItemTypeComparison(GameLogicService gameLogicService, BotService botService, BaseItemService baseItemService, ItemTypeService itemTypeService) {
-        super(gameLogicService, botService);
+        super(gameLogicService, botService, baseItemService);
         this.baseItemService = baseItemService;
         this.itemTypeService = itemTypeService;
     }
@@ -74,7 +74,7 @@ public class BaseItemTypeComparison extends AbstractBaseItemComparison {
 
     @Override
     protected void privateOnSyncBaseItem(SyncBaseItem syncBaseItem) {
-        if (!isBotIdAllowed(botIds, syncBaseItem)) {
+        if (!isTargetAllowed(botIds, syncBaseItem)) {
             return;
         }
         Integer remainingCount = remaining.get(syncBaseItem.getBaseItemType());

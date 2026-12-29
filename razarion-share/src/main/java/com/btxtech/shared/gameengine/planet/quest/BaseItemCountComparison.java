@@ -25,7 +25,7 @@ public class BaseItemCountComparison extends AbstractBaseItemComparison {
 
     @Inject
     public BaseItemCountComparison(GameLogicService gameLogicService, BotService botService, BaseItemService baseItemService) {
-        super(gameLogicService, botService);
+        super(gameLogicService, botService, baseItemService);
         this.baseItemService = baseItemService;
     }
 
@@ -58,7 +58,7 @@ public class BaseItemCountComparison extends AbstractBaseItemComparison {
 
     @Override
     protected void privateOnSyncBaseItem(SyncBaseItem syncBaseItem) {
-        if (!isBotIdAllowed(botIds, syncBaseItem)) {
+        if (!isTargetAllowed(botIds, syncBaseItem)) {
             return;
         }
         count--;

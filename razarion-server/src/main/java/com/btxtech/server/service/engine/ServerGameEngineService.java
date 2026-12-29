@@ -98,6 +98,15 @@ public class ServerGameEngineService extends AbstractConfigCrudService<ServerGam
         return serverGameEngineConfigEntity().getJsonPlanetConfigId();
     }
 
+    /**
+     * Whether the planet this server runs is a PvP planet. Bases stay there for good, see
+     * {@link com.btxtech.server.user.UserService#cleanupDisconnectedUnregisteredUsers()}.
+     */
+    @Transactional
+    public boolean isPvpPlanet() {
+        return serverGameEngineConfigEntity().isPvpPlanet();
+    }
+
     private ServerGameEngineConfigEntity serverGameEngineConfigEntity() {
         if (serverGameEngineConfigId > 0) {
             return getEntity(serverGameEngineConfigId);

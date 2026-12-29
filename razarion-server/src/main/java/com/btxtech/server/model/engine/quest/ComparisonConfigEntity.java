@@ -42,6 +42,8 @@ public class ComparisonConfigEntity {
     @CollectionTable(name = "QUEST_COMPARISON_BASE_ITEM")
     private Map<BaseItemTypeEntity, Integer> typeCount;
     private boolean includeExisting;
+    /** Nullable: the column is added to existing rows */
+    private Boolean playersOnly;
     private Integer time; // In seconds
     @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     private PlaceConfigEntity placeConfig;
@@ -58,6 +60,7 @@ public class ComparisonConfigEntity {
         ComparisonConfig comparisonConfig = new ComparisonConfig()
                 .count(count)
                 .includeExisting(includeExisting)
+                .playersOnly(Boolean.TRUE.equals(playersOnly))
                 .timeSeconds(time)
                 .startRegionId(extractId(startRegion, BaseEntity::getId));
         if (typeCount != null && !typeCount.isEmpty()) {
@@ -74,6 +77,7 @@ public class ComparisonConfigEntity {
 
     public void fromComparisonConfig(ComparisonConfig comparisonConfig) {
         includeExisting = comparisonConfig.isIncludeExisting();
+        playersOnly = comparisonConfig.isPlayersOnly();
         count = comparisonConfig.getCount();
         time = comparisonConfig.getTimeSeconds();
         if (comparisonConfig.getStartRegionId() != null) {

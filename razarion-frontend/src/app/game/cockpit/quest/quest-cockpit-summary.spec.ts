@@ -34,3 +34,32 @@ describe('QuestCockpitComponent compactProgressSummary', () => {
     expect(cockpit.compactProgressSummary).toBe('Harvest 10 of 50 · Radar 0/1 · 2:00 left');
   });
 });
+
+/** A quest against other players says who counts, and when bots count as well. */
+describe('QuestCockpitComponent quest against other players', () => {
+  function rowText(playersOnly: boolean, botBasesInformation: string | null): string {
+    const cockpit = Object.create(QuestCockpitComponent.prototype);
+    cockpit.conditionConfig = {
+      getConditionTrigger: () => 'SYNC_ITEM_KILLED',
+      getComparisonConfig: () => ({
+        getCount: () => 2, toTypeCountAngular: () => null, getTimeSeconds: () => null, isPlayersOnly: () => playersOnly
+      })
+    };
+    cockpit.questDescriptionConfig = {getConditionConfig: () => cockpit.conditionConfig};
+    cockpit.questProgressInfo = {getCount: () => 1, getBotBasesInformation: () => botBasesInformation};
+    cockpit.setupProgress();
+    return cockpit.progressRows[0].text;
+  }
+
+  it('names the other players', () => {
+    expect(rowText(true, null)).toBe('Units or buildings of other players destroyed 1 of 2');
+  });
+
+  it('says that bots count too', () => {
+    expect(rowText(true, 'All bots')).toBe('Units or buildings destroyed (bots count too) 1 of 2');
+  });
+
+  it('leaves the other kill quests as they are', () => {
+    expect(rowText(false, 'Uplink')).toBe('Units or buildings destroyed 1 of 2');
+  });
+});

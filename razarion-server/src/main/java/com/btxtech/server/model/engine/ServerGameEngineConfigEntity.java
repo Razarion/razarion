@@ -159,6 +159,11 @@ public class ServerGameEngineConfigEntity extends BaseEntity {
                 .positionPath(positionPath);
     }
 
+    @JsonIgnore
+    public boolean isPvpPlanet() {
+        return planetEntity != null && planetEntity.isPvp();
+    }
+
     @JsonGetter("planetConfigId")
     public Integer getJsonPlanetConfigId() {
         return planetEntity != null ? planetEntity.getId() : null;

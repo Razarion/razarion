@@ -95,7 +95,9 @@ export class QuestDialogComponent implements OnInit {
   private setupConditionDescription(questConfig: QuestConfig): string {
     switch (questConfig.conditionConfig.conditionTrigger!) {
       case ConditionTrigger.SYNC_ITEM_KILLED: {
-        return this.specificOrCount("units or buildings destroyed", "destroyed", questConfig);
+        return questConfig.conditionConfig.comparisonConfig.playersOnly
+          ? this.specificOrCount("units or buildings of other players destroyed", "of other players destroyed", questConfig)
+          : this.specificOrCount("units or buildings destroyed", "destroyed", questConfig);
       }
       case ConditionTrigger.HARVEST: {
         return `Razarion harvested ${questConfig.conditionConfig.comparisonConfig.count}`;

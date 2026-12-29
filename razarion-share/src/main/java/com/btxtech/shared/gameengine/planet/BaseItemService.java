@@ -2,6 +2,7 @@ package com.btxtech.shared.gameengine.planet;
 
 import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.gameengine.planet.model.SyncPhysicalMovable;
+import com.btxtech.shared.gameengine.planet.quest.PlayerTargetRule;
 import com.btxtech.shared.dto.InitialSlaveSyncItemInfo;
 import com.btxtech.shared.dto.UseInventoryItem;
 import com.btxtech.shared.gameengine.InitializeService;
@@ -907,6 +908,22 @@ public class BaseItemService {
             }
         }
         return null;
+    }
+
+    /**
+     * Is there a base a quest against other players can send this player to?
+     */
+    public boolean hasOtherPlayerTarget(String userId) {
+        synchronized (bases) {
+            for (PlayerBase playerBase : bases.values()) {
+                if (playerBase.getCharacter().isHuman()
+                        && !Objects.equals(playerBase.getUserId(), userId)
+                        && PlayerTargetRule.isOldEnough(playerBase.getCreatedMillis())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public PlayerBase getPlayerBase4UserId(String userId) {

@@ -107,6 +107,13 @@
                     </div>
                   </div>
                   <div class="grid grid-cols-12 gap-4">
+                    <span class="col-span-3" title="For SYNC_ITEM_KILLED: only units and buildings of other players count. Bots count too while there is no such base, and after 10 minutes">Players only</span>
+                    <div class="col-span-9">
+                      <p-checkbox [(ngModel)]="questConfig.conditionConfig.comparisonConfig.playersOnly"
+                      [binary]="true"></p-checkbox>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-12 gap-4">
                     <span class="col-span-3">Time Seconds</span>
                     <div class="col-span-9">
                       <input [(ngModel)]="questConfig.conditionConfig.comparisonConfig.timeSeconds" type="text"

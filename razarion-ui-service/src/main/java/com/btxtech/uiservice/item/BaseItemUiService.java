@@ -193,7 +193,7 @@ public class BaseItemUiService {
                 }
                 if ((viewFieldAabb == null) || !viewFieldAabb.adjoinsCircleExclusive(position2d, baseItemType.getPhysicalAreaConfig().getRadius())) {
                     if (syncBaseItemSetPositionMonitor != null && isMyEnemy(nativeSyncBaseItemTickInfo)
-                            && syncBaseItemSetPositionMonitor.isBotIdAllowed(botIdOfBase(nativeSyncBaseItemTickInfo.baseId))) {
+                            && syncBaseItemSetPositionMonitor.isBaseAllowed(findBase(nativeSyncBaseItemTickInfo.baseId))) {
                         syncBaseItemSetPositionMonitor.setInvisibleSyncBaseItemTickInfo(position2d, baseItemType, viewFiledCenter);
                     }
                     insideContainerItemIds.remove(nativeSyncBaseItemTickInfo.id); // Unloaded unseen
@@ -226,7 +226,7 @@ public class BaseItemUiService {
                         babylonBaseItem.leaveContainer();
                     }
                     if (syncBaseItemSetPositionMonitor != null && isMyEnemy(nativeSyncBaseItemTickInfo)
-                            && syncBaseItemSetPositionMonitor.isBotIdAllowed(botIdOfBase(nativeSyncBaseItemTickInfo.baseId))) {
+                            && syncBaseItemSetPositionMonitor.isBaseAllowed(findBase(nativeSyncBaseItemTickInfo.baseId))) {
                         syncBaseItemSetPositionMonitor.addVisible(babylonBaseItem);
                     }
                     createSpentMillis += createClock.getAsLong() - createStart;
@@ -435,8 +435,13 @@ public class BaseItemUiService {
     }
 
     private Integer botIdOfBase(int baseId) {
+        PlayerBaseDto base = findBase(baseId);
+        return base != null ? base.getBotId() : null;
+    }
+
+    private PlayerBaseDto findBase(int baseId) {
         try {
-            return getBase(baseId).getBotId();
+            return getBase(baseId);
         } catch (Exception e) {
             return null;
         }
@@ -529,14 +534,14 @@ public class BaseItemUiService {
         syncItemState.update(nativeSyncBaseItemTickInfo);
     }
 
-    public SyncBaseItemSetPositionMonitor createSyncItemSetPositionMonitor(MarkerConfig markerConfig, Set<Integer> itemTypeFilter, Set<Integer> botIdFilter) {
+    public SyncBaseItemSetPositionMonitor createSyncItemSetPositionMonitor(MarkerConfig markerConfig, Set<Integer> itemTypeFilter, Set<Integer> botIdFilter, boolean playersOnly) {
         if (syncBaseItemSetPositionMonitor != null) {
             throw new IllegalStateException("BaseItemUiService.createSyncItemSetPositionMonitor() syncBaseItemSetPositionMonitor != null");
         }
-        syncBaseItemSetPositionMonitor = new SyncBaseItemSetPositionMonitor(babylonRendererService, markerConfig, itemTypeFilter, botIdFilter, () -> syncBaseItemSetPositionMonitor = null);
+        syncBaseItemSetPositionMonitor = new SyncBaseItemSetPositionMonitor(babylonRendererService, markerConfig, itemTypeFilter, botIdFilter, playersOnly, () -> syncBaseItemSetPositionMonitor = null);
         babylonBaseItems.values().forEach(babylonBaseItem -> {
             if (isMyEnemy(babylonBaseItem)
-                    && syncBaseItemSetPositionMonitor.isBotIdAllowed(botIdOfBase(babylonBaseItem.getBaseId()))) {
+                    && syncBaseItemSetPositionMonitor.isBaseAllowed(findBase(babylonBaseItem.getBaseId()))) {
                 syncBaseItemSetPositionMonitor.addVisible(babylonBaseItem);
             }
         });

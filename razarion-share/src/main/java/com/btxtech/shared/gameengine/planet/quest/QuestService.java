@@ -233,10 +233,12 @@ public class QuestService {
                 if (comparisonConfig.getTypeCount() != null) {
                     BaseItemTypeComparison syncItemTypeComparison = baseItemTypeComparisonProvider.get();
                     syncItemTypeComparison.init(convertItemCount(comparisonConfig.getTypeCount()), includeExistingUserId, comparisonConfig.toBotIdSet());
+                    setupPlayersOnly(conditionTrigger, comparisonConfig, syncItemTypeComparison);
                     return syncItemTypeComparison;
                 } else if (comparisonConfig.getCount() != null) {
                     BaseItemCountComparison baseItemCountComparison = baseItemCountComparisonProvider.get();
                     baseItemCountComparison.init(comparisonConfig.getCount(), includeExistingUserId, comparisonConfig.toBotIdSet());
+                    setupPlayersOnly(conditionTrigger, comparisonConfig, baseItemCountComparison);
                     return baseItemCountComparison;
                 } else {
                     throw new UnsupportedOperationException();
@@ -293,6 +295,12 @@ public class QuestService {
                 }
             default:
                 throw new IllegalArgumentException("QuestService.createAbstractComparison() Unknown conditionTrigger: " + conditionTrigger);
+        }
+    }
+
+    private void setupPlayersOnly(ConditionTrigger conditionTrigger, ComparisonConfig comparisonConfig, AbstractBaseItemComparison comparison) {
+        if (conditionTrigger == ConditionTrigger.SYNC_ITEM_KILLED && comparisonConfig.isPlayersOnly()) {
+            comparison.setPlayersOnly();
         }
     }
 

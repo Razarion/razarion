@@ -15,7 +15,8 @@ function triggerText(trigger, comparison, names) {
   const count = comparison?.count ?? '?';
   switch (trigger) {
     case 'SYNC_ITEM_KILLED':
-      return countOrTypes('Destroy', 'units or buildings', comparison, names);
+      return countOrTypes('Destroy', 'units or buildings', comparison, names)
+        + (comparison?.playersOnly ? ' of other players' : '');
     case 'SYNC_ITEM_CREATED':
       return countOrTypes('Build', 'units or buildings', comparison, names);
     case 'SELL':

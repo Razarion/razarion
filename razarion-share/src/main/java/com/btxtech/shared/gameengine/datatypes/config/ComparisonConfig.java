@@ -22,6 +22,7 @@ public class ComparisonConfig {
     private PlaceConfig placeConfig;
     private Integer startRegionId;
     private List<Integer> botIds;
+    private boolean playersOnly;
 
     /**
      * @return Key Item Type, Value count
@@ -101,6 +102,23 @@ public class ComparisonConfig {
 
     public void setBotIds(List<Integer> botIds) {
         this.botIds = botIds;
+    }
+
+    /**
+     * For SYNC_ITEM_KILLED: only units and buildings of other players count. Bots count as well while
+     * there is no such target, and after a while, so nobody hangs in the quest.
+     */
+    public boolean isPlayersOnly() {
+        return playersOnly;
+    }
+
+    public void setPlayersOnly(boolean playersOnly) {
+        this.playersOnly = playersOnly;
+    }
+
+    public ComparisonConfig playersOnly(boolean playersOnly) {
+        setPlayersOnly(playersOnly);
+        return this;
     }
 
     public ComparisonConfig count(Integer count) {

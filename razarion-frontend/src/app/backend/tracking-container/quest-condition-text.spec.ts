@@ -20,6 +20,12 @@ describe('questConditionText', () => {
       .toBe('Destroy 1 units or buildings');
   });
 
+  it('says when only other players count', () => {
+    expect(questConditionText(
+      condition(ConditionTrigger.SYNC_ITEM_KILLED, {count: 3, playersOnly: true}), NAMES))
+      .toBe('Destroy 3 units or buildings of other players');
+  });
+
   /**
    * QuestService takes getTypeCount() before getCount(), so a quest carrying both is decided by
    * the types alone. A row naming the count would be naming a number the engine never reads -

@@ -2,9 +2,12 @@ package com.btxtech.server.service.engine;
 
 import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.dto.SlavePlanetConfig;
+import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
+import com.btxtech.shared.gameengine.datatypes.exception.PositionCanNotBeFoundException;
 import com.btxtech.shared.gameengine.planet.SyncItemContainerServiceImpl;
 import com.btxtech.shared.gameengine.planet.model.SyncBaseItem;
 import com.btxtech.shared.gameengine.planet.model.SyncItem;
+import com.btxtech.shared.gameengine.planet.terrain.container.TerrainType;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -20,8 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Where a player without a base is put down.
@@ -231,5 +236,25 @@ class StartPositionFinderServiceTest {
         assertEquals(1, overview.cells().get(0).emptiestItems());
         assertEquals(0, overview.cells().get(1).emptiestItems());
         assertEquals(3, overview.cells().get(0).slots());
+    }
+
+    /** Bases stay on the PvP planet, so one day every spawn point is taken. */
+    @Test
+    void looksForAFreePlaceInTheRegionWhenEverySpawnPointIsTaken() {
+        SyncItemContainerServiceImpl container = mock(SyncItemContainerServiceImpl.class);
+        doAnswer(invocation -> {
+            Consumer<SyncItem> callback = invocation.getArgument(2);
+            for (int i = 0; i < 5; i++) {
+                callback.accept(mock(SyncBaseItem.class));
+            }
+            return null;
+        }).when(container).iterateCellRadiusItem(any(), anyDouble(), any());
+        DecimalPosition freePlace = new DecimalPosition(900, 60);
+        PlaceConfig region = new PlaceConfig();
+        when(container.getFreeRandomPosition(eq(TerrainType.LAND), anyDouble(), eq(true), eq(region), eq(false), any()))
+                .thenThrow(new PositionCanNotBeFoundException())
+                .thenReturn(freePlace);
+
+        assertEquals(freePlace, new StartPositionFinderService(container).findFreePosition(config(2, CROWDED, BUSY).startRegion(region)));
     }
 }

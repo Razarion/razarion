@@ -1,5 +1,7 @@
 package com.btxtech.uiservice.item;
 
+import com.btxtech.shared.gameengine.datatypes.workerdto.PlayerBaseDto;
+import com.btxtech.shared.gameengine.planet.quest.PlayerTargetRule;
 import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.gameengine.datatypes.itemtype.BaseItemType;
 import com.btxtech.uiservice.renderer.BabylonBaseItem;
@@ -16,11 +18,13 @@ import java.util.Set;
 public class SyncBaseItemSetPositionMonitor extends AbstractSyncItemSetPositionMonitor {
     private Set<Integer> itemTypeFilter;
     private final Set<Integer> botIdFilter;
+    private final boolean playersOnly;
 
-    public SyncBaseItemSetPositionMonitor(BabylonRendererService babylonRendererService, MarkerConfig markerConfig, Set<Integer> itemTypeFilter, Set<Integer> botIdFilter, Runnable releaseCallback) {
+    public SyncBaseItemSetPositionMonitor(BabylonRendererService babylonRendererService, MarkerConfig markerConfig, Set<Integer> itemTypeFilter, Set<Integer> botIdFilter, boolean playersOnly, Runnable releaseCallback) {
         super(babylonRendererService, markerConfig, releaseCallback);
         this.itemTypeFilter = itemTypeFilter;
         this.botIdFilter = botIdFilter;
+        this.playersOnly = playersOnly;
     }
 
     @Override
@@ -46,6 +50,16 @@ public class SyncBaseItemSetPositionMonitor extends AbstractSyncItemSetPositionM
             return false;
         }
         return botIdFilter.contains(botId);
+    }
+
+    /**
+     * @param base null if the base is not known (yet)
+     */
+    public boolean isBaseAllowed(PlayerBaseDto base) {
+        if (playersOnly) {
+            return base != null && base.getCharacter().isHuman() && PlayerTargetRule.isOldEnough(base.getCreatedMillis());
+        }
+        return isBotIdAllowed(base != null ? base.getBotId() : null);
     }
 
     public void setItemTypeFilter(Set<Integer> itemTypeFilter) {

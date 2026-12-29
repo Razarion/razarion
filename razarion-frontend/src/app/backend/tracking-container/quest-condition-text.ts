@@ -31,7 +31,8 @@ function triggerText(trigger: ConditionTrigger | null,
                      itemTypeNames: Map<number, string>): string {
   switch (trigger) {
     case ConditionTrigger.SYNC_ITEM_KILLED:
-      return countOrTypes('Destroy', 'units or buildings', comparison, itemTypeNames);
+      return countOrTypes('Destroy', 'units or buildings', comparison, itemTypeNames)
+        + (comparison?.playersOnly ? ' of other players' : '');
     case ConditionTrigger.SYNC_ITEM_CREATED:
       return countOrTypes('Build', 'units or buildings', comparison, itemTypeNames);
     case ConditionTrigger.SELL:

@@ -8,6 +8,7 @@ import com.btxtech.server.model.UserEntity;
 import com.btxtech.server.model.engine.LevelEntity;
 import com.btxtech.server.repository.UserRepository;
 import com.btxtech.server.service.engine.PlanetRouteService;
+import com.btxtech.server.service.engine.ServerGameEngineService;
 import com.btxtech.shared.gameengine.planet.BaseItemService;
 import com.btxtech.shared.gameengine.datatypes.PlayerBase;
 import org.junit.jupiter.api.BeforeEach;
@@ -291,6 +292,33 @@ class UnregisteredUserCleanupTest {
         userService.cleanupUnverifiedUsersAfter24h();
 
         verify(userRepository, never()).delete(elsewhere);
+    }
+
+    /**
+     * On the PvP planet bases stay for good: neither the base nor its owner goes, by none of the cleanups.
+     */
+    @Test
+    void keepsEveryBaseAndItsOwnerOnThePvpPlanet() {
+        ServerGameEngineService serverGameEngineService = mock(ServerGameEngineService.class);
+        when(serverGameEngineService.isPvpPlanet()).thenReturn(true);
+        ReflectionTestUtils.setField(userService, "serverGameEngineCrudPersistence", serverGameEngineService);
+        BaseItemService baseItemService = mock(BaseItemService.class);
+        ReflectionTestUtils.setField(userService, "baseItemService", baseItemService);
+        PlayerBase playerBase = mock(PlayerBase.class);
+        when(playerBase.getBaseId()).thenReturn(7);
+        when(baseItemService.getPlayerBase4UserId(any())).thenReturn(playerBase);
+        UserEntity gone = anonymous(GONE);
+        when(userRepository.findRetainedUserIdsInactiveSince(any())).thenReturn(List.of(GONE));
+        when(userRepository.findInactiveForGood(any(), any())).thenReturn(List.of(gone));
+        when(userRepository.findUnverifiedUsersOlderThan(any())).thenReturn(List.of(gone));
+        when(userRepository.findAll()).thenReturn(List.of(gone));
+
+        userService.cleanupDisconnectedUnregisteredUsers();
+        userService.cleanupUnverifiedUsersAfter24h();
+        userService.cleanupUnregisteredUsersStartup();
+
+        verify(baseItemService, never()).deleteBase(7);
+        verify(userRepository, never()).delete(any());
     }
 
     private void gameConnectionOpen(String userId) {

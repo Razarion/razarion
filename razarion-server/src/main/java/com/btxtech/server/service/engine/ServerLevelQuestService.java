@@ -114,6 +114,11 @@ public class ServerLevelQuestService implements QuestListener {
         if (questConfig.getRazarion() > 0) {
             serverGameEngineControlInstance.get().addRazarion(userId, questConfig.getRazarion());
         }
+        // The same with the crystals: quest 392 promised one for the first unlock of the next planet and
+        // never paid it. Before the level-up, which may send the player to the other planet.
+        if (questConfig.getCrystal() > 0) {
+            userService.persistAddCrystals(userId, questConfig.getCrystal());
+        }
         UserContext userContext = userService.getUserContextTransactional(userId);
         // Check for level up
         int newXp = userContext.getXp() + questConfig.getXp();

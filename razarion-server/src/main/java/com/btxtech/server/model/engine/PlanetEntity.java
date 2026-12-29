@@ -59,6 +59,10 @@ public class PlanetEntity extends BaseEntity {
     @Column(length = 64)
     private String miniMapDigest;
 
+    public boolean isPvp() {
+        return pvp;
+    }
+
     public PlanetConfig toPlanetConfig() {
         PlanetConfig planetConfig = new PlanetConfig()
                 .id(getId())

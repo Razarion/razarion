@@ -75,4 +75,18 @@ class ServerLevelQuestServiceRewardTest {
 
         verify(serverGameEngineControl, never()).addRazarion(anyString(), anyInt());
     }
+
+    @Test
+    void paysTheCrystalReward() {
+        serverLevelQuestService.onQuestPassed(USER_ID, new QuestConfig().id(392).xp(5).crystal(1));
+
+        verify(userService).persistAddCrystals(USER_ID, 1);
+    }
+
+    @Test
+    void aQuestWithoutCrystalsPaysNone() {
+        serverLevelQuestService.onQuestPassed(USER_ID, new QuestConfig().id(364).xp(10));
+
+        verify(userService, never()).persistAddCrystals(anyString(), anyInt());
+    }
 }

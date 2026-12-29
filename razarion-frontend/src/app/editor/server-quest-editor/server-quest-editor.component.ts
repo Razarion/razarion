@@ -150,7 +150,8 @@ export class ServerQuestEditorComponent extends EditorPanel implements OnInit {
           placeConfig: null,
           startRegionId: null,
           botIds: [],
-          includeExisting: false
+          includeExisting: false,
+          playersOnly: false
         },
         conditionTrigger: null
       },

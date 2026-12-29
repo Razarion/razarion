@@ -32,6 +32,8 @@ public class InGameQuestVisualizationService {
     private QuestInGamePlaceVisualization questInGamePlaceVisualization;
     private QuestConfig quest;
     private Set<Integer> itemTypeFilter;
+    // In a quest against other players: bots count as well at the moment
+    private boolean botsCount;
     private ViewField viewField;
     private Rectangle2D viewFieldAabb;
 
@@ -56,6 +58,14 @@ public class InGameQuestVisualizationService {
             return;
         }
         if (quest.getConditionConfig().getConditionTrigger() == ConditionTrigger.SYNC_ITEM_KILLED) {
+            if (quest.getConditionConfig().getComparisonConfig().isPlayersOnly()
+                    && botsCount != (questProgressInfo.getBotBasesInformation() != null)) {
+                botsCount = !botsCount;
+                if (syncItemSetPositionMonitor != null) {
+                    hideVisualization();
+                    showVisualization();
+                }
+            }
             if (questProgressInfo.getTypeCount() != null) {
                 itemTypeFilter = new HashSet<>();
                 for (Map.Entry<Integer, Integer> entry : quest.getConditionConfig().getComparisonConfig().getTypeCount().entrySet()) {
@@ -89,6 +99,7 @@ public class InGameQuestVisualizationService {
         hideVisualization();
         quest = null;
         itemTypeFilter = null;
+        botsCount = false;
     }
 
     public void onViewChanged(ViewField viewField, Rectangle2D viewFieldAabb) {
@@ -109,7 +120,8 @@ public class InGameQuestVisualizationService {
                     itemTypeFilter = quest.getConditionConfig().getComparisonConfig().getTypeCount().keySet();
                 }
                 MarkerConfig markerConfig = setupMarkerConfig();
-                setupVisualization(baseItemUiService.createSyncItemSetPositionMonitor(markerConfig, itemTypeFilter, quest.getConditionConfig().getComparisonConfig().toBotIdSet()));
+                setupVisualization(baseItemUiService.createSyncItemSetPositionMonitor(markerConfig, itemTypeFilter, quest.getConditionConfig().getComparisonConfig().toBotIdSet(),
+                        quest.getConditionConfig().getComparisonConfig().isPlayersOnly() && !botsCount));
                 break;
             }
             case HARVEST: {

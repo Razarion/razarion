@@ -223,6 +223,7 @@ public class DtoConverter {
         setGetterObj(obj, "getCount", () -> convertNullableInt(config.getCount()));
         setGetterObj(obj, "getTimeSeconds", () -> convertNullableInt(config.getTimeSeconds()));
         setGetterObj(obj, "getPlaceConfig", () -> convertPlaceConfig(config.getPlaceConfig()));
+        setGetterBool(obj, "isPlayersOnly", config::isPlayersOnly);
         setGetterObj(obj, "getBotIdsAngular", () -> {
             if (config.getBotIds() == null) return null;
             JsArray<JSObject> arr = JsArray.create();
