@@ -404,7 +404,7 @@ public class BaseItemUiService {
                 wasMyBase = true;
             }
         }
-        if (wasMyBase) {
+        if (wasMyBase && !gameUiControl.get().isLeavingPlanet()) {
             modalDialogManager.onShowBaseLost();
             gameUiControl.get().onBaseLost();
         }

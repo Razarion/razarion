@@ -115,6 +115,7 @@ public class TeaVMLifecycleService {
                 JsWindow.reload();
                 break;
             case PLANET_CHANGE:
+                gameUiControl.onPlanetChange();
                 gwtAngularService.onPlanetChange();
                 break;
             case SERVER_RESTART_ANNOUNCEMENT:

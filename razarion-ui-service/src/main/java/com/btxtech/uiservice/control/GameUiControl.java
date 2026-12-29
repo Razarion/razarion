@@ -73,6 +73,8 @@ public class GameUiControl { // Equivalent worker class is PlanetService
     private int generating;
     private QuestConfig serverQuest;
     private QuestProgressInfo serverQuestProgress;
+    /** The player is on his way to another planet - see onPlanetChange. */
+    private boolean leavingPlanet;
 
     @Inject
     public GameUiControl(Provider<AbstractServerSystemConnection> serverSystemConnectionInstance,
@@ -436,6 +438,18 @@ public class GameUiControl { // Equivalent worker class is PlanetService
         }
         cockpitService.showRadar(radarState);
         cockpitService.displayRadarsWithoutPower(radarState == RadarState.NO_POWER ? baseItemUiService.getRadarIds() : "");
+    }
+
+    /**
+     * The new level belongs to another planet. The base here goes while the departure is on screen:
+     * that is no base lost, and no new one is started on this planet.
+     */
+    public void onPlanetChange() {
+        leavingPlanet = true;
+    }
+
+    public boolean isLeavingPlanet() {
+        return leavingPlanet;
     }
 
     public void onBaseLost() {

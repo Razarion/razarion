@@ -919,6 +919,26 @@
     requestAnimationFrame(frame);
   })();
 </script>
+<script>
+  /*
+   * The page after "Take off" (planet-change.component.ts): the old one went out in white, this one
+   * comes out of it into the loading screen. Once: the key goes with the first page.
+   */
+  try {
+    if (localStorage.getItem('razarion.departureFlash')) {
+      localStorage.removeItem('razarion.departureFlash');
+      (function () {
+        var white = document.createElement('div');
+        white.style.cssText = 'position:fixed;inset:0;z-index:20000;background:#fff;pointer-events:none;'
+          + 'transition:opacity 1200ms ease-out';
+        document.body.appendChild(white);
+        setTimeout(function () { white.style.opacity = '0'; }, 50);
+        setTimeout(function () { white.remove(); }, 1400);
+      })();
+    }
+  } catch (ignored) {
+  }
+</script>
 <app-root></app-root>
 </body>
 </html>

@@ -5,7 +5,12 @@ import { GwtHelper } from 'src/app/gwtangular/GwtHelper';
 
 export class MiniItemView extends AbstractGameCoordinates {
     private static readonly REDRAW_TIME = 2000;
+    /** CSS pixels of a dot per zoom step, and the least it gets: from the zoom alone it was 0.4 pixels on the whole map. */
     private static readonly ITEM_WIDTH = 0.4;
+    private static readonly MIN_ITEM_WIDTH = 4;
+    /** Dark rim around the dots in CSS pixels, own green is hard to tell from the grass without it. */
+    private static readonly ITEM_RIM = 1;
+    private static readonly ITEM_RIM_COLOR = 'rgba(0, 0, 0, 0.75)';
     private stopping = false;
     /**
      * Whether a working radar shows what is not the player's. Without one the map still shows the
@@ -25,7 +30,9 @@ export class MiniItemView extends AbstractGameCoordinates {
     }
 
     protected draw(ctx: CanvasRenderingContext2D): void {
-        let width = this.toCanvasPixel(MiniItemView.ITEM_WIDTH * this.getZoom());
+        const width = this.toCanvasPixel(MiniItemView.itemWidth(this.getZoom()));
+        const rim = this.toCanvasPixel(MiniItemView.ITEM_RIM);
+        const dots: { x: number, y: number, color: string, own: boolean }[] = [];
 
         let bottomLeft = this.canvasToReal(0, this.getHeight());
         let topRight = this.canvasToReal(this.getWidth(), 0);
@@ -46,10 +53,28 @@ export class MiniItemView extends AbstractGameCoordinates {
             if (!this.showForeign && diplomacy !== Diplomacy.OWN && diplomacy !== Diplomacy.FRIEND) {
                 continue;
             }
-            ctx.fillStyle = BabylonRenderServiceAccessImpl.color4Diplomacy(diplomacy).toHexString();
-            ctx.fillRect(nativeSyncBaseItemTickInfo.x, nativeSyncBaseItemTickInfo.y, width, width);
+            dots.push({
+                x: nativeSyncBaseItemTickInfo.x - width / 2,
+                y: nativeSyncBaseItemTickInfo.y - width / 2,
+                color: BabylonRenderServiceAccessImpl.color4Diplomacy(diplomacy).toHexString(),
+                own: diplomacy === Diplomacy.OWN
+            });
+        }
+        // All rims first, so that they surround a base instead of cutting it up, and the player's own on top.
+        ctx.fillStyle = MiniItemView.ITEM_RIM_COLOR;
+        for (const dot of dots) {
+            ctx.fillRect(dot.x - rim, dot.y - rim, width + 2 * rim, width + 2 * rim);
+        }
+        for (const dot of [...dots.filter(d => !d.own), ...dots.filter(d => d.own)]) {
+            ctx.fillStyle = dot.color;
+            ctx.fillRect(dot.x, dot.y, width, width);
         }
         this.drawOnlinePlayers(ctx, [...online.values()]);
+    }
+
+    /** Side of a unit's dot in CSS pixels. */
+    static itemWidth(zoom: number): number {
+        return Math.max(MiniItemView.ITEM_WIDTH * zoom, MiniItemView.MIN_ITEM_WIDTH);
     }
 
     /**

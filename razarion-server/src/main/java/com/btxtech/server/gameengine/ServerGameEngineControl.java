@@ -54,7 +54,9 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class ServerGameEngineControl implements GameLogicListener, BaseRestoreProvider, PlanetTickListener {
@@ -87,6 +89,13 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
     private final EngineEventExecutor engineEventExecutor;
     /** See runInTick. */
     private final Queue<Runnable> inTick = new ConcurrentLinkedQueue<>();
+    /**
+     * How long the base stays after its player left for another planet: the client shows the units
+     * being picked up (departure-show.ts), some six seconds, more on a slow phone.
+     */
+    static final long DEPARTURE_MILLIS = 10_000;
+    /** Players who left for another planet, and when (System.nanoTime) their base goes. */
+    private final Map<String, Long> departures = new ConcurrentHashMap<>();
     private boolean running;
 
     public ServerGameEngineControl(InitializeService initializeService,
@@ -320,9 +329,37 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
     /**
      * The player goes to a planet another server runs (docs/game-design/planet-split.md): the base
      * here goes, as if surrendered. Level, xp, unlocks and crystals live with the user, not the base.
+     * <p>
+     * Not at once, but after {@link #DEPARTURE_MILLIS}: until then the client shows the departure with
+     * the units that stand there. It does not depend on the client - a player who reloads or loses the
+     * connection in between loses the base all the same, and after a restart of the server the restore
+     * leaves it out (isOnForeignPlanet).
      */
     public void leavePlanet(String userId) {
-        runInTick(() -> baseItemService.surrenderHumanBase(userId));
+        departures.put(userId, nanoTime() + TimeUnit.MILLISECONDS.toNanos(DEPARTURE_MILLIS));
+    }
+
+    /** Overridden in the test. */
+    long nanoTime() {
+        return System.nanoTime();
+    }
+
+    private void removeDepartedBases() {
+        if (departures.isEmpty()) {
+            return;
+        }
+        long now = nanoTime();
+        departures.entrySet().removeIf(departure -> {
+            if (now - departure.getValue() < 0) {
+                return false;
+            }
+            try {
+                baseItemService.surrenderHumanBase(departure.getKey());
+            } catch (Throwable t) {
+                logger.warn("Removing the base of departed user {} failed", departure.getKey(), t);
+            }
+            return true;
+        });
     }
 
     /**
@@ -530,6 +567,7 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
                 logger.warn("Change in tick failed", t);
             }
         }
+        removeDepartedBases();
 //        Set<SyncBaseItem> tmpAlreadySentSyncBaseItems = alreadySentSyncBaseItems;
 //        alreadySentSyncBaseItems = new HashSet<>();
 //        pathingChangesDisruptor.onPostTick(synchronizationSendingContext.getCollisions(), tmpAlreadySentSyncBaseItems);

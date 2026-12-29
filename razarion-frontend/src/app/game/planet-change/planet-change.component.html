@@ -1,3 +1,10 @@
+@if (leaving && !departing) {
+  <!-- Over the field, so no tap gives an order to units that are leaving -->
+  <div class="planet-show">
+    <button type="button" class="planet-skip" (click)="skipShow()">Skip <i class="pi pi-angle-double-right"></i></button>
+  </div>
+}
+
 @if (departing) {
   <div class="planet-overlay">
     <div class="planet-box hud-plate">
@@ -13,6 +20,10 @@
       <p-button label="Take off" icon="pi pi-send" (onClick)="takeOff()"></p-button>
     </div>
   </div>
+}
+
+@if (takingOff) {
+  <div class="planet-white-out"></div>
 }
 
 @if (arrived && !departing) {

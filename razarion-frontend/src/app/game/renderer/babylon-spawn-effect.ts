@@ -82,11 +82,20 @@ export class BabylonSpawnEffect {
    *                left the player with nothing to see after his click (phone test 2026-12-24)
    */
   static play(scene: Scene, ground: Vector3, arrived: () => boolean, delayMs: number): BabylonSpawnEffect {
-    return new BabylonSpawnEffect(scene, ground, arrived, delayMs);
+    return new BabylonSpawnEffect(scene, ground, arrived, delayMs, false);
+  }
+
+  /**
+   * The same beam the other way round: it strikes the unit, holds while the unit is drawn up in it
+   * and narrows once it is gone. The light runs up instead of down.
+   */
+  static playPickUp(scene: Scene, ground: Vector3, gone: () => boolean): BabylonSpawnEffect {
+    return new BabylonSpawnEffect(scene, ground, gone, 0, true);
   }
 
   private constructor(private readonly scene: Scene, private readonly ground: Vector3,
-                      private readonly arrived: () => boolean, private readonly delayMs: number) {
+                      private readonly arrived: () => boolean, private readonly delayMs: number,
+                      private readonly upward: boolean) {
     this.sleeve = BabylonSpawnEffect.createColumn("Spawn sleeve", scene, BabylonSpawnEffect.getSleeveMaterial(scene), 16);
     // Every spawn starts the sleeve at another angle, so two spawns side by side do not turn in step
     this.sleeve.rotation.y = Math.random() * Math.PI * 2;
@@ -138,7 +147,7 @@ export class BabylonSpawnEffect {
     this.setColumn(this.core, reach, E.CORE_RADIUS * (1 - collapse), 1 - collapse * collapse);
     this.sleeve.rotation.y += E.SLEEVE_SPIN * 2 * Math.PI * this.scene.getEngine().getDeltaTime() / 1000;
     // One offset for the shared material: every beam on screen flows the same way at the same speed
-    (E.coreMaterial!.emissiveTexture as Texture).vOffset = (elapsed / 1000 * E.CORE_FLOW) % 1;
+    (E.coreMaterial!.emissiveTexture as Texture).vOffset = (this.upward ? -1 : 1) * (elapsed / 1000 * E.CORE_FLOW) % 1;
 
     // Rings: run out over the ground from the strike and fade as they go
     this.rings.forEach((ring, i) => {

@@ -42,7 +42,8 @@ import {MapPoint} from './abstract-mini-map';
 export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnDestroy {
   public static readonly WIDTH = 200;
   public static readonly HEIGHT = 200;
-  public static readonly DEFAULT_ZOOM = 13;
+  /** Two presses of the zoom button out from the 13 it was until 2026-12-29: more of the surroundings at first sight. */
+  public static readonly DEFAULT_ZOOM = 5.8;
   public static readonly MAX_ZOOM = 15;
   /**
    * The size the terrain editor saves the planet image at. The map reads the image's own size,

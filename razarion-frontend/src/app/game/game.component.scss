@@ -12,6 +12,14 @@
   -webkit-touch-callout: none;
 }
 
+/* The departure to the next planet (planet-change) has the picture to itself: everything but the field,
+   the "Quest passed" and its own dialog fades out. */
+.game-main.leaving-planet > :not(.card-container):not(.splash):not(planet-change):not(server-restart) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 500ms ease-out;
+}
+
 .cockpit-border {
   border: solid 1px var(--p-emerald-900);
   padding: 10px;

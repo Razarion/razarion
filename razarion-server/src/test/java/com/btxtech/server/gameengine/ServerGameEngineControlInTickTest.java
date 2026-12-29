@@ -24,7 +24,10 @@ import com.btxtech.shared.gameengine.planet.bot.BotService;
 import com.btxtech.shared.gameengine.planet.quest.QuestService;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.TimeUnit;
+
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -36,6 +39,8 @@ import static org.mockito.Mockito.when;
  */
 class ServerGameEngineControlInTickTest {
     private static final String USER_ID = "user-1";
+    /** Near the overflow: System.nanoTime() may be any number. */
+    private long nanoTime = Long.MAX_VALUE - 1000;
     private final BaseItemService baseItemService = mock(BaseItemService.class);
     private final ServerGameEngineControl control = new ServerGameEngineControl(mock(InitializeService.class),
             mock(PlanetService.class),
@@ -59,7 +64,12 @@ class ServerGameEngineControlInTickTest {
             mock(ServerInventoryService.class),
             mock(HistoryService.class),
             () -> mock(ServerLevelQuestService.class),
-            mock(EngineEventExecutor.class));
+            mock(EngineEventExecutor.class)) {
+        @Override
+        long nanoTime() {
+            return nanoTime;
+        }
+    };
 
     @Test
     void aQuestRewardIsPaidInTheTick() {
@@ -75,5 +85,21 @@ class ServerGameEngineControlInTickTest {
 
         verify(playerBase).addResource(50);
         verify(baseItemService).updateLevel(USER_ID, 7);
+    }
+
+    @Test
+    void theBaseOfADepartedPlayerStaysForTheDepartureAndGoesOnce() {
+        control.leavePlanet(USER_ID);
+        control.onPostTick(null);
+        nanoTime += TimeUnit.MILLISECONDS.toNanos(ServerGameEngineControl.DEPARTURE_MILLIS) - 1;
+        control.onPostTick(null);
+
+        verifyNoInteractions(baseItemService);
+
+        nanoTime += 1;
+        control.onPostTick(null);
+        control.onPostTick(null);
+
+        verify(baseItemService, times(1)).surrenderHumanBase(USER_ID);
     }
 }

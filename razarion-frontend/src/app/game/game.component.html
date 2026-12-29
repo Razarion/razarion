@@ -1,4 +1,5 @@
-﻿<div [style]="{height:'100%', width:'100%'}" class="game-main">
+﻿<div [style]="{height:'100%', width:'100%'}" class="game-main"
+  [class.leaving-planet]="planetChangeComponent.leaving">
   <screen-cover #loadingComponent [style]="{height:'100%'}"></screen-cover>
 
   @if (recording) {
