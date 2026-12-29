@@ -45,6 +45,9 @@ public class JsBabylonRenderServiceAccess implements BabylonRenderServiceAccess 
     @JSBody(params = {"obj", "spawnAudioId", "x", "y", "z"}, script = "obj.startSpawn(null, spawnAudioId, x, y, z);")
     private static native void callStartSpawnAudioOnly(JSObject obj, int spawnAudioId, double x, double y, double z);
 
+    @JSBody(params = {"obj", "x", "y", "radius"}, script = "obj.onResourceDepleted(x, y, radius);")
+    private static native void callOnResourceDepleted(JSObject obj, double x, double y, double radius);
+
     @JSBody(params = {"obj", "id", "resourceItemType"}, script = "return obj.createBabylonResourceItem(id, resourceItemType);")
     private static native JSObject callCreateBabylonResourceItem(JSObject obj, int id, JSObject resourceItemType);
 
@@ -133,6 +136,11 @@ public class JsBabylonRenderServiceAccess implements BabylonRenderServiceAccess 
         JSObject resourceItemTypeJs = DtoConverter.convertResourceItemType(resourceItemType);
         JSObject result = callCreateBabylonResourceItem(js, id, resourceItemTypeJs);
         return new JsBabylonResourceItem(result);
+    }
+
+    @Override
+    public void onResourceDepleted(double x, double y, double radius) {
+        callOnResourceDepleted(js, x, y, radius);
     }
 
     @Override

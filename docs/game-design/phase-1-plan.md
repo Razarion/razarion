@@ -2,6 +2,8 @@
 
 > **Status: live spec, synced to PROD (razarion.com).** Phase 1 (levels L1–L9) is built and playable on **production** (`razarion.com`). **Since 2026-12-28 it is on planet 1** (planet 119 "Planet 1", PvE, server-game-engine 3, served at `/`): a 1280 × 1280 cut of planet 117 with the same coordinates, so every position in this document holds as it is. Planet 117 is now the PvP planet 2 from L12 on, and its noob band is the landing coast there — see [`planet-split.md`](planet-split.md). **§4 bots, §5 quests and §6 map describe PROD as of 2026-12-02** (the noob band of four cells, region bots). §2 units and §3 levels were last synced on 2026-06-03 and are not re-verified here — read the live values from the editor before relying on them. The original design rationale (combat anchors, cost logic) is kept in §2.1/§2.2 as the *why* behind the numbers.
 >
+> **From 2026-12-29 on, planet 1 is one round island** (planet 120, L1–L11 in one place, a crystal box and the House on it, the crossing at the end of L11). Its layout is in `razarion-ai-content/scripts/planet1-island-layout.mjs`, bots, quests and regions in `planet1-island-config.mjs`, the rollout in `razarion-server/docker/round-island/README.md`. §3 to §6 below still describe the noob band before it.
+>
 > **Antagonist faction — RazCore:** the Phase-1 enemy bots are the **RazCore** mining corporation (an evil resource-extraction AI; the name is Glencore-flavored, deliberately apolitical). Their bot configs carry the player-facing display names **RazCore Extractor**, **RazCore Garrison**, and **RazCore Platform** (shown as the cockpit title). The player fights RazCore to reclaim the island's Razarion.
 >
 > **Related documents:** [`progression.md`](progression.md) — strategic multi-phase overview · [`phase-2-plan.md`](phase-2-plan.md) — the next phase (Crystals, boxes, House/Tower/heavy unit) · [`../architecture/bots.md`](../architecture/bots.md) — how outpost and region bots work.
@@ -398,7 +400,7 @@ Level ids: L1=272, L2=265, L3=270, L4=271, L5=273, L6=274, L7=275, L8=276, L9=27
 | 485 | Load the Builder | L8 | SYNC_ITEM_LOADED | Builder (1) ×1 into the Transporter | 10 XP |
 | 486 | Sail over | L8 | LOADED_CONTAINER_POSITION | loaded Transporter (18) ×1 at a place | 10 XP |
 | 392 | Builder ashore | L8 | SYNC_ITEM_POSITION | Builder (1) ×1 across the water | 20 XP |
-| 488 | Clear the island | L9 | REGION_CLEARED | nothing of the player left on the island (it is sold) | 20 XP + 50 Razarion |
+| 488 | Clear the island (**removed 2026-12-29**) | L9 | — | was: nothing of the player left on the island (it was sold automatically) | 20 XP + 50 Razarion |
 | 395 | Factory in Phase 2 | L9 | SYNC_ITEM_POSITION | Factory (4) ×1 in the landing region (122) | 15 XP |
 | 489 | Build a Harvester | L9 | SYNC_ITEM_CREATED | Harvester (2) ×1 | 10 XP |
 | 396 | Radar & Powerplant | L9 | SYNC_ITEM_POSITION | Radar (6) ×1 + Powerplant (7) ×1 in the landing region | 15 XP |
@@ -407,7 +409,7 @@ Level ids: L1=272, L2=265, L3=270, L4=271, L5=273, L6=274, L7=275, L8=276, L9=27
 
 **XP per level (sum):** L1 10 · L2 30 · L3 40 · L4 40 · L5 40 · L6 40 · L7 40 · L8 60 · L9 80 — each equals the level's `xp2LevelUp`.
 
-**Note:** L8–L9 are the **phase transition**: ferry a Builder across the water, clear (sell) the old island base — Q488 pays 50 Razarion so the Factory and the Harvester can be rebuilt — and rebuild the economy in the Phase-2 landing region (start region 122 "Phase 2 region 1").
+**Note:** L8–L9 are the **phase transition**: ferry a Builder across the water, (until 2026-12-29) clear the old island base, which the game sold automatically, and rebuild the economy in the Phase-2 landing region (start region 122 "Phase 2 region 1").
 
 ---
 

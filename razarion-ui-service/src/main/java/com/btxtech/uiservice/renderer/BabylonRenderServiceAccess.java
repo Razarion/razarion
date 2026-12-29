@@ -15,6 +15,9 @@ public interface BabylonRenderServiceAccess {
 
     BabylonResourceItem createBabylonResourceItem(int id, ResourceItemType baseItemType);
 
+    /** A resource is deleted, on or off the screen. Also called for every resource on a reconnect. */
+    void onResourceDepleted(double x, double y, double radius);
+
     BabylonBoxItem createBabylonBoxItem(int id, BoxItemType boxItemType);
 
     void setViewFieldCenter(double x, double y);

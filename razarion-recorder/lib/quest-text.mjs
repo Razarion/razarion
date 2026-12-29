@@ -26,8 +26,6 @@ function triggerText(trigger, comparison, names) {
       return `${countOrTypes('Load', 'units', comparison, names)} into a transporter`;
     case 'LOADED_CONTAINER_POSITION':
       return `${countOrTypes('Sail', 'transporters', comparison, names)} loaded to a region`;
-    case 'REGION_CLEARED':
-      return 'Clear a region of own units and buildings';
     case 'HARVEST':
       return `Harvest ${count} razarion`;
     case 'BASE_KILLED':

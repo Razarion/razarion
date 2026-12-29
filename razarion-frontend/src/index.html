@@ -4,6 +4,19 @@
   <meta charset="utf-8">
   <script>
     /*
+     * One key for this page load, set before the first request. The first requests leave together, before
+     * the browser has a session; without the key the server took them for different visitors and the
+     * player's base belonged to somebody else. See UserService.VISIT_COOKIE.
+     */
+    try {
+      document.cookie = 'raz_visit=' + Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) {
+        return ('0' + b.toString(16)).slice(-2);
+      }).join('') + '; path=/; max-age=600; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+    } catch (ignored) {
+    }
+  </script>
+  <script>
+    /*
      * Resource timing keeps 250 entries and then silently drops everything after them.
      *
      * A game start fetches 675 JavaScript chunks before one line of our own code runs, so by the

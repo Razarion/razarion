@@ -72,6 +72,11 @@ public class BotCampSpawner {
     static final double SERVED_DISTANCE = 150;
     /** Only the bases that came last draw camps: their players are the ones on the way to them. */
     static final int NEWEST_BASES = 3;
+    /**
+     * Only players who fight camps draw them: the first camp a quest asks for is the Spire of level 7. On the
+     * round island every base stands within reach, and the newest are beginners.
+     */
+    static final int MIN_LEVEL = 7;
     /** Not onto the doorstep: spots nearer to a base than this come after all others. */
     static final double MIN_GAP = 60;
     private final Logger logger = Logger.getLogger(BotCampSpawner.class.getName());
@@ -292,7 +297,7 @@ public class BotCampSpawner {
          */
         private List<DecimalPosition> wanted() {
             try {
-                return wantedNear(baseItemService.get().getHumanBuildingSpots(), regionBot.getCampRegion(), new ArrayList<>(centers.values()));
+                return wantedNear(baseItemService.get().getHumanBuildingSpots(MIN_LEVEL), regionBot.getCampRegion(), new ArrayList<>(centers.values()));
             } catch (Throwable t) {
                 logger.log(Level.WARNING, "BotCampSpawner: no bases to move towards for " + regionBot.getInternalName(), t);
                 return List.of();

@@ -18,8 +18,8 @@ public interface MainCockpit {
 
     /**
      * Own factories that have something to build and stand still because the base has no Razarion
-     * for it - the player sees a factory stop and must know why, and which one. Their ids, comma
-     * separated; empty once all build again.
+     * for it, and the sites a builder stands at for the same reason - the player sees a building stop
+     * and must know why, and which one. Their ids, comma separated; empty once all build again.
      */
     default void displayFactoryWaitingForRazarion(String factoryIds) {
     }

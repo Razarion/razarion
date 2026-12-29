@@ -1,5 +1,7 @@
 # Planet Split: PvE Planet 1, PvP Planet 2 (Concept)
 
+> **Names since 2026-12-29:** planet 1 is **Genesis** (planet 120, the round island, L1 to L11), planet 2 is **Nemesis** (planet 117, PvP from L12). Players see `PLANET.internalName`; the texts of the change name the planets too (planet-change.component.html, ChatService, community-ticker-text.ts).
+
 > **Status: live on PROD since 2026-12-28** (§10). Started as a concept on 2026-12-27; the sections up to §9 keep the decisions and the way there. Open points are listed at the end and are deliberately left open.
 
 ## 1. Why

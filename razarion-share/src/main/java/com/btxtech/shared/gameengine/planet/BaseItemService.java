@@ -1064,12 +1064,18 @@ public class BaseItemService {
      * Each human base with at least one building: where its buildings stand on average, and when the
      * base was created. Master only (needs the items of the bases). For BotCampSpawner, which moves a
      * wiped camp towards the bases that came last.
+     *
+     * @param minLevelNumber bases of players below this level are left out
      */
-    public List<BotCampSpawner.BaseSpot> getHumanBuildingSpots() {
+    public List<BotCampSpawner.BaseSpot> getHumanBuildingSpots(int minLevelNumber) {
         List<BotCampSpawner.BaseSpot> spots = new ArrayList<>();
         synchronized (bases) {
             for (PlayerBase playerBase : bases.values()) {
                 if (!playerBase.getCharacter().isHuman() || !(playerBase instanceof PlayerBaseFull)) {
+                    continue;
+                }
+                Integer levelId = ((PlayerBaseFull) playerBase).getLevelId();
+                if (levelId != null && levelService.getLevel(levelId).getNumber() < minLevelNumber) {
                     continue;
                 }
                 double x = 0;

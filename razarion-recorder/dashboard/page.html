@@ -189,12 +189,12 @@ async function refreshDetail() {
 
 function renderPlayers(players) {
   $('players').innerHTML = '<tr><th>Player</th><th>Base</th><th>Status</th><th class="n">Level</th><th>Current quest</th><th class="n">Open</th>' +
-    '<th class="n">Passed</th><th class="n">Lost to bots</th><th class="n">Played</th><th class="n">Last action</th><th>Island</th><th></th></tr>' +
+    '<th class="n">Passed</th><th class="n">Lost to bots</th><th class="n">Played</th><th class="n">Last action</th><th>Crossing</th><th></th></tr>' +
     players.map((p) => `<tr class="click" data-base="${p.baseId ?? ''}"><td>${esc(p.userId.slice(0, 8))}${p.watchedFromStart ? '' : ' <span class="muted">joined earlier</span>'}</td>` +
       `<td>${p.baseId ?? '–'}</td><td class="${p.status === 'active' ? 'ok' : p.status === 'idle' ? 'warn' : 'muted'}">${p.status}</td>` +
       `<td class="n">${p.level ?? '–'}</td><td>${esc(p.currentQuest?.name ?? '–')}</td><td class="n">${p.currentQuest ? p.currentQuest.openMinutes + ' min' : ''}</td>` +
       `<td class="n">${p.questsPassed}</td><td class="n">${p.lost.toBot}</td><td class="n">${p.minutesPlayed != null ? p.minutesPlayed + ' min' : '–'}</td>` +
-      `<td class="n">${p.lastActionMinutesAgo != null ? p.lastActionMinutesAgo + ' min ago' : '–'}</td><td>${p.leftNoobIsland ? 'left' : ''}</td><td><a href="/player?userId=${encodeURIComponent(p.userId)}" style="color:var(--accent)" onclick="event.stopPropagation()">replay</a></td></tr>`).join('');
+      `<td class="n">${p.lastActionMinutesAgo != null ? p.lastActionMinutesAgo + ' min ago' : '–'}</td><td>${p.leftNoobIsland ? 'done' : ''}</td><td><a href="/player?userId=${encodeURIComponent(p.userId)}" style="color:var(--accent)" onclick="event.stopPropagation()">replay</a></td></tr>`).join('');
   for (const row of $('players').querySelectorAll('tr.click')) {
     row.onclick = () => { if (row.dataset.base) { selected = Number(row.dataset.base); refreshDetail(); } };
   }
@@ -209,7 +209,7 @@ function renderMoments(moments) {
 }
 
 function renderFunnel(funnel) {
-  $('funnelNote').textContent = `· ${funnel.players} players watched from their start, ${funnel.joinedEarlier} joined earlier, ${funnel.leftNoobIsland} left the noob island`;
+  $('funnelNote').textContent = `· ${funnel.players} players watched from their start, ${funnel.joinedEarlier} joined earlier, ${funnel.leftNoobIsland} did the crossing off Genesis`;
   const top = funnel.steps[0]?.reached || 0;
   $('funnel').innerHTML = '<tr><th>Step</th><th class="n">Reached</th><th class="n">Share</th><th class="n">Median</th><th>Stopped here</th></tr>' +
     funnel.steps.map((s) => {

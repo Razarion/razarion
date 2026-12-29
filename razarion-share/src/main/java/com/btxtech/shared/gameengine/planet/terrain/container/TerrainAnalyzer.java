@@ -439,19 +439,17 @@ public class TerrainAnalyzer {
     }
 
     private int getUInt16GroundHeightAt(Index terrainNodeIndex) {
-        Index terrainTileIndex = nodeIndexToTileIndex(terrainNodeIndex);
-
-        int startTileNodeIndex = 0;
-        int yAddition = 1;
-        if (terrainShapeManager != null) {
-            yAddition = 0;
-            startTileNodeIndex = TILE_NODE_SIZE * (terrainTileIndex.getY() * terrainShapeManager.getTileXCount() + terrainTileIndex.getX());
+        if (terrainShapeManager == null) {
+            // The client's tile: local node indices, and its height map brings the first row and column of the
+            // next tiles along (161 x 161). Node 160 is that row - taken for node 0 of the next tile, it gave
+            // the height of the opposite edge, and the last nodes of every tile were BLOCKED for the placer:
+            // "Terrain not suitable here" on open ground, a strip every 160 m (2026-12-29).
+            return heightMapAccess.getUInt16HeightAt(terrainNodeIndex.getY() * (NODE_X_COUNT + 1) + terrainNodeIndex.getX());
         }
-
+        Index terrainTileIndex = nodeIndexToTileIndex(terrainNodeIndex);
+        int startTileNodeIndex = TILE_NODE_SIZE * (terrainTileIndex.getY() * terrainShapeManager.getTileXCount() + terrainTileIndex.getX());
         Index offset = terrainNodeIndex.sub(terrainTileIndex.scale(NODE_X_COUNT, NODE_Y_COUNT));
-        int offsetTileNodeIndex = offset.getY() * (NODE_X_COUNT + yAddition) + offset.getX();
-
-        return heightMapAccess.getUInt16HeightAt(startTileNodeIndex + offsetTileNodeIndex);
+        return heightMapAccess.getUInt16HeightAt(startTileNodeIndex + offset.getY() * NODE_X_COUNT + offset.getX());
     }
 
     public boolean isTerrainTypeAllowed(TerrainType terrainType, Index nodeIndex) {

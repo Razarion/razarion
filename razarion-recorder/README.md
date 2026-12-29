@@ -2,7 +2,7 @@
 
 Watches the live planet the way a player's browser does and keeps what it sees in memory. It is the
 ground for three things that come later: a funnel analysis an AI can query, shorts cut from player
-moments (leaving the noob island first), and a replay of what players did.
+moments (the crossing off Genesis first), and a replay of what players did.
 
 ## What it does
 
@@ -51,7 +51,7 @@ already playing.
 | API | MCP tool (`mcp.mjs`) | What |
 |---|---|---|
 | `/api/status` | `recorder_status` | connected?, since when, how much held |
-| `/api/players` | `list_players` | every player: status, level, open quest, losses, noob island |
+| `/api/players` | `list_players` | every player: status, level, open quest, losses, crossing off Genesis done |
 | `/api/player/<userId>` | `player_story` | one player in order, with pauses of 3+ min |
 | `/api/funnel` | `funnel` | per quest step: reached, median minutes, stopped here |
 | `/api/stalls?min=5` | `stalls` | players on a quest open at least that long |
@@ -81,6 +81,15 @@ unit along that path to where it was next seen - the tape knows the future, so n
 but the pace in between. A stretch is at most 24 hours - as much as the tape holds (`RECORDER_KEEP_HOURS`, 24 by default, at most
 `RECORDER_MAX_MB`, 1024). A day is some 35 MB of track; 1024× plays it in under a minute and a half.
 
+The recorder watches planet 1 (Genesis) only. `state/planets.json` (`lib/planets.mjs`) says which planet the
+server ran since when: a replay is one planet, so a stretch over a change is cut to the later one.
+
+## The daily video
+
+`scripts/daily-video.mjs` (Windows task "Razarion Daily Video") makes the last 24 hours into a time-lapse and
+puts it on YouTube. `scripts/render-video.mjs` films the whole planet; over a planet change it changes map and
+units with it, and the description says when.
+
 ## Replay in the real game client
 
 "3D from here" in the 2D player opens the followed base in the real game client, at the moment on
@@ -106,7 +115,7 @@ game server, so a frontend change needs no server build. `RECORDER_REPLAY_PORT` 
 
 ## Shorts from players' moments
 
-`rules.json` says which moments become a short: a game_history row (leaving the noob island is
+`rules.json` says which moments become a short: a game_history row (the crossing off Genesis is
 QUEST_PASSED 392), how many seconds before and after it to film, in which shapes, how often. It is
 read anew for every row. "Short from here" in the 2D player marks a moment by hand.
 

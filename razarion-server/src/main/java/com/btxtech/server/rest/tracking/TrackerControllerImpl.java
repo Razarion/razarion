@@ -140,18 +140,19 @@ public class TrackerControllerImpl implements TrackerController {
     @Override
     @PostMapping(value = "tipStall", consumes = MediaType.APPLICATION_JSON_VALUE)
     public void tipStall(@RequestBody TipStallJson tipStallJson) {
-        tipStallService.onTipStall(tipStallJson, userService.getOrCreateUserIdFromContext());
+        tipStallService.onTipStall(tipStallJson, currentUserId());
     }
 
     /**
-     * The player used one of the controls for the first time this session. Comes from the running
-     * game like tipStall does, so the user is known.
+     * The player used one of the controls for the first time this session. The first of them come while
+     * the page still loads, next to the request that creates the player and before the browser has a session
+     * cookie: creating one here too gave a visitor two players, and his base belonged to the other one -
+     * a yellow builder, no quest, until a reload (12 of 1378 starts, PROD 2026-12-19..29).
      */
     @Override
     @PostMapping(value = "firstInteraction", consumes = MediaType.APPLICATION_JSON_VALUE)
     public void firstInteraction(@RequestBody FirstInteractionJson firstInteractionJson) {
-        firstInteractionService.onFirstInteraction(firstInteractionJson,
-                userService.getOrCreateUserIdFromContext());
+        firstInteractionService.onFirstInteraction(firstInteractionJson, currentUserId());
     }
 
     @PostMapping(value = "loadTrackingContainer",

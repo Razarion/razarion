@@ -4,6 +4,7 @@ import com.btxtech.server.model.UserEntity;
 import com.btxtech.server.repository.UserRepository;
 import com.btxtech.server.service.engine.LevelCrudService;
 import com.btxtech.server.service.tracking.UserActivityService;
+import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.TransactionDefinition;
@@ -11,6 +12,7 @@ import org.springframework.transaction.support.AbstractPlatformTransactionManage
 import org.springframework.transaction.support.DefaultTransactionStatus;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,6 +22,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -118,6 +121,46 @@ class AnonymousUserPerSessionTest {
         String userId = userService.getOrCreateUserId(null, "http-session-1");
 
         assertTrue(userRepository.findByUserId(userId).isPresent(), "a parallel request has to find the player it was given");
+    }
+
+    /**
+     * A transaction inside a transaction holds two database connections. Five new visitors at once held all
+     * ten and waited for more, HTTP 500 for everybody (PROD 2026-12-29).
+     */
+    @Test
+    void aNewPlayerNeedsOneConnectionAtATime() {
+        AtomicInteger open = new AtomicInteger();
+        AtomicInteger most = new AtomicInteger();
+        userService.setTransactionManager(new AbstractPlatformTransactionManager() {
+            @Override
+            protected Object doGetTransaction() {
+                return new Object();
+            }
+
+            @Override
+            protected void doBegin(Object transaction, TransactionDefinition definition) {
+                most.accumulateAndGet(open.incrementAndGet(), Math::max);
+            }
+
+            @Override
+            protected void doCommit(DefaultTransactionStatus status) {
+                open.decrementAndGet();
+            }
+
+            @Override
+            protected void doRollback(DefaultTransactionStatus status) {
+                open.decrementAndGet();
+            }
+        });
+
+        userService.getOrCreateUserId(null, "http-session-1");
+
+        assertEquals(1, most.get());
+        assertEquals(0, open.get());
+        for (String name : List.of("getOrCreateUserId", "getOrCreateUserIdFromContext", "getUserContextFromContext")) {
+            assertTrue(Arrays.stream(UserService.class.getMethods()).filter(method -> method.getName().equals(name))
+                    .noneMatch(method -> method.isAnnotationPresent(Transactional.class)), name + " must not open a transaction around the creation");
+        }
     }
 
     @Test

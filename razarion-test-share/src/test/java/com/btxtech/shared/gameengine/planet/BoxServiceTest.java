@@ -85,6 +85,29 @@ public class BoxServiceTest extends DaggerMasterBaseTest {
         Assert.assertTrue(box4.isAlive());
     }
 
+    /** A box somebody drives to does not expire in front of him, one nobody wants does (playtest 2026-12-29). */
+    @Test
+    public void testBoxWaitsForItsPicker() {
+        setupMasterEnvironment();
+        BoxService boxService = getBoxService();
+        boxService.startBoxRegions(new ArrayList<>());
+        UserContext userContext = createLevel1UserContext();
+        PlayerBaseFull playerBaseFull = createHumanBaseWithBaseItem(new DecimalPosition(10, 20), userContext);
+        tickPlanetServiceBaseServiceActive();
+        SyncBaseItem builder = findSyncBaseItem(playerBaseFull, FallbackConfig.BUILDER_ITEM_TYPE_ID);
+        SyncBoxItem wanted = boxService.dropBox(FallbackConfig.BOX_ITEM_TYPE_ID, new DecimalPosition(60, 20), 0);
+        SyncBoxItem unwanted = boxService.dropBox(FallbackConfig.BOX_ITEM_TYPE_ID, new DecimalPosition(60, 40), 0);
+        getCommandService().pickupBox(builder, wanted);
+        tickPlanetService(1);
+        tickBoxService(3000);
+        Assert.assertTrue(wanted.isAlive());
+        Assert.assertFalse(unwanted.isAlive());
+        // The order is taken back: its time is long up
+        builder.stop(true);
+        tickBoxService(100);
+        Assert.assertFalse(wanted.isAlive());
+    }
+
     @Ignore("Red since at least 2026-05, not analysed (2026-12-22)")
     @Test
     public void testBoxPicked() {

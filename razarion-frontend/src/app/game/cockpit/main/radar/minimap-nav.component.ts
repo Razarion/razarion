@@ -6,7 +6,6 @@ import {BabylonRenderServiceAccessImpl} from 'src/app/game/renderer/babylon-rend
 import {SelectionService} from 'src/app/game/selection.service';
 import {focusUnit} from 'src/app/game/unit-focus';
 import {QuestMarkerService} from './quest-marker.service';
-import {nearestOnOutline} from './mini-quest-marker';
 import {AttackWatchService} from './attack-watch.service';
 import {MapPoint} from './abstract-mini-map';
 import {NativeSyncBaseItemTickInfo} from 'src/app/gwtangular/GwtAngularFacade';
@@ -181,8 +180,13 @@ export class MinimapNavComponent implements OnInit, OnDestroy {
         x: corners.reduce((sum, c) => sum + c.x, 0) / corners.length,
         y: corners.reduce((sum, c) => sum + c.y, 0) / corners.length
       };
-      // A bent strip can have its centre outside itself; then the nearest point of its outline.
-      return MinimapNavComponent.insidePolygon(center, corners) ? center : nearestOnOutline(corners, center);
+      if (MinimapNavComponent.insidePolygon(center, corners)) {
+        return center;
+      }
+      // A strip along a coast, or several islands: the middle of it all is no place to look at. The harbour
+      // zone goes all around the island of planet 1, so the part nearest to the camera, like the quest line.
+      const from = this.renderService.getCurrentViewField()?.getCenter();
+      return QuestMarkerService.jumpPoint(marker, from ? {x: from.getX(), y: from.getY()} : null);
     }
     return {x: marker.x, y: marker.y};
   }

@@ -30,6 +30,8 @@ const LOOP_FADE_SECONDS = 0.15;
 const SPATIAL_MIN_UPDATE_SECONDS = 0.05;
 // A late-loaded loop with less than this left of its motion is skipped rather than blipped.
 const MIN_LATE_LOOP_SECONDS = 0.25;
+// How long a one-shot waits for the browser to let audio start, see trackAndPlay.
+const AUDIO_START_WAIT_MS = 1000;
 const UNIT_SOUNDS_STORAGE_KEY = 'razarion.unitSounds';
 
 interface ActiveLoop {
@@ -57,6 +59,7 @@ export class BabylonAudioService {
   // Pixel 7 (2026-10-12). So the engine, the listener and the spatial sounds are made outside.
   private readonly zone = inject(NgZone);
   private audioEngine: AudioEngineV2 | null = null;
+  private audioContext: AudioContext | null = null;
   private soundBufferCache = new Map<number, StaticSoundBuffer>();
   // Dedup parallel first-loads: N simultaneous Tesla shots should trigger ONE
   // network fetch, not N. All callers await the same in-flight Promise.
@@ -80,7 +83,10 @@ export class BabylonAudioService {
 
   async init(): Promise<void> {
     try {
-      this.audioEngine = await this.zone.runOutsideAngular(() => CreateAudioEngineAsync());
+      const audioContext = new AudioContext();
+      this.audioContext = audioContext;
+      this.resumeOnPress(audioContext);
+      this.audioEngine = await this.zone.runOutsideAngular(() => CreateAudioEngineAsync({audioContext}));
       await this.audioEngine.unlockAsync();
     } catch (e) {
       console.error("BabylonAudioService: Failed to initialize audio engine", e);
@@ -88,6 +94,32 @@ export class BabylonAudioService {
     this.initSpeechSynthesis();
     // Console switch to compare with and without: __razarionUnitSounds(false)
     (window as any).__razarionUnitSounds = (enabled: boolean) => this.setUnitSoundsEnabled(enabled);
+  }
+
+  /**
+   * Starts the audio with the press of the first click. Babylon starts it on "click", which comes with
+   * the release - but the mouse deploys the first builder on the press, so the sound of its spawn beam
+   * was asked for while the audio still stood still.
+   */
+  private resumeOnPress(audioContext: AudioContext): void {
+    const events = ['pointerdown', 'pointerup', 'keydown'];
+    const resume = () => {
+      if (audioContext.state === 'suspended') {
+        audioContext.resume().catch(() => {
+          // Not a gesture the browser accepts: the next one tries again
+        });
+      }
+    };
+    const stopWhenRunning = () => {
+      if (audioContext.state === 'running') {
+        events.forEach(event => document.removeEventListener(event, resume, true));
+        audioContext.removeEventListener('statechange', stopWhenRunning);
+      }
+    };
+    this.zone.runOutsideAngular(() => {
+      events.forEach(event => document.addEventListener(event, resume, true));
+      audioContext.addEventListener('statechange', stopWhenRunning);
+    });
   }
 
   private static readUnitSoundsEnabled(): boolean {
@@ -230,7 +262,34 @@ export class BabylonAudioService {
     return promise;
   }
 
+  /**
+   * Babylon drops a one-shot that is played while the audio is not running, without a word. Right after
+   * the first press it is about to run, so the sound waits for that - but not for long: a sound that
+   * comes seconds after what it belongs to is worse than none.
+   */
   private trackAndPlay(sound: AbstractSound): void {
+    const context = this.audioContext;
+    if (context && context.state !== 'running') {
+      this.activeOneShots.add(sound);
+      const onStateChange = () => {
+        if (context.state === 'running') {
+          clearTimeout(giveUp);
+          context.removeEventListener('statechange', onStateChange);
+          this.playTracked(sound);
+        }
+      };
+      const giveUp = setTimeout(() => {
+        context.removeEventListener('statechange', onStateChange);
+        this.activeOneShots.delete(sound);
+        sound.dispose();
+      }, AUDIO_START_WAIT_MS);
+      context.addEventListener('statechange', onStateChange);
+      return;
+    }
+    this.playTracked(sound);
+  }
+
+  private playTracked(sound: AbstractSound): void {
     this.activeOneShots.add(sound);
     sound.onEndedObservable.addOnce(() => {
       this.activeOneShots.delete(sound);

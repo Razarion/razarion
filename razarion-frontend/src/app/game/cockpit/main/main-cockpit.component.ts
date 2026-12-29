@@ -240,8 +240,8 @@ export class MainCockpitComponent implements MainCockpit {
         if (firstUpdate) {
           // Nothing to announce yet - this is the state the player arrived in, not a change.
         } else if (this.razarionState === 'EMPTY') {
-          this.gameComponent.modelDialogPresenter.post("Out of Razarion",
-            ["Harvest more before building"]);
+          this.gameComponent.modelDialogPresenter.post(this.factoryWaitingForRazarion ? "Not enough Razarion" : "Out of Razarion",
+            ["Harvest more, then building goes on"]);
         } else if (this.razarionState === 'FULL') {
           this.gameComponent.modelDialogPresenter.post("Razarion full",
             ["Harvesting earns nothing until you spend"]);
@@ -272,7 +272,7 @@ export class MainCockpitComponent implements MainCockpit {
 
   razarionTooltip(): string {
     if (this.factoryWaitingForRazarion) {
-      return 'A factory is waiting for Razarion - it builds on as soon as a harvester brings some in.';
+      return 'Not enough Razarion to go on building. Send a harvester to a Razarion field - building goes on by itself.';
     }
     switch (this.razarionState) {
       case 'EMPTY':

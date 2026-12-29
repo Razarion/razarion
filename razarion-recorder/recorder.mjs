@@ -27,6 +27,7 @@ import { World } from './lib/world.mjs';
 import { Players } from './lib/players.mjs';
 import { buildTrack, MAX_RANGE_MS } from './lib/replay.mjs';
 import { ReplaySession, startReplayProxy } from './lib/replay-server.mjs';
+import { PlanetLog } from './lib/planets.mjs';
 import { Moments } from './lib/moments.mjs';
 import { HistoryFeed } from './lib/feed.mjs';
 import { ChatWatch } from './lib/chat.mjs';
@@ -58,6 +59,7 @@ function log(line) {
 const auth = createAuth(settings.baseUrl);
 const tape = new Tape({ keepMs: settings.keepHours * HOUR, maxBytes: settings.maxMegabytes * 1024 * 1024 });
 const world = new World();
+const planetLog = new PlanetLog(join(STATE_DIR, 'planets.json'));
 const players = new Players(world);
 const stream = new GameStream(settings.baseUrl, auth);
 const feed = new HistoryFeed(settings.baseUrl, auth, settings.feedSeconds * 1000, (row, t) => {
@@ -69,12 +71,16 @@ const feed = new HistoryFeed(settings.baseUrl, auth, settings.feedSeconds * 1000
 const chat = new ChatWatch({ baseUrl: settings.baseUrl, auth, players, stateFile: join(STATE_DIR, 'chat.json'), everyMs: settings.chatSeconds * 1000, answering: settings.chatAnswer, log, answerChat });
 const keyframes = { taken: 0, failed: 0, lastError: null };
 let configLoadedAt = null;
+let worldSince = null; // when the server sent the world of this connection
 
 stream.on('packet', (entry) => {
   tape.add(entry);
   world.apply(entry);
   if (entry.name === 'INITIAL_SLAVE_SYNC_INFO') {
     tape.addKeyframe({ t: entry.t, text: entry.text, source: 'connect', segment: entry.segment });
+    // A server that comes back may run another planet
+    worldSince = entry.t;
+    loadConfig();
     log(`segment ${entry.segment}: world of ${entry.text.length} characters, ${world.items.size} items, ${world.bases.size} bases`);
   }
 });
@@ -87,6 +93,7 @@ async function loadConfig() {
   try {
     world.setConfig(await getJson(settings.baseUrl, auth, '/rest/recorder/config'));
     configLoadedAt = Date.now();
+    if (planetLog.note(world.planet, worldSince)) log(`planet ${world.planet.id} ${world.planet.name ?? ''}`);
   } catch (error) {
     log(`names not loaded (${error.message}); ids are shown instead`);
   }
@@ -176,19 +183,21 @@ function replayRange(params) {
 // Fetched again after MINIMAP_TTL_MS, so a minimap regenerated in the editor shows up without
 // restarting the recorder (and losing the tape). A failed refresh keeps serving the old image.
 const MINIMAP_TTL_MS = 10 * 60_000;
-let minimap = null;
-async function minimapImage() {
-  const planetId = world.planet?.id;
-  if (minimap?.planetId === planetId && Date.now() - minimap.fetchedAt < MINIMAP_TTL_MS) return minimap;
+const minimaps = new Map();
+async function minimapImage(planetId) {
+  const minimap = minimaps.get(planetId);
+  if (minimap && Date.now() - minimap.fetchedAt < MINIMAP_TTL_MS) return minimap;
   try {
     const res = await fetch(`${settings.baseUrl}/rest/image/minimap/${planetId}`);
     if (!res.ok) throw new Error(`minimap: HTTP ${res.status}`);
-    minimap = { planetId, fetchedAt: Date.now(), type: res.headers.get('content-type'), data: Buffer.from(await res.arrayBuffer()) };
+    const image = { fetchedAt: Date.now(), type: res.headers.get('content-type'), data: Buffer.from(await res.arrayBuffer()) };
+    minimaps.set(planetId, image);
+    return image;
   } catch (error) {
-    if (minimap?.planetId !== planetId) throw error;
+    if (!minimap) throw error;
     minimap.fetchedAt = Date.now();
+    return minimap;
   }
-  return minimap;
 }
 
 // The replays in the real game client, by session key (lib/replay-server.mjs sessionToken): the one
@@ -266,11 +275,15 @@ const server = createServer((req, res) => {
   if (url.pathname === '/api/replay') {
     const range = replayRange(url.searchParams);
     if (!range) return send(res, 404, { error: 'unknown player' });
-    return send(res, 200, buildTrack(tape, world, range.from, range.to, (id) => players.questLabel(id)));
+    // One track is one planet: of a stretch over a change, the later part
+    const period = planetLog.periods(range.from, range.to).at(-1);
+    const track = buildTrack(tape, world, period?.from ?? range.from, range.to, (id) => players.questLabel(id));
+    return send(res, 200, period && !track.error ? { ...track, planet: period.planet } : track);
   }
   if (url.pathname === '/api/minimap') {
-    if (!world.planet) return send(res, 404, { error: 'planet not known yet' });
-    minimapImage()
+    const planetId = Number(url.searchParams.get('planet')) || world.planet?.id;
+    if (!planetId) return send(res, 404, { error: 'planet not known yet' });
+    minimapImage(planetId)
       .then((image) => {
         res.writeHead(200, { 'Content-Type': image.type, 'Cache-Control': 'max-age=300' });
         res.end(image.data);

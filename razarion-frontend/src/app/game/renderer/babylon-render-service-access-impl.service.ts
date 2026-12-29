@@ -33,6 +33,7 @@ import {SceneInstrumentation} from "@babylonjs/core/Instrumentation/sceneInstrum
 import {DirectionalLight} from "@babylonjs/core/Lights/directionalLight";
 import {HemisphericLight} from "@babylonjs/core/Lights/hemisphericLight";
 import {GroundPaths} from "./ground-paths";
+import {MarkerPoint2D, subdivideTriangle} from "./marker-subdivision";
 import {GroundZone} from "./ground-zone";
 import {prewarmPebbles} from "./bot-ground-gravel-material";
 import {ShadowGenerator} from "@babylonjs/core/Lights/Shadows/shadowGenerator";
@@ -93,6 +94,8 @@ import {whenStartModelsReady} from './boot-gate';
 import {ShadowQuality} from "./shadow-quality";
 import {TextureMemory} from "./texture-memory";
 import {BabylonResourceItemImpl} from "./babylon-resource-item.impl";
+import {BabylonDepletedResource} from "./babylon-depleted-resource";
+import {DepletedResources} from "./depleted-resources";
 import {SelectionFrame} from "./selection-frame";
 import {TouchCameraControl} from "./touch-camera-control";
 import {TouchSelectionModeService} from "./touch-selection-mode.service";
@@ -245,6 +248,15 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
    * 17-43 px from its axis, most at 30-31, just outside the 28 above.
    */
   private static readonly TOUCH_SLOP_ENEMY_CSS_PX = 40;
+  /**
+   * The same for the mouse, enemies and boxes only: a click between the bars of a Tesla or a hair beside
+   * it hit the ground and sent a move instead of the attack, and units sent to a box - 2 m across -
+   * stopped in front of it (playtest 2026-12-29). Narrower than for a finger; the cursor shows how far
+   * it reaches.
+   */
+  private static readonly MOUSE_SLOP_CSS_PX = 36;
+  /** Items whose foot is farther from the mouse than this are not measured, see findItemNearTap. */
+  private static readonly MOUSE_SLOP_REACH_CSS_PX = 250;
   /** How far outside the picture a spawn may be and still be heard, as a share of its size - see startSpawn. */
   private static readonly SPAWN_SOUND_PICTURE_MARGIN = 0.2;
   private readonly outOfViewJump = new OutOfViewJump(() => this.canvas ?? null);
@@ -256,6 +268,14 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   /** Whether the faster mesh copy is in place, for the telemetry. */
   private fastCopy = false;
   private babylonResourceItems: BabylonResourceItemImpl[] = [];
+  private readonly depletedResources = new DepletedResources({
+    inView: (x, y) => this.getCurrentViewField().contains(GwtInstance.newDecimalPosition(x, y)),
+    nearestResource: (x, y) => {
+      const position = this.gwtAngularService.gwtAngularFacade.resourceUiService?.getNearestResourcePosition(x, y);
+      return position ? {x: position.getX(), y: position.getY()} : null;
+    },
+    createView: (x, y, radius) => BabylonDepletedResource.create(this.scene, x, y, radius, this)
+  });
   // Boxes are looked up by footprint for the same reason resources are: a click on the ground a box
   // stands on has to become a pick, not a move onto a spot the box occupies.
   private babylonBoxItems: BabylonBoxItemImpl[] = [];
@@ -322,8 +342,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   // so the mesh follows terrain slopes, clamped to a max recursion depth. Kept
   // small so the flat triangles between sampled vertices don't undershoot the
   // curved terrain on hills/mountains (a coarse mesh sinks below ridges).
-  private static readonly MARKER_TARGET_EDGE = 2;
-  private static readonly MARKER_MAX_SUBDIV = 5;
   // Lift the draped marker slightly above terrain/water to avoid z-fighting.
   private static readonly MARKER_GROUND_OFFSET = 0.15;
 
@@ -790,12 +808,15 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     let terrainDownPick: any = null;
     // The item the cursor was showing as hovered when the mouse went down - see fireTerrainClick.
     let terrainDownHoveredItem: BabylonItemImpl | null = null;
+    // The enemy or box right beside the mouse when it went down, for a press that hit the ground.
+    let terrainDownNearbyItem: BabylonItemImpl | null = null;
     let terrainClickTimer: ReturnType<typeof setTimeout> | null = null;
     let terrainDragDetected = false;
     const DRAG_THRESHOLD = 5; // pixels
     const CLICK_DELAY = 150; // ms
 
-    const fireTerrainClick = (pickResult: any, touch = false, hoveredItem: BabylonItemImpl | null = null) => {
+    const fireTerrainClick = (pickResult: any, touch = false, hoveredItem: BabylonItemImpl | null = null,
+                              nearbyItem: BabylonItemImpl | null = null) => {
       if (!pickResult?.hit || !pickResult.pickedMesh || !pickResult.pickedPoint) return;
       const metadataNode = BabylonRenderServiceAccessImpl.findRazarionMetadataNode(pickResult.pickedMesh);
       const metadata = metadataNode ? BabylonRenderServiceAccessImpl.getRazarionMetadata(metadataNode) : null;
@@ -827,8 +848,8 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
           actionable.triggerClick();
           return;
         }
-        const nearby = touch ? this.findItemNearTap(this.scene.pointerX, this.scene.pointerY) : null;
-        if (nearby) {
+        const nearby = touch ? this.findItemNearTap(this.scene.pointerX, this.scene.pointerY) : nearbyItem;
+        if (nearby && this.isItemInScene(nearby)) {
           nearby.triggerClick();
           return;
         }
@@ -849,15 +870,27 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       // waits for the release instead, the same rule the item placer follows.
       if (isTouchEvent(evt)) return;
 
+      // Pressed on an item: its own ActionManager has just handled the click. That has to be decided
+      // here, not when the click fires: the order may start the camera (OrderFollowService), and an
+      // item out of view 100 ms later is disposed, its mesh without ActionManager - which then read
+      // as decoration on the ground. A move followed the pick or the attack and overrode it: a group
+      // sent to a box from afar stopped in front of it (playtest 2026-12-29).
+      if (pickResult?.pickedMesh?.actionManager) {
+        terrainDownPick = null;
+        return;
+      }
+
       // Fire after short delay if no drag detected
       const savedPickResult = pickResult;
       terrainDownPick = pickResult;
       const savedHoveredItem = this.findItemOwningMesh(this.scene.meshUnderPointer);
       terrainDownHoveredItem = savedHoveredItem;
+      const savedNearbyItem = this.findItemNearTap(this.scene.pointerX, this.scene.pointerY, true);
+      terrainDownNearbyItem = savedNearbyItem;
       terrainClickTimer = setTimeout(() => {
         terrainClickTimer = null;
         if (!terrainDragDetected) {
-          fireTerrainClick(savedPickResult, false, savedHoveredItem);
+          fireTerrainClick(savedPickResult, false, savedHoveredItem, savedNearbyItem);
         }
       }, CLICK_DELAY);
     };
@@ -900,7 +933,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       if (terrainClickTimer && !terrainDragDetected) {
         clearTimeout(terrainClickTimer);
         terrainClickTimer = null;
-        fireTerrainClick(terrainDownPick, false, terrainDownHoveredItem);
+        fireTerrainClick(terrainDownPick, false, terrainDownHoveredItem, terrainDownNearbyItem);
       }
     };
 
@@ -925,6 +958,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     this.scene.onBeforeRenderObservable.add(() => {
       const date = Date.now();
       this.interpolateItemPositions(date);
+      this.depletedResources.update(date);
       if (this.directorActive && this.directorCameraTick) {
         // Director drives the camera fully along the flight path.
         this.directorCameraTick(this.engine.getDeltaTime());
@@ -1005,10 +1039,16 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     return !!this.editorTerrainTileCreationCallback;
   }
 
+  /** The size of the planet on screen in metres, null while the game does not know it. */
+  getPlanetSize(): { x: number, y: number } | null {
+    const size = this.gwtAngularService.gwtAngularFacade.gameUiControl?.getPlanetConfig()?.getSize?.();
+    return size ? {x: size.getX(), y: size.getY()} : null;
+  }
+
   createTerrainTile(terrainTile: TerrainTile): BabylonTerrainTile {
     try {
-      // The paths are the noob island's: they belong on the PvE planet only (docs/game-design/planet-split.md)
-      GroundPaths.setEnabled(!this.gwtAngularService.gwtAngularFacade.gameUiControl?.getPlanetConfig()?.isPvp?.());
+      const planetConfig = this.gwtAngularService.gwtAngularFacade.gameUiControl?.getPlanetConfig();
+      GroundPaths.setPlanet(planetConfig?.getId?.(), !!planetConfig?.isPvp?.());
       // Built outside Angular. A tile goes up in dozens of small tasks - idle callbacks, a timer
       // every 16 ms for its objects and sprites, the terrain helper's answers - and inside the zone
       // every one of them ended in a change detection run over the whole cockpit: 40 % of the main
@@ -1846,7 +1886,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   }
 
   // Builds a place-marker mesh that drapes over the terrain: the polygon is
-  // triangulated, subdivided down to MARKER_TARGET_EDGE so it follows slopes,
+  // triangulated, subdivided (marker-subdivision.ts) so it follows slopes,
   // and every vertex is lifted onto the terrain surface (clamped to water
   // level). A flat plane at a single height would otherwise clip into hills
   // and beaches inside the region — visible as the marker sitting "under" the
@@ -1857,14 +1897,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     const basePositions = base.getVerticesData(VertexBuffer.PositionKind)!;
     const baseIndices = base.getIndices()!;
     base.dispose();
-
-    // PolygonMeshBuilder lays the mesh out in the XZ plane (Vector2.x -> x,
-    // Vector2.y -> z), so local x/z already equal world x/z.
-    const tris: Vector2[][] = [];
-    for (let i = 0; i < baseIndices.length; i += 3) {
-      const p = (k: number) => new Vector2(basePositions[baseIndices[i + k] * 3], basePositions[baseIndices[i + k] * 3 + 2]);
-      this.subdivideMarkerTriangle(p(0), p(1), p(2), 0, tris);
-    }
 
     // Cache terrain heights per quantized position — subdivision shares many
     // midpoints. The lookup itself is now an O(1) heightmap read per point.
@@ -1880,6 +1912,14 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       }
       return h;
     };
+
+    // PolygonMeshBuilder lays the mesh out in the XZ plane (Vector2.x -> x,
+    // Vector2.y -> z), so local x/z already equal world x/z.
+    const tris: MarkerPoint2D[][] = [];
+    for (let i = 0; i < baseIndices.length; i += 3) {
+      const p = (k: number) => new Vector2(basePositions[baseIndices[i + k] * 3], basePositions[baseIndices[i + k] * 3 + 2]);
+      subdivideTriangle(p(0), p(1), p(2), tris, drapeHeight);
+    }
 
     const positions: number[] = [];
     const uvs: number[] = [];
@@ -1899,21 +1939,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     vertexData.applyToMesh(mesh);
     mesh.isPickable = false;
     return mesh;
-  }
-
-  private subdivideMarkerTriangle(a: Vector2, b: Vector2, c: Vector2, depth: number, out: Vector2[][]): void {
-    const maxEdge = Math.max(Vector2.Distance(a, b), Vector2.Distance(b, c), Vector2.Distance(c, a));
-    if (depth >= BabylonRenderServiceAccessImpl.MARKER_MAX_SUBDIV || maxEdge <= BabylonRenderServiceAccessImpl.MARKER_TARGET_EDGE) {
-      out.push([a, b, c]);
-      return;
-    }
-    const ab = Vector2.Center(a, b);
-    const bc = Vector2.Center(b, c);
-    const ca = Vector2.Center(c, a);
-    this.subdivideMarkerTriangle(a, ab, ca, depth + 1, out);
-    this.subdivideMarkerTriangle(ab, b, bc, depth + 1, out);
-    this.subdivideMarkerTriangle(ca, bc, c, depth + 1, out);
-    this.subdivideMarkerTriangle(ab, bc, ca, depth + 1, out);
   }
 
   public onViewFieldChanged() {
@@ -2285,14 +2310,21 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
    * go to the ground - a move order for the selection, or nothing. Units standing close together
    * were hard to select at all (phone test, 2026-09-25). Nearest on screen, not on the ground, so
    * the camera's tilt does not make units at the far edge easier to hit than the near ones.
+   * <p>
+   * For the mouse only the enemies the selection can attack and the boxes it can pick up count, within
+   * {@link MOUSE_SLOP_CSS_PX}: a mouse hits everything else well enough, and the ground beside
+   * the own units has to stay ground.
    */
-  private findItemNearTap(pointerX: number, pointerY: number): BabylonItemImpl | null {
+  private findItemNearTap(pointerX: number, pointerY: number, mouse = false): BabylonItemImpl | null {
     const canvas = this.scene.getEngine().getRenderingCanvas();
     const renderPerCss = canvas && canvas.clientWidth > 0 ? this.scene.getEngine().getRenderWidth() / canvas.clientWidth : 1;
     const tapX = pointerX * renderPerCss;
     const tapY = pointerY * renderPerCss;
-    const slop = BabylonRenderServiceAccessImpl.TOUCH_SLOP_CSS_PX * renderPerCss;
-    const enemySlop = BabylonRenderServiceAccessImpl.TOUCH_SLOP_ENEMY_CSS_PX * renderPerCss;
+    const slop = (mouse ? BabylonRenderServiceAccessImpl.MOUSE_SLOP_CSS_PX
+      : BabylonRenderServiceAccessImpl.TOUCH_SLOP_CSS_PX) * renderPerCss;
+    const enemySlop = (mouse ? BabylonRenderServiceAccessImpl.MOUSE_SLOP_CSS_PX
+      : BabylonRenderServiceAccessImpl.TOUCH_SLOP_ENEMY_CSS_PX) * renderPerCss;
+    const mouseReach = BabylonRenderServiceAccessImpl.MOUSE_SLOP_REACH_CSS_PX * renderPerCss;
     let best: BabylonItemImpl | null = null;
     // Distance relative to the item's own slop, so an enemy and an own unit compete fairly.
     let bestScore = 1;
@@ -2306,7 +2338,14 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       }
       const diplomacy = GwtHelper.gwtIssueStringEnum(item.diplomacy, Diplomacy);
       const own = diplomacy === Diplomacy.OWN;
-      if (!own && !onlySelecting && !this.actionCursorFor(item)) {
+      if (mouse) {
+        // Asked on every cursor check too, so the far ones go before their model is measured.
+        const foot = diplomacy === Diplomacy.ENEMY || diplomacy === Diplomacy.BOX
+          ? this.projectWorldToScreen(new Vector3(position.getX(), position.getZ(), position.getY())) : null;
+        if (!foot || Math.hypot(foot.x - tapX, foot.y - tapY) > mouseReach || !this.actionCursorFor(item)) {
+          return;
+        }
+      } else if (!own && !onlySelecting && !this.actionCursorFor(item)) {
         return;
       }
       const distanceSq = this.tapDistanceSq(item, tapX, tapY);
@@ -2321,7 +2360,9 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       }
     };
     this.babylonBaseItems.forEach(consider);
-    this.babylonResourceItems.forEach(consider);
+    if (!mouse) {
+      this.babylonResourceItems.forEach(consider);
+    }
     this.babylonBoxItems.forEach(consider);
     return best;
   }
@@ -2552,6 +2593,10 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     if (actionCursor) {
       return actionCursor;
     }
+    const nearby = this.findItemNearTap(this.scene.pointerX, this.scene.pointerY, true);
+    if (nearby) {
+      return this.actionCursorFor(nearby);
+    }
     return this.isGroundPointBlocked(pickInfo.pickedPoint.x, pickInfo.pickedPoint.z)
       ? BabylonRenderServiceAccessImpl.GO_NO_CURSOR
       : BabylonRenderServiceAccessImpl.GO_CURSOR;
@@ -2725,6 +2770,11 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     ]).then((_values) => {
       this.scene.debugLayer.show({enableClose: true, embedMode: true});
     });
+  }
+
+  /** A Razarion field is gone, in the picture or not. */
+  onResourceDepleted(x: number, y: number, radius: number): void {
+    this.depletedResources.add(x, y, radius, Date.now());
   }
 
   createBabylonResourceItem(id: number, resourceItemType: ResourceItemType): BabylonResourceItem {
@@ -3324,6 +3374,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
 
   setWaterVisible(visible: boolean): void {
     this.waterVisible = visible;
+    this.threeJsWaterRenderService.setSurroundingSeaVisible(visible);
     this.editorTerrainTileContainer.forEach(tile => tile.setWaterVisible(visible));
   }
 
@@ -3339,7 +3390,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   }
 
   /**
-   * The own factories that stand still for lack of Razarion, as the worker last reported them. Kept
+   * The own factories and building sites that stand still for lack of Razarion, as the worker last reported them. Kept
    * here and not only on the items: a factory scrolled out of view and back is a new instance.
    */
   private factoriesWaitingForRazarion = new Set<number>();
@@ -3350,6 +3401,11 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   setFactoriesWaitingForRazarion(factoryIds: number[]): void {
     this.factoriesWaitingForRazarion = new Set(factoryIds);
     this.updateStatusIcons();
+  }
+
+  /** Whether this own factory or building site stands still for lack of Razarion. */
+  isWaitingForRazarion(itemId: number): boolean {
+    return this.factoriesWaitingForRazarion.has(itemId);
   }
 
   setRadarsWithoutPower(radarIds: number[]): void {

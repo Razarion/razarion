@@ -116,6 +116,7 @@ let playing = false;
 let view = { cx: 0, cy: 0, scale: 1 };
 let follow = null; // base id
 let image = null;
+let imagePlanet = null;
 let baseColor = new Map();
 
 // ---------------------------------------------------------------- geometry
@@ -350,10 +351,12 @@ async function load(query) {
   pastCount = 0;
   for (const el of $('events').querySelectorAll('.ev[data-t]')) el.onclick = () => seek(Number(el.dataset.t) - 10_000);
   $('status').textContent = `${track.items.length} items · ${track.shots.length} shots · ${Math.round((track.to - track.from) / 60000)} min`;
-  if (track.planet && !image) {
+  if (track.planet && track.planet.id !== imagePlanet) {
+    image = null;
+    imagePlanet = track.planet.id;
     const img = new Image();
     img.onload = () => (image = img);
-    img.src = '/api/minimap';
+    img.src = '/api/minimap?planet=' + track.planet.id;
   }
   const params = new URLSearchParams(query);
   follow = null;

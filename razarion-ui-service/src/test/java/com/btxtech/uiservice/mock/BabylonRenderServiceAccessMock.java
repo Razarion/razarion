@@ -57,6 +57,10 @@ public class BabylonRenderServiceAccessMock implements BabylonRenderServiceAcces
     }
 
     @Override
+    public void onResourceDepleted(double x, double y, double radius) {
+    }
+
+    @Override
     public BabylonResourceItem createBabylonResourceItem(int id, ResourceItemType baseItemType) {
         BabylonResourceItemMock babylonResourceItemMock = new BabylonResourceItemMock(id, baseItemType, babylonResourceItemMocks::remove);
         babylonResourceItemMocks.add(babylonResourceItemMock);

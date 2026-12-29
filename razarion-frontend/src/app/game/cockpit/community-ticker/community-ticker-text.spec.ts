@@ -10,7 +10,7 @@ describe('Community ticker text', () => {
     expect(tickerText(entry(CommunityTickerKind.LANDED))).toBe('Falcon-42 has landed');
     expect(tickerText(entry(CommunityTickerKind.RETURNED))).toBe('Falcon-42 is back');
     expect(tickerText(entry(CommunityTickerKind.LEVEL_UP, {level: 6}))).toBe('Falcon-42 reached level 6');
-    expect(tickerText(entry(CommunityTickerKind.LEFT_NOOB_ISLAND))).toBe('Falcon-42 left the Noob Island');
+    expect(tickerText(entry(CommunityTickerKind.LEFT_NOOB_ISLAND))).toBe('Falcon-42 left Genesis for Nemesis');
     expect(tickerText(entry(CommunityTickerKind.DESTROYED, {what: '(Bot2) Spire'}))).toBe('Falcon-42 destroyed a Spire');
     expect(tickerText(entry(CommunityTickerKind.DEFEATED_BOT_BASE, {what: 'RazCore Extractor'}))).toBe('Falcon-42 wiped out RazCore Extractor');
     expect(tickerText(entry(CommunityTickerKind.FIRST_UNIT, {what: 'Hydra'}))).toBe('Falcon-42 built their first Hydra');

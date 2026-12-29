@@ -1,7 +1,7 @@
 import {GameUiControl} from 'src/app/gwtangular/GwtAngularFacade';
 import {BabylonRenderServiceAccessImpl} from 'src/app/game/renderer/babylon-render-service-access-impl.service';
 import {AbstractGameCoordinates} from './abstract-game-coordinates';
-import {MarkerPoint, QuestMarker} from './quest-marker.service';
+import {MarkerPoint, QuestMarker, regionPieces} from './quest-marker.service';
 
 /**
  * The quest target on the minimap: a ring on a point, an outline on a region - and, when the target
@@ -20,6 +20,7 @@ export class MiniQuestMarker extends AbstractGameCoordinates {
   private static readonly RING_PX = 5;
   private static readonly EDGE_INSET_PX = 7;
   private marker: QuestMarker | null = null;
+  private pieces: MarkerPoint[][] = [];
   /** 0..1 through one pulse; the component advances it while a marker is up. */
   private phase = 0;
 
@@ -29,6 +30,7 @@ export class MiniQuestMarker extends AbstractGameCoordinates {
 
   setMarker(marker: QuestMarker | null): void {
     this.marker = marker;
+    this.pieces = marker?.kind === 'polygon' ? regionPieces(marker.corners) : [];
   }
 
   hasMarker(): boolean {
@@ -71,7 +73,9 @@ export class MiniQuestMarker extends AbstractGameCoordinates {
         return {x: marker.x, y: marker.y};
       case 'polygon': {
         const center = this.getViewField().getCenter();
-        return nearestOnOutline(marker.corners, {x: center.getX(), y: center.getY()});
+        const from = {x: center.getX(), y: center.getY()};
+        const distance = (point: MarkerPoint) => Math.hypot(point.x - from.x, point.y - from.y);
+        return this.pieces.map(piece => nearestOnOutline(piece, from)).reduce((a, b) => distance(b) < distance(a) ? b : a);
       }
     }
   }
@@ -94,8 +98,10 @@ export class MiniQuestMarker extends AbstractGameCoordinates {
     if (marker.kind === 'circle') {
       ctx.arc(marker.x, marker.y, marker.radius, 0, 2 * Math.PI);
     } else if (marker.kind === 'polygon') {
-      marker.corners.forEach((corner, i) => i === 0 ? ctx.moveTo(corner.x, corner.y) : ctx.lineTo(corner.x, corner.y));
-      ctx.closePath();
+      this.pieces.forEach(piece => {
+        piece.forEach((corner, i) => i === 0 ? ctx.moveTo(corner.x, corner.y) : ctx.lineTo(corner.x, corner.y));
+        ctx.closePath();
+      });
     }
     ctx.fill();
     ctx.stroke();

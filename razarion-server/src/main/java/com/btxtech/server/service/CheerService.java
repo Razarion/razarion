@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicLong;
 @Service
 public class CheerService {
     public static final Set<String> CHEERS = Set.of("WAVE", "GG");
-    /** The levels of the noob island; quest 392 (leaving it) belongs to level 8 on PROD. */
+    /** The levels of the noob island; quest 392 (leaving it) belongs to level 11 on the round island. */
     public static final int NEWCOMER_MAX_LEVEL = 8;
     public static final int HELPER_BONUS = 100;
     static final int HELPER_BONUSES_PER_DAY = 10;

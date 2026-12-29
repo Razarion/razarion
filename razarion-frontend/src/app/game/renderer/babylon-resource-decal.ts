@@ -1,6 +1,7 @@
 import {Ray} from "@babylonjs/core/Culling/ray.core";
 import {Material} from "@babylonjs/core/Materials/material";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
+import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import {Texture} from "@babylonjs/core/Materials/Textures/texture";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
@@ -13,8 +14,21 @@ import {BabylonRenderServiceAccessImpl, RazarionMetadataType} from "./babylon-re
 export class BabylonResourceDecal {
   private decalMesh: Mesh | null = null;
   private decalMaterial: StandardMaterial | null = null;
+  private groundHeight: number | null = null;
 
-  constructor(private scene: Scene, private radius: number, private rendererService: BabylonRenderServiceAccessImpl) {
+  /** @param depleted the field is harvested empty: dry and grey, nothing blue left */
+  constructor(private scene: Scene, private radius: number, private rendererService: BabylonRenderServiceAccessImpl, private depleted = false) {
+  }
+
+  /** Height of the ground below, null when there was none at the last updatePosition. */
+  getGroundHeight(): number | null {
+    return this.groundHeight;
+  }
+
+  setVisibility(visibility: number): void {
+    if (this.decalMesh) {
+      this.decalMesh.visibility = visibility;
+    }
   }
 
   updatePosition(x: number, y: number, z: number): void {
@@ -26,6 +40,8 @@ export class BabylonResourceDecal {
       if (!meta) return false;
       return meta.type === RazarionMetadataType.GROUND || meta.type === RazarionMetadataType.BOT_GROUND;
     });
+
+    this.groundHeight = pick?.pickedPoint?.y ?? null;
 
     const decalSize = this.radius * 2.5;
 
@@ -66,7 +82,9 @@ export class BabylonResourceDecal {
     this.rendererService.directionalLight.includedOnlyMeshes.push(this.decalMesh);
     this.decalMaterial = new StandardMaterial("resourceDecalMat", this.scene);
 
-    const diffuseTex = new Texture("renderer/textures/resource-decal-diffuse.webp", this.scene);
+    const diffuseTex = this.depleted
+      ? BabylonResourceDecal.createDepletedTexture(this.scene)
+      : new Texture("renderer/textures/resource-decal-diffuse.webp", this.scene);
     diffuseTex.hasAlpha = true;
     this.decalMaterial.diffuseTexture = diffuseTex;
     this.decalMaterial.emissiveTexture = diffuseTex;
@@ -81,6 +99,44 @@ export class BabylonResourceDecal {
     this.decalMaterial.zOffset = -2;
 
     this.decalMesh.material = this.decalMaterial;
+  }
+
+  /** Dry earth with a dark hollow and cracks, where the full field glows blue. */
+  private static createDepletedTexture(scene: Scene): DynamicTexture {
+    const size = 256;
+    const half = size / 2;
+    const texture = new DynamicTexture("resourceDecalDepletedTex", size, scene, true);
+    const ctx = texture.getContext() as CanvasRenderingContext2D;
+    ctx.clearRect(0, 0, size, size);
+    const rim = (angle: number) => half * (0.88 + 0.05 * Math.sin(angle * 5) + 0.04 * Math.sin(angle * 11 + 1));
+    ctx.beginPath();
+    for (let i = 0; i <= 72; i++) {
+      const angle = i / 72 * Math.PI * 2;
+      ctx.lineTo(half + Math.cos(angle) * rim(angle), half + Math.sin(angle) * rim(angle));
+    }
+    ctx.closePath();
+    const earth = ctx.createRadialGradient(half, half, 0, half, half, half * 0.95);
+    earth.addColorStop(0, "rgb(38, 35, 33)");
+    earth.addColorStop(0.45, "rgb(58, 53, 49)");
+    earth.addColorStop(0.7, "rgb(104, 95, 86)");
+    earth.addColorStop(1, "rgb(84, 74, 64)");
+    ctx.fillStyle = earth;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(24, 21, 19, 0.8)";
+    for (let i = 0; i < 11; i++) {
+      let angle = i / 11 * Math.PI * 2;
+      ctx.lineWidth = 2 + i % 3;
+      ctx.beginPath();
+      ctx.moveTo(half + Math.cos(angle) * half * 0.15, half + Math.sin(angle) * half * 0.15);
+      for (let step = 1; step <= 4; step++) {
+        angle += 0.16 * Math.sin(i * 7 + step * 5);
+        const distance = half * (0.15 + step * (0.13 + (i % 4) * 0.015));
+        ctx.lineTo(half + Math.cos(angle) * distance, half + Math.sin(angle) * distance);
+      }
+      ctx.stroke();
+    }
+    texture.update();
+    return texture;
   }
 
   dispose(): void {

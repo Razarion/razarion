@@ -73,6 +73,19 @@ public class SyncBuilder extends SyncBaseAbility {
      * every new build job starts with a fresh budget.
      */
     private int repathAttempts;
+    /**
+     * Master-authoritative: the base could not pay the next step of the site. The same rules as
+     * SyncFactory.waitingForRazarion: while it is set the slave does not build by itself, it takes the
+     * site's progress from the master. Cleared once the base holds {@link #RESUME_TICKS} steps.
+     * <p>
+     * It is also what tells the player. A builder without Razarion stood at its Dockyard with 1
+     * Razarion left and nothing said why (playtest 2026-12-29).
+     */
+    private boolean waitingForRazarion;
+    private static final int RESUME_TICKS = 2 * PlanetService.TICKS_PER_SECONDS;
+    /** While waiting, a trickle of Razarion still builds on: the site is sent every so many paid steps. */
+    private static final int SYNC_THROTTLE_TICKS = 5;
+    private int siteSyncCounter;
 
     @Inject
     public SyncBuilder(SyncService syncService,
@@ -197,6 +210,7 @@ public class SyncBuilder extends SyncBaseAbility {
             if (currentBuildup.isBuildup()) {
                 // Already at buildup 1.0 (e.g. completed by another builder, or we just finished)
                 // — run the cooldown phase before releasing the build job.
+                waitingForRazarion = false;
                 return tickCooldown();
             }
 
@@ -219,17 +233,50 @@ public class SyncBuilder extends SyncBaseAbility {
                 return true;
             }
 
+            boolean master = baseItemService.getGameEngineMode() == GameEngineMode.MASTER;
+            if (!master && waitingForRazarion) {
+                // The master builds only as fast as Razarion comes in and sends the site
+                building = false;
+                return true;
+            }
+
             building = true;
             double buildFactor = setupBuildFactor();
-            if (getSyncBaseItem().getBase().withdrawalResource(buildFactor * (double) currentBuildup.getBaseItemType().getPrice())) {
+            double stepPrice = buildFactor * (double) currentBuildup.getBaseItemType().getPrice();
+            if (getSyncBaseItem().getBase().withdrawalResource(stepPrice)) {
                 currentBuildup.addBuildup(buildFactor);
+                if (master && waitingForRazarion) {
+                    if (currentBuildup.isBuildup()) {
+                        sendResources();
+                    } else if (getSyncBaseItem().getBase().getResources() >= stepPrice * RESUME_TICKS) {
+                        waitingForRazarion = false;
+                        syncService.notifySendSyncBaseItem(currentBuildup);
+                        syncService.notifySendSyncBaseItem(getSyncBaseItem());
+                        sendResources();
+                    } else {
+                        building = false;
+                        if (++siteSyncCounter >= SYNC_THROTTLE_TICKS) {
+                            siteSyncCounter = 0;
+                            syncService.notifySendSyncBaseItem(currentBuildup);
+                            sendResources();
+                        }
+                    }
+                }
                 if (currentBuildup.isBuildup()) {
+                    waitingForRazarion = false;
                     syncService.notifySendSyncBaseItem(currentBuildup);
                     return tickCooldown();
                 }
                 return true;
             } else {
                 building = false;
+                if (master && !waitingForRazarion) {
+                    waitingForRazarion = true;
+                    siteSyncCounter = 0;
+                    syncService.notifySendSyncBaseItem(currentBuildup);
+                    syncService.notifySendSyncBaseItem(getSyncBaseItem());
+                    sendResources();
+                }
                 gameLogicService.onBuilderNoRazarion(getSyncBaseItem());
                 return true;
             }
@@ -307,6 +354,14 @@ public class SyncBuilder extends SyncBaseAbility {
         return false;
     }
 
+    /**
+     * While the slave does not build it does not pay either, but it goes on counting the harvest: the
+     * player saw 27 Razarion where the server had 3 (2026-12-29). So the count goes along.
+     */
+    private void sendResources() {
+        gameLogicService.onResourcesBalanceChanged(getSyncBaseItem().getBase(), (int) getSyncBaseItem().getBase().getResources());
+    }
+
     private int computeWarmupTicks() {
         return Math.max(0, (int) Math.round(builderType.getBuildAnimationWarmupSeconds() * PlanetService.TICKS_PER_SECONDS));
     }
@@ -366,6 +421,7 @@ public class SyncBuilder extends SyncBaseAbility {
         warmupTicksRemaining = -1;
         cooldownTicksRemaining = -1;
         repathAttempts = 0;
+        waitingForRazarion = false;
         // A site left unfinished: the slaves go on building it until the builder's own sync
         // reaches them, and a site the master left at 99 % is finished there. The player then
         // sees a building the quest never counts, and the level's limit blocks another one
@@ -406,6 +462,7 @@ public class SyncBuilder extends SyncBaseAbility {
         // window (where currentBuildup is still null but the build animation should already play).
         Boolean syncedBuilding = syncBaseItemInfo.getBuilderBuilding();
         building = syncedBuilding != null && syncedBuilding;
+        waitingForRazarion = Boolean.TRUE.equals(syncBaseItemInfo.getBuilderWaitingForRazarion());
     }
 
     @Override
@@ -418,6 +475,9 @@ public class SyncBuilder extends SyncBaseAbility {
             syncBaseItemInfo.setCurrentBuildup(currentBuildup.getId());
         }
         syncBaseItemInfo.setBuilderBuilding(building);
+        if (waitingForRazarion) {
+            syncBaseItemInfo.setBuilderWaitingForRazarion(true);
+        }
     }
 
     public void executeCommand(BuilderCommand builderCommand) {
@@ -452,6 +512,11 @@ public class SyncBuilder extends SyncBaseAbility {
 
     public boolean isBuilding() {
         return building;
+    }
+
+    /** The builder has a site to build on and its base cannot pay for it. See {@link #waitingForRazarion}. */
+    public boolean isWaitingForRazarion() {
+        return waitingForRazarion && currentBuildup != null && !currentBuildup.isBuildup();
     }
 
     public SyncBaseItem getCurrentBuildup() {

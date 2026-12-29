@@ -109,7 +109,8 @@ public class ResourceRegionTest {
         DecimalPosition beside = lastCreated();
         Assert.assertNotEquals(slot, beside);
         Assert.assertTrue("beside " + slot.getDistance(beside), slot.getDistance(beside) <= ResourceRegion.SLOT_MOVE_MAX_DISTANCE);
-        Assert.assertTrue("not on the harvester", harvester.getDistance(beside) >= 4);
+        Assert.assertTrue("away from the emptied slot " + slot.getDistance(beside), slot.getDistance(beside) >= ResourceRegion.SLOT_MOVE_MIN_DISTANCE - 0.001);
+        Assert.assertTrue("away from the harvester " + harvester.getDistance(beside), harvester.getDistance(beside) >= ResourceRegion.SLOT_MOVE_MIN_DISTANCE - 0.001);
         Assert.assertTrue(CELL.isInside(beside));
 
         // The slot stays the anchor: once the harvester has gone, the next one is back on it - no wandering
@@ -117,6 +118,23 @@ public class ResourceRegionTest {
         SyncResourceItem second = lastCreatedItem();
         Assert.assertTrue(resourceRegion.onResourceItemRemoved(second));
         Assert.assertEquals(slot, lastCreated());
+    }
+
+    @Test
+    public void narrowPlaceTakesACloserSpot() {
+        SyncResourceItem first = created.keySet().iterator().next();
+        DecimalPosition slot = created.get(first);
+        blocked.add(slot);
+        // Buildings all around, only the spots close to the slot are free
+        for (int i = 0; i < 24; i++) {
+            blocked.add(slot.getPointWithDistance(2 * Math.PI * i / 24, 10));
+            blocked.add(slot.getPointWithDistance(2 * Math.PI * i / 24, 15));
+            blocked.add(slot.getPointWithDistance(2 * Math.PI * i / 24, 20));
+        }
+        int before = created.size();
+        Assert.assertTrue(resourceRegion.onResourceItemRemoved(first));
+        Assert.assertEquals("back at once", before + 1, created.size());
+        Assert.assertTrue("closer " + slot.getDistance(lastCreated()), slot.getDistance(lastCreated()) < ResourceRegion.SLOT_MOVE_MIN_DISTANCE);
     }
 
     @Test

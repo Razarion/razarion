@@ -93,7 +93,7 @@ public class RecorderController {
     }
 
     /** The planet the server runs; the minimap image is /rest/image/minimap/{id} and covers all of it. */
-    public record Planet(int id, double width, double height) {
+    public record Planet(int id, String name, double width, double height) {
     }
 
     public record Config(Planet planet,
@@ -158,7 +158,7 @@ public class RecorderController {
     public Config config() {
         StaticGameConfig staticGameConfig = staticGameConfigService.loadStaticGameConfig();
         PlanetConfig planetConfig = planetService.getPlanetConfig();
-        return new Config(planetConfig == null ? null : new Planet(planetConfig.getId(), planetConfig.getSize().getX(), planetConfig.getSize().getY()),
+        return new Config(planetConfig == null ? null : new Planet(planetConfig.getId(), planetConfig.getInternalName(), planetConfig.getSize().getX(), planetConfig.getSize().getY()),
                 staticGameConfig.getBaseItemTypes() == null ? List.of() : staticGameConfig.getBaseItemTypes().stream()
                         .map(type -> new UnitType(type.getId(), type.getName(),
                                 type.getPhysicalAreaConfig() != null ? type.getPhysicalAreaConfig().getRadius() : 1,

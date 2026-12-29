@@ -78,6 +78,8 @@ public class ResourceUiService {
             }
         }
         updateBabylonResourceItems();
+        // A picture of the empty field only. It is no item: nothing here or in the engine knows it
+        babylonRendererService.onResourceDepleted(resource.getPosition().toXY(), itemTypeService.getResourceItemType(resource.getItemTypeId()).getRadius());
     }
 
     public SyncResourceItemSimpleDto getItem4Id(int resourceItemId) {

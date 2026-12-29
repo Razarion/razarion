@@ -1,4 +1,4 @@
-// Leaving the noob island: unloading the builder on the island beyond it. The same id local and on
+// The crossing off Genesis: unloading the builder on a small island off its coast, the end of L11. The same id local and on
 // PROD (CommunityTickerService.LEFT_NOOB_ISLAND_QUEST_ID).
 import { questConditionText } from './quest-text.mjs';
 

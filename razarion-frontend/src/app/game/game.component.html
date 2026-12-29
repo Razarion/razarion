@@ -18,21 +18,6 @@
     <div class="director-indicator ok">{{ replayLabel }}</div>
   }
 
-  <!-- Level 9 starts by leaving the noob island: what is still there is sold by itself once the
-       level-up splash is gone, and this says what it brought (ClearRegionService). A tap or 6 s
-       take it away; it does not stop the game. -->
-  @if (questCockpitContainer.clearRegion.sold(); as sale) {
-    @if (!modelDialogPresenter.title && !modelDialogPresenter.showNext) {
-      <div class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none p-4">
-        <div class="pointer-events-auto flex flex-col items-center gap-2 rounded-xl border border-emerald-500 bg-black/85 px-6 py-5 text-center max-w-sm"
-             role="status" (click)="questCockpitContainer.clearRegion.dismissNotice()">
-          <div class="text-lg font-bold text-emerald-300"><i class="pi pi-dollar"></i> Island base sold</div>
-          <div class="text-surface-200">{{ sale.count }} items you left on the Noob Island, +{{ sale.refund }} Razarion for your new base.</div>
-        </div>
-      </div>
-    }
-  }
-
   <div [style]="{height:'100%'}" class="flex card-container overflow-hidden align-items-stretch">
     <div #canvasDiv [style]="{width: '100%', height:'100%'}">
       <canvas #canvas class="canvas" [style]="{width: '100%', height:'100%'}"></canvas>
@@ -247,22 +232,6 @@
           <span class="compact-quest-progress" translate="no">{{ questCockpitContainer.compactProgressSummary }}</span>
           <i class="pi pi-map-marker"></i>
         </button>
-        <!-- Clearing the noob island: one tap sells all that is still there (ClearRegionService). -->
-        @if (questCockpitContainer.clearRegion.offer(); as offer) {
-          <span class="compact-icon-anchor">
-            <button type="button" class="compact-quest-choose quest-clear-button" [attr.aria-label]="'Sell all ' + offer.count"
-                    (click)="questCockpitContainer.clearRegion.sellAll('strip')">
-              <i class="pi pi-dollar"></i> {{ offer.count }}
-            </button>
-            <!-- The tip of this quest: the button is all there is to do (decideClear). -->
-            <div class="compact-callout compact-callout-below" role="status">
-              <svg class="compact-callout-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 2 20.5 12H15v10H9V12H3.5z"/>
-              </svg>
-              <span class="compact-callout-text">Tap to sell all {{ offer.count }} on the island (+{{ offer.refund }})</span>
-            </div>
-          </span>
-        }
         @if (questCockpitContainer.showQuestSelectionButton) {
           <button type="button" class="compact-quest-choose" aria-label="Choose another quest"
                   (click)="cockpitDisplayService.showQuestDialog = true">

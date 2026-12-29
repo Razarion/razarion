@@ -37,6 +37,10 @@ public class ResourceRegion {
     // How far from its slot a resource may come back when the slot itself is taken, and the step of that search.
     static final double SLOT_MOVE_MAX_DISTANCE = 20;
     private static final double SLOT_MOVE_STEP = 2;
+    // Right beside the emptied slot the new crystal stood just out of reach of the harvester that had finished
+    // there, which looked like a harvester refusing to work (playtest 2026-12-29). Both the distance to the slot
+    // and the clearance to whatever stands around, that harvester above all.
+    static final double SLOT_MOVE_MIN_DISTANCE = 8;
     private static final int SPACING_STRETCH_STEPS = 100;
     private final Set<Integer> syncResourceItems = new HashSet<>();
     // For evenly-distributed regions: one fixed slot per resource. evenSlotById maps each live resource's
@@ -168,7 +172,11 @@ public class ResourceRegion {
     }
 
     private boolean isFreeSlot(DecimalPosition position) {
-        double radius = resourceItemType.getRadius() + resourceRegionConfig.getMinDistanceToItems();
+        return isFreeSlot(position, resourceRegionConfig.getMinDistanceToItems());
+    }
+
+    private boolean isFreeSlot(DecimalPosition position, double clearance) {
+        double radius = resourceItemType.getRadius() + clearance;
         return syncItemContainerService.isFreePosition(resourceItemType.getTerrainType(), position, radius, true);
     }
 
@@ -218,13 +226,26 @@ public class ResourceRegion {
         }
     }
 
+    /** Well away from the slot and from what stands around it; where that is too narrow, as close as it takes. */
     private DecimalPosition findFreeBeside(DecimalPosition slot) {
+        double clearance = resourceRegionConfig.getMinDistanceToItems();
+        DecimalPosition position = findFreeInRing(slot, SLOT_MOVE_MIN_DISTANCE, SLOT_MOVE_MAX_DISTANCE, Math.max(clearance, SLOT_MOVE_MIN_DISTANCE - resourceItemType.getRadius()));
+        if (position == null) {
+            position = findFreeInRing(slot, SLOT_MOVE_MIN_DISTANCE, SLOT_MOVE_MAX_DISTANCE, clearance);
+        }
+        if (position == null) {
+            position = findFreeInRing(slot, SLOT_MOVE_STEP, SLOT_MOVE_MIN_DISTANCE - SLOT_MOVE_STEP, clearance);
+        }
+        return position;
+    }
+
+    private DecimalPosition findFreeInRing(DecimalPosition slot, double minDistance, double maxDistance, double clearance) {
         Polygon2D polygon = resourceRegionConfig.getRegion().getPolygon2D();
-        for (double distance = SLOT_MOVE_STEP; distance <= SLOT_MOVE_MAX_DISTANCE; distance += SLOT_MOVE_STEP) {
+        for (double distance = minDistance; distance <= maxDistance; distance += SLOT_MOVE_STEP) {
             int steps = (int) Math.ceil(2 * Math.PI * distance / SLOT_MOVE_STEP);
             for (int i = 0; i < steps; i++) {
                 DecimalPosition candidate = slot.getPointWithDistance(2 * Math.PI * i / steps, distance);
-                if (polygon.isInside(candidate) && isFreeSlot(candidate)) {
+                if (polygon.isInside(candidate) && isFreeSlot(candidate, clearance)) {
                     return candidate;
                 }
             }

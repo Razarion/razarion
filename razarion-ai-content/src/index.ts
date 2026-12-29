@@ -277,7 +277,7 @@ server.tool(
 ServerLevelQuestConfig fields: id, internalName, minimalLevelId, questConfigs[].
 QuestConfig fields: id, internalName, xp, razarion, crystal, conditionConfig, tipConfig, switchable.
 switchable (boolean, default true): false = while the quest runs the player gets no quest list and cannot switch (guided quests up to leaving the noob band). Always send the value read back - a missing field turns a locked quest switchable again.
-ConditionConfig: conditionTrigger (SYNC_ITEM_KILLED|HARVEST|SYNC_ITEM_CREATED|BASE_KILLED|SYNC_ITEM_POSITION|SYNC_ITEM_LOADED|LOADED_CONTAINER_POSITION|BOX_PICKED|INVENTORY_ITEM_PLACED|UNLOCKED|SELL|REGION_CLEARED), comparisonConfig.
+ConditionConfig: conditionTrigger (SYNC_ITEM_KILLED|HARVEST|SYNC_ITEM_CREATED|BASE_KILLED|SYNC_ITEM_POSITION|SYNC_ITEM_LOADED|LOADED_CONTAINER_POSITION|BOX_PICKED|INVENTORY_ITEM_PLACED|UNLOCKED|SELL), comparisonConfig.
 ComparisonConfig: count, typeCount, includeExisting, timeSeconds, placeConfig, startRegionId, botIds[].`,
   {
     serverGameEngineConfigId: z.number().describe("Server game engine config ID"),

@@ -1,4 +1,4 @@
-import {QuestMarkerService} from './quest-marker.service';
+import {QuestMarkerService, regionPieces} from './quest-marker.service';
 import {nearestOnOutline} from './mini-quest-marker';
 
 describe('QuestMarkerService', () => {
@@ -29,6 +29,17 @@ describe('QuestMarkerService', () => {
     const corners = [{x: 0, y: 0}, {x: 10, y: 0}, {x: 10, y: 2}, {x: 2, y: 2}, {x: 2, y: 10}, {x: 0, y: 10}];
     expect(nearestOnOutline(corners, {x: 20, y: 1})).toEqual({x: 10, y: 1});
     expect(nearestOnOutline(corners, {x: 1, y: 20})).toEqual({x: 1, y: 10});
+  });
+
+  it('cuts a region strung together by links a hair wide into its areas', () => {
+    const square = (x: number) => [{x, y: 0}, {x: x + 10, y: 0}, {x: x + 10, y: 10}, {x, y: 10}];
+    expect(regionPieces(square(0))).toEqual([square(0)]);
+    // Two squares, linked from (10, 5) to (50, 5) and back
+    const linked = [{x: 0, y: 0}, {x: 10, y: 0}, {x: 10, y: 5}, {x: 50, y: 5}, {x: 50, y: 0}, {x: 60, y: 0},
+      {x: 60, y: 10}, {x: 50, y: 10}, {x: 50, y: 5.2}, {x: 10, y: 5.2}, {x: 10, y: 10}, {x: 0, y: 10}];
+    const pieces = regionPieces(linked);
+    expect(pieces.length).toBe(2);
+    expect(pieces.map(piece => Math.max(...piece.map(c => c.x)) - Math.min(...piece.map(c => c.x)))).toEqual([10, 10]);
   });
 
   describe('jumpPoint (the quest line takes the camera there)', () => {

@@ -8,13 +8,18 @@
 # Deploy laeuft trotzdem durch.
 #
 # -WhenEmpty: baut sofort, wartet vor dem Ausrollen aber, bis niemand mehr online ist (GET
-# /rest/presence, zweimal hintereinander count 0), und rollt dann ohne Ankuendigung aus - es ist
-# ja niemand da, den man warnen muesste. -MaxWaitHours begrenzt das Warten; danach bricht der
-# Deploy ab, ohne etwas auszurollen (das Image ist dann schon gepusht).
+# /rest/presence auf beiden Planeten, zweimal hintereinander ueberall count 0), und rollt dann ohne
+# Ankuendigung aus - es ist ja niemand da, den man warnen muesste. -MaxWaitHours begrenzt das Warten;
+# danach bricht der Deploy ab, ohne etwas auszurollen (das Image ist dann schon gepusht).
+#
+# -BeforeRollout <script.sh>: laeuft nach dem Warten und direkt vor dem Ausrollen, solange der alte Server
+# noch steht (z.B. eine Umstellung der Datenbank, die zum neuen Stand gehoert). Scheitert es, wird nichts
+# ausgerollt.
 
 param(
     [switch]$WhenEmpty,
-    [double]$MaxWaitHours = 12
+    [double]$MaxWaitHours = 12,
+    [string]$BeforeRollout
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,7 +30,36 @@ $StartTime = Get-Date
 $RestartAnnounceSeconds = 180
 $ProdBaseUrl = "https://www.razarion.com"
 
+# Planet split: one Deployment per planet from the same template (docs/game-design/planet-split.md).
+# Each server only knows its own players, so presence and announcement go to every one of them.
+$Planets = @(
+    @{ Name = 'razarion-server';         Context = '';         ConfigId = '3' },  # planet 1 (PvE, L1-L11), at /
+    @{ Name = 'razarion-server-planet2'; Context = '/planet2'; ConfigId = '4' }   # planet 2 (PvP, L12+), at /planet2
+)
+
+# Spieler online auf einem Planeten; -1 ohne brauchbare Antwort, denn das ist kein leerer Server.
+function Get-OnlineCount($Planet) {
+    try {
+        $presence = Invoke-RestMethod -Uri "$ProdBaseUrl$($Planet.Context)/rest/presence" -TimeoutSec 20
+        # Eine Antwort ohne count (z.B. eine Fehlerseite) darf nicht als 0 durchgehen
+        if ($presence.count -match '^\d+$' -and $presence.PSObject.Properties['players']) { return [int]$presence.count }
+        return -1
+    } catch {
+        return -1
+    }
+}
+
 Write-Host "=== Razarion Deploy ===" -ForegroundColor Cyan
+
+# Vor dem langen Bau pruefen, nicht erst danach. Git Bash mit vollem Pfad: "bash" allein kann WSL sein.
+$GitBash = "C:\Program Files\Git\bin\bash.exe"
+if ($BeforeRollout) {
+    if (-not (Test-Path $BeforeRollout) -or -not (Test-Path $GitBash)) {
+        Write-Host "-BeforeRollout: $BeforeRollout oder $GitBash nicht gefunden - Abbruch." -ForegroundColor Red
+        exit 1
+    }
+    $BeforeRollout = (Resolve-Path $BeforeRollout).Path.Replace('\', '/')
+}
 
 # 0. JDK 21 Umgebung setzen
 Write-Host "`n[0/6] Setting JDK 21 environment..." -ForegroundColor Yellow
@@ -92,23 +126,19 @@ if ($WhenEmpty) {
     Write-Host "`n[3b/6] Waiting until nobody is online (max $MaxWaitHours h)..." -ForegroundColor Yellow
     $waitUntil = (Get-Date).AddHours($MaxWaitHours)
     $emptyInARow = 0
-    $lastCount = -1
+    $lastOnline = ""
     while ($emptyInARow -lt 2) {
         if ((Get-Date) -gt $waitUntil) {
-            Write-Host "Nach $MaxWaitHours h noch immer Spieler online - Abbruch, nichts ausgerollt. Image $Sha ist gepusht." -ForegroundColor Red
+            Write-Host "Nach $MaxWaitHours h noch immer Spieler online oder ein Planet ohne Antwort ($lastOnline) - Abbruch, nichts ausgerollt. Image $Sha ist gepusht." -ForegroundColor Red
             exit 1
         }
-        try {
-            $count = (Invoke-RestMethod -Uri "$ProdBaseUrl/rest/presence" -TimeoutSec 20).count
-        } catch {
-            # Keine Antwort ist kein leerer Server
-            $count = -1
+        $counts = @($Planets | ForEach-Object { Get-OnlineCount $_ })
+        $online = "planet 1: $($counts[0]), planet 2: $($counts[1])"
+        if ($online -ne $lastOnline) {
+            Write-Host "$(Get-Date -Format HH:mm:ss) online: $online (-1 = no answer)" -ForegroundColor Gray
+            $lastOnline = $online
         }
-        if ($count -ne $lastCount) {
-            Write-Host "$(Get-Date -Format HH:mm:ss) online: $count" -ForegroundColor Gray
-            $lastCount = $count
-        }
-        if ($count -eq 0) { $emptyInARow++ } else { $emptyInARow = 0 }
+        if (@($counts | Where-Object { $_ -ne 0 }).Count -eq 0) { $emptyInARow++ } else { $emptyInARow = 0 }
         if ($emptyInARow -lt 2) { Start-Sleep -Seconds 30 }
     }
     Write-Host "Nobody online - rolling out without announcement." -ForegroundColor Green
@@ -126,7 +156,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "Manifests applied!" -ForegroundColor Green
 
-# 4b. Spieler vorwarnen. Der laufende Server bekommt die Ankuendigung und schickt sie
+# 4b. Spieler vorwarnen. Der laufende Server jedes Planeten bekommt die Ankuendigung und schickt sie
 #     per SystemConnection an alle Clients, die einen Countdown anzeigen. Fehler hier
 #     duerfen den Deploy nicht abbrechen - schlimmstenfalls kommt der Neustart eben
 #     unangekuendigt, und der Client faengt das mit dem Reconnect-Overlay ab.
@@ -142,12 +172,23 @@ if ($RestartAnnounceSeconds -le 0) {
             [Text.Encoding]::UTF8.GetBytes("$($env:RAZARION_ADMIN_USER):$($env:RAZARION_ADMIN_PASSWORD)"))
         $token = Invoke-RestMethod -Method Post -Uri "$ProdBaseUrl/rest/user/auth" `
             -Headers @{ Authorization = "Basic $basic" } -ContentType "application/json"
-        Invoke-RestMethod -Method Post `
-            -Uri "$ProdBaseUrl/rest/planet-mgmt-controller/announceServerRestart?inSeconds=$RestartAnnounceSeconds" `
-            -Headers @{ Authorization = "Bearer $token"; "Content-Length" = "0" } | Out-Null
-        $announced = $true
-        Write-Host "Announcement sent. Waiting $RestartAnnounceSeconds s before the rollout..." -ForegroundColor Green
-        Start-Sleep -Seconds $RestartAnnounceSeconds
+        # Alle Server haben denselben JWT-Schluessel, ein Login genuegt. Antwortet einer nicht, werden
+        # die Spieler des anderen trotzdem gewarnt.
+        foreach ($Planet in $Planets) {
+            try {
+                Invoke-RestMethod -Method Post `
+                    -Uri "$ProdBaseUrl$($Planet.Context)/rest/planet-mgmt-controller/announceServerRestart?inSeconds=$RestartAnnounceSeconds" `
+                    -Headers @{ Authorization = "Bearer $token"; "Content-Length" = "0" } | Out-Null
+                $announced = $true
+                Write-Host "Announcement sent to $($Planet.Name)." -ForegroundColor Green
+            } catch {
+                Write-Host "Announcement to $($Planet.Name) failed (non-critical): $($_.Exception.Message)" -ForegroundColor Yellow
+            }
+        }
+        if ($announced) {
+            Write-Host "Waiting $RestartAnnounceSeconds s before the rollout..." -ForegroundColor Green
+            Start-Sleep -Seconds $RestartAnnounceSeconds
+        }
     } catch {
         Write-Host "Announcement failed (non-critical): $($_.Exception.Message)" -ForegroundColor Yellow
     }
@@ -156,18 +197,23 @@ if (-not $announced) {
     Write-Host "Continuing without announcement." -ForegroundColor Yellow
 }
 
+# 4c. Was zum neuen Stand gehoert und nicht im Image steckt
+if ($BeforeRollout) {
+    Write-Host "`n[4c/6] $BeforeRollout" -ForegroundColor Yellow
+    & $GitBash $BeforeRollout
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "$BeforeRollout failed - nothing rolled out, check what it already changed!" -ForegroundColor Red
+        exit 1
+    }
+}
+
 # 5. Rollout auf den festen Tag. Das Deployment-Manifest liegt unter k8s\templates\, damit das
 #    kubectl apply in Schritt 4 es nicht mit dem Platzhalter im Image anwendet - apply -f auf ein
 #    Verzeichnis ist nicht rekursiv, deshalb genuegt das Unterverzeichnis.
 #    Ueber eine Datei statt per Pipe, weil Windows PowerShell beim Weiterreichen an ein natives
 #    Programm eine Byte-Order-Mark voranstellen kann, an der der YAML-Parser scheitert.
 Write-Host "`n[5/6] Rolling out $Sha..." -ForegroundColor Yellow
-#    Planet split: one Deployment per planet from the same template (docs/game-design/planet-split.md).
 $Template = "$ProjectRoot\k8s\templates\razarion-server-deployment.yaml"
-$Planets = @(
-    @{ Name = 'razarion-server';         Context = '';         ConfigId = '3' },  # planet 1 (PvE, L1-L11), at /
-    @{ Name = 'razarion-server-planet2'; Context = '/planet2'; ConfigId = '4' }   # planet 2 (PvP, L12+), at /planet2
-)
 foreach ($Planet in $Planets) {
     $Rendered = Join-Path $env:TEMP "$($Planet.Name)-deployment.$Sha.yaml"
     $Yaml = (Get-Content $Template -Raw).Replace('__TAG__', $Sha).Replace('__NAME__', $Planet.Name).Replace('__CONTEXT__', $Planet.Context).Replace('__CONFIG_ID__', $Planet.ConfigId)

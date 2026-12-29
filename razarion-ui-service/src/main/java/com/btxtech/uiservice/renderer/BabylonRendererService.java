@@ -1,5 +1,6 @@
 package com.btxtech.uiservice.renderer;
 
+import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.dto.ViewFieldConfig;
 import com.btxtech.shared.gameengine.ItemTypeService;
 import com.btxtech.shared.gameengine.datatypes.config.PlaceConfig;
@@ -55,6 +56,10 @@ public class BabylonRendererService {
 
     public BabylonResourceItem createBabylonResourceItem(int id, ResourceItemType resourceItemType) {
         return babylonRenderServiceAccess.createBabylonResourceItem(id, resourceItemType);
+    }
+
+    public void onResourceDepleted(DecimalPosition position, double radius) {
+        babylonRenderServiceAccess.onResourceDepleted(position.getX(), position.getY(), radius);
     }
 
     public BabylonBoxItem createBabylonBoxItem(int id, BoxItemType boxItemType) {

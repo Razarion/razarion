@@ -212,7 +212,9 @@ public class SyncBaseItem extends SyncItem {
         getAbstractSyncPhysical().synchronize(syncBaseItemInfo.getSyncPhysicalAreaInfo());
 
         if (syncBaseItemInfo.getSyncBoxItemId() != null) {
-            syncBoxItemToPick = boxService.getSyncBoxItem(syncBaseItemInfo.getSyncBoxItemId());
+            // Null if the box is gone here already: one of a group picked it, and the others' info was still
+            // on its way. This threw, and everything after it in the info was lost for the unit.
+            syncBoxItemToPick = boxService.findSyncBoxItem(syncBaseItemInfo.getSyncBoxItemId());
         } else {
             syncBoxItemToPick = null;
         }
@@ -665,6 +667,11 @@ public class SyncBaseItem extends SyncItem {
 
     public boolean isContainedIn() {
         return containedIn != null;
+    }
+
+    /** On the way to this box to pick it up. */
+    public boolean isPicking(SyncBoxItem syncBoxItem) {
+        return syncBoxItemToPick == syncBoxItem;
     }
 
     private boolean pickSyncBoxItem() {

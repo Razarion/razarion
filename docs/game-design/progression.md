@@ -47,7 +47,7 @@ All phases over the minimap of planet 117 (5120 × 5120 m, origin bottom-left, Y
 
 Players transition between phases by reaching a required level. The transition is **not automatic** — the player must actively choose to leave.
 
-**Phase 1 → Phase 2:** at **Level 8** the player loads a Builder into a **Transporter**, sails to the coast and unloads it (quests 485 "Load the Builder", 486 "Sail to the coast", 392 "Unload the Builder"); at **Level 9** the quests clear the noob band and rebuild the economy in Phase 2 (488 "Clear the Noob Island", 489 "Build a Harvester", 490 "Harvest on Phase 2") — a clean "leaving home" moment. Start region 122 (Phase 2 region 1) is open from **L9**. Mechanics live in [`phase-1-plan.md`](phase-1-plan.md) §5.
+**Phase 1 → Phase 2:** at **Level 8** the player loads a Builder into a **Transporter**, sails to the coast and unloads it (quests 485 "Load the Builder", 486 "Sail to the coast", 392 "Unload the Builder"); at **Level 9** the quests rebuild the economy in Phase 2 (489 "Build a Harvester", 490 "Harvest on Phase 2") — a clean "leaving home" moment. Start region 122 (Phase 2 region 1) is open from **L9**. Mechanics live in [`phase-1-plan.md`](phase-1-plan.md) §5.
 
 **Planet 1 → planet 2:** reaching **Level 12** the base on planet 1 goes (as surrendered), a dialog says where the player goes and that it is PvP; on "Take off" the page reloads on planet 2, where he builds a new base on the landing coast (start region 137, x 0–1260, y 0–165) and a note welcomes him once it stands. Level, xp, unlocks and crystals come along. From the coast two land bridges (x 330 and 930) lead north to region 1 of planet 2.
 

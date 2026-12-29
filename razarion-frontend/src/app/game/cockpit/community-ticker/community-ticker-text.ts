@@ -21,7 +21,7 @@ export function tickerText(entry: CommunityTickerEntry): string | null {
     case CommunityTickerKind.LEVEL_UP:
       return `${name} reached level ${entry.level}`;
     case CommunityTickerKind.LEFT_NOOB_ISLAND:
-      return `${name} left the Noob Island`;
+      return `${name} left Genesis for Nemesis`;
     case CommunityTickerKind.DESTROYED:
       return what ? `${name} destroyed ${article(what)} ${what}` : null;
     case CommunityTickerKind.DEFEATED_BOT_BASE:

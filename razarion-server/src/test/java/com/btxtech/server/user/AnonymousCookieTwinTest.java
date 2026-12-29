@@ -95,6 +95,24 @@ class AnonymousCookieTwinTest {
         assertEquals(kept[0], rows.values().stream().filter(row -> keptToken.equals(row.getAnonymousToken())).findFirst().orElseThrow().getUserId());
     }
 
+    /** The key the page sets before its first request holds them together, whatever session each one has. */
+    @Test
+    void requestsOfOneVisitAreOnePlayer() {
+        String visit = "0123456789abcdef0123456789abcdef";
+        String one = visit(new MockHttpSession(null, "one"), visit);
+        assertEquals(one, visit(new MockHttpSession(null, "two"), visit));
+        assertNotEquals(one, visit(new MockHttpSession(null, "three"), "another-visit-of-another-browser"));
+        assertNotEquals(visit(new MockHttpSession(null, "four"), "short"), visit(new MockHttpSession(null, "five"), "short"));
+    }
+
+    private String visit(MockHttpSession session, String key) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(session);
+        request.setCookies(new Cookie(UserService.VISIT_COOKIE, key));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, new MockHttpServletResponse()));
+        return userService.getOrCreateUserIdFromContext();
+    }
+
     @Test
     void aRightCookieIsNotSetAgain() {
         String[] userId = new String[1];

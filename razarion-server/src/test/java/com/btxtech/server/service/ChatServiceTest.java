@@ -41,7 +41,7 @@ class ChatServiceTest {
 
     @Test
     void leftNoobIslandNamesThePlayer() {
-        assertEquals("Falcon-42 just left the Noob Island and landed on the mainland!", ChatService.leftNoobIslandText("Falcon-42"));
+        assertEquals("Falcon-42 just left Genesis for Nemesis!", ChatService.leftNoobIslandText("Falcon-42"));
     }
 
     @Test

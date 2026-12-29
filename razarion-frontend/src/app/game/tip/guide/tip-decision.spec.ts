@@ -51,4 +51,16 @@ describe('tip-decision', () => {
     expect(decide(input(1)).guidance).toEqual({kind: 'prompt', itemId: 1, resource: false, text: 'Click to select'});
     expect(decide(input(1, [1])).guidance).toEqual({kind: 'button', itemTypeId: BADGER});
   });
+
+  it('the factory stands still for lack of Razarion: the harvester, not silence', () => {
+    const HARVESTER = 2;
+    const factory = {...item(1, FACTORY), idle: false, factoryBuildQueue: [BADGER], constructingTypeId: BADGER};
+    const world: DecisionInput = {
+      ...input(1), items: [factory, item(2, HARVESTER)], isHarvester: typeId => typeId === HARVESTER,
+      nearestResource: () => ({x: 10, y: 0})
+    };
+    expect(decide(world).guidance.kind).toBe('quiet');
+    expect(decide({...world, waitsForRazarion: id => id === 1}).guidance)
+      .toEqual({kind: 'prompt', itemId: 2, resource: false, text: 'Click to select'});
+  });
 });

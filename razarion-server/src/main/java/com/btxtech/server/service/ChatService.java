@@ -53,7 +53,7 @@ public class ChatService {
     static final long MIN_GAP_MS = 3_000;
     static final long WINDOW_MS = 60_000;
     static final int BURST = 6;
-    static final String REEL_TEXT = "A new crossing to the mainland is on our Instagram";
+    static final String REEL_TEXT = "A new crossing off Genesis is on our Instagram";
     /** A post or reel of any account, with or without a query; only the shortcode is kept. */
     private static final Pattern INSTAGRAM_URL = Pattern.compile("^https://(?:www\\.)?instagram\\.com/(?:[A-Za-z0-9_.]+/)?(reel|p)/([A-Za-z0-9_-]{5,40})/?(?:\\?.*)?$");
     static final long RELAY_MILLIS = 3000;
@@ -198,8 +198,9 @@ public class ChatService {
         return "https://www.instagram.com/" + matcher.group(1) + "/" + matcher.group(2) + "/";
     }
 
+    /** Quest 392 is the last of level 11: whoever crosses the water goes on to planet 2 with it. */
     static String leftNoobIslandText(String name) {
-        return name + " just left the Noob Island and landed on the mainland!";
+        return name + " just left Genesis for Nemesis!";
     }
 
     public record Entry(long id, Date timestamp, String userId, String userName, String message, String instagramUrl) {

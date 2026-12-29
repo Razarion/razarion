@@ -15,7 +15,7 @@ import {TipStallReason, TipTaskName} from '../tip-stall';
  * LOAD, SAIL and UNLOAD are the three steps off the noob island (quest 392 split in three): the
  * actor is the unit that crosses, the container is whatever can carry it.
  */
-export type TipKind = 'BUILD' | 'FABRICATE' | 'HARVEST' | 'ATTACK' | 'LOAD' | 'SAIL' | 'UNLOAD' | 'SELL' | 'CLEAR' | 'UNLOCK' | 'BOX';
+export type TipKind = 'BUILD' | 'FABRICATE' | 'HARVEST' | 'ATTACK' | 'LOAD' | 'SAIL' | 'UNLOAD' | 'SELL' | 'UNLOCK' | 'BOX';
 
 export interface TipQuestSpec {
   questId: number | null;
@@ -113,6 +113,11 @@ export interface DecisionInput {
   isHarvester: (itemTypeId: number) => boolean;
   /** Whether the base has the Razarion for one of the type - asked before the actor is selected. */
   canAfford: (itemTypeId: number) => boolean;
+  /**
+   * Whether an own factory or building site stands still because the base cannot pay for it. Optional
+   * so that a caller that never runs out of Razarion, the decision tests, needs not name it.
+   */
+  waitsForRazarion?: (itemId: number) => boolean;
   /** The enemy the attack prompt stood on last time, kept while it lives so the prompt does not jump. */
   markedTargetId: number | null;
   /**
@@ -189,8 +194,6 @@ export function decide(input: DecisionInput): Decision {
       return decideTransport(input);
     case 'SELL':
       return decideSell(input);
-    case 'CLEAR':
-      return decideClear(input);
     case 'UNLOCK':
       return {guidance: {kind: 'unlock'}, taskName: TipTaskName.SEND_UNLOCK_COMMAND, reason: TipStallReason.AWAIT_UNLOCK_CLICK};
     case 'BOX':
@@ -271,6 +274,11 @@ function decideBuild(input: DecisionInput): Decision {
   const site = ownOfTypes(input, missing).find(item => item.buildup < 1 && countsForQuest(input, item));
   if (site) {
     if (builders.some(builder => missing.some(typeId => worksOn(input, builder, ['build', 'finalize'], typeId)))) {
+      // The builder stands at the site and builds on by itself once Razarion comes in (386, playtest
+      // 2026-12-29: 1 Razarion left, "Building..." that never moved, taken for a broken quest).
+      if (input.waitsForRazarion?.(site.id)) {
+        return moneyStep(input, TipStallReason.NO_MONEY);
+      }
       return progress('building', site, null, TipStallReason.AWAIT_BUILD_FINALIZE);
     }
     if (!builders.some(builder => input.selectedIds.has(builder.id))) {
@@ -367,6 +375,9 @@ function decideFabricate(input: DecisionInput, factoryTypeId: number, unitTypeId
   // The queue comes from the tick infos: on screen or not makes no difference (FAB-07).
   if (factories.some(factory => factory.factoryBuildQueue.includes(unitTypeId)
     || worksOn(input, factory, ['fabricate'], unitTypeId))) {
+    if (factories.some(factory => input.waitsForRazarion?.(factory.id))) {
+      return moneyStep(input, TipStallReason.NO_MONEY);
+    }
     return quiet(TipTaskName.IDLE_ITEM, TipStallReason.AWAIT_IDLE);
   }
   // Not unlocked yet: the level allows none until the crystals are spent (444, the Badger of level
@@ -402,6 +413,9 @@ function decideFabricateTargets(input: DecisionInput): Decision {
   // A queue with any of them in it is the player's choice at work, whatever the tip would have asked.
   if (factories.some(factory => factory.factoryBuildQueue.some(typeId => missing.includes(typeId))
     || missing.some(typeId => worksOn(input, factory, ['fabricate'], typeId)))) {
+    if (factories.some(factory => input.waitsForRazarion?.(factory.id))) {
+      return moneyStep(input, TipStallReason.NO_MONEY);
+    }
     return quiet(TipTaskName.IDLE_ITEM, TipStallReason.AWAIT_IDLE);
   }
   const unitTypeId = missing.find(typeId => oldBuildings(input, typeId).length === 0) ?? missing[0];
@@ -744,19 +758,6 @@ const CROSSING_GAP = 0.6;
 const CROSSING_TARGET_RADIUS = 5;
 
 // --- SELL -----------------------------------------------------------------------------------------
-
-/**
- * Clearing a region of everything the player owns there - level 9 clears the noob island (2026-10-14).
- * Since 2026-11-15 the game sells it by itself (ClearRegionService); the button in the quest panel that
- * sells it all stays as the fallback and pulses for as long as there is something to sell. Nothing to
- * point at in the world, so the tip stays quiet and only tells the stall watchdog what it waits for.
- */
-function decideClear(input: DecisionInput): Decision {
-  const left = input.items.some(item => item.own && input.regionDistance({x: item.x, y: item.y}) === 0);
-  return left
-    ? quiet(TipTaskName.SEND_SELL_COMMAND, TipStallReason.AWAIT_SELL_CLICK)
-    : quiet(TipTaskName.SEND_SELL_COMMAND, TipStallReason.AWAIT_IDLE); // cleared: passes with the next tick
-}
 
 /**
  * Selling a building to move the base (393 the factory, 401 the dockyard). The building stands on

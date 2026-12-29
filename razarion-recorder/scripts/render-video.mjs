@@ -4,14 +4,14 @@
 //
 //   node scripts/render-video.mjs --minutes 1440 --speed 64 --out day.mp4
 //
-// The view is the noob part of planet 117 (south-west corner), the stretch the dashboard shows when
-// zoomed onto the island, the river band and the first regions. --box x0,y0,x1,y1 (metres) for
-// another. ffmpeg comes from razarion-social's ffmpeg-static (--ffmpeg to point elsewhere).
+// The view is the whole planet, --box x0,y0,x1,y1 (metres) for a part of it. Where the server changed
+// its planet in the stretch (state/planets.json), the video changes map and units with it. ffmpeg comes from razarion-social's ffmpeg-static (--ffmpeg to point elsewhere).
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { planetPeriods, readPlanets } from '../lib/planets.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
@@ -24,13 +24,27 @@ const MINUTES = Number(args.minutes || 1440);
 const SPEED = Number(args.speed || 64);
 const FPS = Number(args.fps || 30);
 const OUT = path.resolve(args.out || `replay-${MINUTES}min-${SPEED}x.mp4`);
-const [BX0, BY0, BX1, BY1] = (args.box || '0,0,3100,2330').split(',').map(Number);
-const W = 1920, H = 1080, PANEL = 480;
+const BOX = args.box ? args.box.split(',').map(Number) : null;
+const W = 1920, H = 1080;
+const to = Date.now(), from = to - MINUTES * 60000;
+const parts = planetPeriods(readPlanets(path.join(here, '../state/planets.json')), from, to);
+if (!parts.length) throw new Error('state/planets.json knows no planet yet');
+// The planet fills the height, the panel takes the rest of the width
+const [viewW, viewH] = BOX ? [BOX[2] - BOX[0], BOX[3] - BOX[1]] : [parts.at(-1).planet.width, parts.at(-1).planet.height];
+const PANEL = W - Math.min(W - 480, Math.round(H * viewW / viewH));
 const FFMPEG = args.ffmpeg || path.resolve(here, '../../razarion-social/pipeline/node_modules/ffmpeg-static/ffmpeg.exe');
 if (!existsSync(FFMPEG)) throw new Error(`ffmpeg not found: ${FFMPEG}`);
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1, colorScheme: 'dark' });
+// The maps come from here, one per part; the page's own is not needed
+const { server } = await (await fetch(`${URL_BASE}/api/status`)).json();
+async function mapOf(planetId) {
+  const res = await fetch(`${server}/rest/image/minimap/${planetId}`);
+  if (!res.ok) throw new Error(`map of planet ${planetId}: HTTP ${res.status}`);
+  return `data:${res.headers.get('content-type')};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+}
+await page.route('**/api/minimap*', (route) => route.abort());
 await page.goto(`${URL_BASE}/player`);
 await page.addStyleTag({ content: `
   header, footer, aside, #status, #tip { display: none !important; }
@@ -38,24 +52,41 @@ await page.addStyleTag({ content: `
   #mapWrap { position: fixed !important; left: 0; top: 0; width: ${W - PANEL}px; height: ${H}px; }
   #map { width: 100%; height: 100%; display: block; }
   #vp { position: fixed; left: ${W - PANEL}px; top: 0; width: ${PANEL}px; height: ${H}px; box-sizing: border-box;
-        padding: 56px 40px; background: #161615; color: #e9e9e4; font: 22px/1.45 system-ui, sans-serif; border-left: 1px solid #33332f; }
-  #vp h1 { font-size: 38px; margin: 0 0 6px; } #vp .sub { color: #9a9a93; margin-bottom: 48px; }
-  #vp .day { font-size: 28px; color: #9a9a93; } #vp .time { font-size: 76px; font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 40px; }
+        padding: 64px 56px; background: #161615; color: #e9e9e4; font: 30px/1.45 system-ui, sans-serif; border-left: 1px solid #33332f; }
+  #vp h1 { font-size: 60px; margin: 0 0 6px; } #vp .sub { color: #9a9a93; margin-bottom: 48px; } #vp .planet { font-size: 44px; margin-bottom: 28px; min-height: 1.45em; }
+  #vp .day { font-size: 36px; color: #9a9a93; } #vp .time { font-size: 120px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 40px; }
   #vp .bar { height: 8px; background: #33332f; border-radius: 4px; margin-bottom: 48px; } #vp .bar i { display: block; height: 100%; background: #8fb5ea; border-radius: 4px; }
-  #vp .row { display: flex; align-items: center; gap: 14px; margin: 8px 0; } #vp .sw { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.6); }
-  #vp .foot { position: absolute; bottom: 48px; left: 40px; right: 40px; color: #9a9a93; font-size: 20px; }
+  #vp .row { display: flex; align-items: center; gap: 16px; margin: 12px 0; } #vp .sw { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(0,0,0,.6); }
+  #vp .foot { position: absolute; bottom: 56px; left: 56px; right: 56px; color: #9a9a93; font-size: 28px; }
 ` });
 
-const meta = await page.evaluate(async ([minutes, box, speed]) => {
-  await load(`minutes=${minutes}`);
-  setPlaying(false);
-  await new Promise((resolve) => { const wait = () => (image ? resolve() : setTimeout(wait, 100)); wait(); });
-  resize();
-  const [x0, y0, x1, y1] = box;
-  view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale: Math.min(canvas.width / (x1 - x0), canvas.height / (y1 - y0)) };
+// All parts before the first frame: the tape drops its oldest while the video is made.
+const loaded = [];
+for (const part of parts) {
+  loaded.push(await page.evaluate(async ([part, box, map]) => {
+    await load(`from=${part.from}&to=${part.to}`);
+    setPlaying(false);
+    if (track?.to !== part.to) throw new Error(`no track for planet ${part.planet.id}: ${$('status').textContent}`);
+    const image = new Image();
+    image.src = map;
+    await image.decode();
+    track.planet = part.planet;
+    const [x0, y0, x1, y1] = box ?? [0, 0, part.planet.width, part.planet.height];
+    resize();
+    (window.__parts ??= []).push({
+      track, image, baseColor, name: part.planet.name ?? '',
+      view: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale: Math.min(canvas.width / (x1 - x0), canvas.height / (y1 - y0)) },
+    });
+    return { from: track.from, to: track.to, items: track.items.length };
+  }, [part, BOX, await mapOf(part.planet.id)]));
+}
+const meta = { from: loaded[0].from, to: loaded.at(-1).to, items: loaded.reduce((n, part) => n + part.items, 0) };
+
+await page.evaluate((speed) => {
   const panel = document.createElement('div');
   panel.id = 'vp';
   panel.innerHTML = `<h1>Razarion</h1><div class="sub">The live server, ${speed}× faster</div>
+    <div class="planet" id="vpPlanet"></div>
     <div class="day" id="vpDay"></div><div class="time" id="vpTime"></div><div class="bar"><i id="vpBar"></i></div>
     <div class="row"><span class="sw" style="background:${BOT_COLOR}"></span>Bots</div>
     <div class="row"><span class="sw" style="background:${HUMAN_COLORS[0]}"></span><span class="sw" style="background:${HUMAN_COLORS[1]}"></span><span class="sw" style="background:${HUMAN_COLORS[2]}"></span>Players</div>
@@ -64,8 +95,7 @@ const meta = await page.evaluate(async ([minutes, box, speed]) => {
   document.body.appendChild(panel);
   window.__fmtDay = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' });
   window.__fmtTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich', hour12: false });
-  return { from: track.from, to: track.to, items: track.items.length };
-}, [MINUTES, [BX0, BY0, BX1, BY1], SPEED]);
+}, SPEED);
 
 const step = SPEED * 1000 / FPS;
 const frames = Math.floor((meta.to - meta.from) / step) + 1;
@@ -80,8 +110,12 @@ const started = Date.now();
 for (let i = 0; i < frames; i++) {
   const t = Math.min(meta.to, meta.from + i * step);
   await page.evaluate(([t, from, to]) => {
+    // The planet of that time; in the gap of a change the old one stands still
+    const part = __parts.findLast((p) => p.track.from <= t) ?? __parts[0];
+    ({ track, image, baseColor, view } = part);
     seek(t);
     draw();
+    document.getElementById('vpPlanet').textContent = part.name && `Planet ${part.name.replace(/^Planet /, '')}`;
     const d = new Date(t);
     document.getElementById('vpDay').textContent = __fmtDay.format(d);
     document.getElementById('vpTime').textContent = __fmtTime.format(d);

@@ -113,3 +113,32 @@ function sameMarker(one: QuestMarker | null, other: QuestMarker | null): boolean
     }
   }
 }
+
+/** Two edges that run back and forth this close to each other (m) are a link, not an outline. */
+const LINK_WIDTH = 1;
+/** Shorter edges are never taken for a link. */
+const LINK_LENGTH = 5;
+
+/**
+ * The separate areas of a region. A quest holds one polygon only, so a region of several areas - the six
+ * islands the transporter may go to - has them strung together by links a hair wide. For the map they are
+ * cut apart again: a link drawn as an outline is a line across the sea, and its nearest point is no target.
+ */
+export function regionPieces(corners: MarkerPoint[]): MarkerPoint[][] {
+  const near = (a: MarkerPoint, b: MarkerPoint, distance: number) => Math.hypot(a.x - b.x, a.y - b.y) < distance;
+  const n = corners.length;
+  for (let i = 0; i < n; i++) {
+    const a = corners[i], b = corners[(i + 1) % n];
+    if (near(a, b, LINK_LENGTH)) {
+      continue;
+    }
+    for (let j = i + 2; j < n; j++) {
+      if (near(b, corners[j], LINK_WIDTH) && near(a, corners[(j + 1) % n], LINK_WIDTH)) {
+        return [corners.slice(i + 1, j + 1), [...corners.slice(j + 1), ...corners.slice(0, i + 1)]]
+          .filter(piece => piece.length >= 3)
+          .flatMap(piece => regionPieces(piece));
+      }
+    }
+  }
+  return [corners];
+}

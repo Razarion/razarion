@@ -14,16 +14,18 @@ export interface GroundPath {
  */
 export class GroundPaths {
   private static readonly URL = "renderer/paths/planet-117.json";
+  /** The planets with the noob island the network was made for: 119 is the cut of 117's corner. */
+  private static readonly PLANETS = [117, 119];
   private static paths: GroundPath[] = [];
   private static loading: Promise<void> | null = null;
   private static enabled = true;
 
   /**
    * Off on a planet the network was not made for: it is drawn by coordinates, and on the PvP planet the
-   * noob island it runs over is the landing coast.
+   * noob island it runs over is the landing coast. Without an id (the mock server) they are drawn.
    */
-  static setEnabled(enabled: boolean): void {
-    GroundPaths.enabled = enabled;
+  static setPlanet(id: number | undefined, pvp: boolean): void {
+    GroundPaths.enabled = !pvp && (id === undefined || GroundPaths.PLANETS.includes(id));
   }
 
   /** Fetched once; resolves on failure too, a tile must never wait for ever on decoration. */

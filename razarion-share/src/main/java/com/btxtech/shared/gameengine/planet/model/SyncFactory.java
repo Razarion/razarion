@@ -165,6 +165,14 @@ public class SyncFactory extends SyncBaseAbility {
         }
     }
 
+    /**
+     * While the slave does not build it does not pay either, but it goes on counting the harvest: the
+     * player saw 27 Razarion where the server had 3 (2026-12-29). So the count goes along.
+     */
+    private void sendResources() {
+        gameLogicService.onResourcesBalanceChanged(getSyncBaseItem().getBase(), (int) getSyncBaseItem().getBase().getResources());
+    }
+
     public boolean tick() {
         // Warmup phase: wait for intro animation before advancing progress.
         // On master, warmupTicksRemaining counts down each tick. On slave, this branch never fires
@@ -211,12 +219,14 @@ public class SyncFactory extends SyncBaseAbility {
                     waitingForRazarion = true;
                     sendThrottleCounter = 0;
                     syncService.notifySendSyncBaseItem(getSyncBaseItem());
+                    sendResources();
                 }
                 gameLogicService.onFactoryNoRazarion();
                 return true;
             }
             buildup += buildFactor;
             boolean resumed = false;
+            boolean slavePaysNothing = master && waitingForRazarion;
             if (master && waitingForRazarion && getSyncBaseItem().getBase().getResources() >= stepPrice * RESUME_TICKS) {
                 waitingForRazarion = false;
                 resumed = true;
@@ -226,6 +236,9 @@ public class SyncFactory extends SyncBaseAbility {
             // Force a send the moment buildup completes so the slave holds the finished state in
             // lock-step with the master (which decides when the produced unit actually spawns).
             throttledNotify(buildup >= 1.0 || resumed);
+            if (slavePaysNothing && sendThrottleCounter == 0) {
+                sendResources();
+            }
         }
         if (buildup >= 1.0) {
             // Built - create the unit inside the factory, it drives out by itself.

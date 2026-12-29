@@ -48,7 +48,7 @@ server.tool(
 server.tool(
   'list_players',
   'Every human player the recorder has seen: status (active / idle / gone), level, current quest and how long it is open, ' +
-    'quests passed, units lost to bots or players, whether they left the noob island. watchedFromStart=false means the ' +
+    'quests passed, units lost to bots or players, whether they did the crossing off Genesis (quest 392, the end of L11; leftNoobIsland). watchedFromStart=false means the ' +
     'player was already playing when the recorder started, so their early steps are missing.',
   { status: z.enum(['active', 'idle', 'gone', 'all']).optional().describe('Filter by status; default all') },
   async ({ status }) => {
@@ -107,7 +107,7 @@ server.tool(
   'chat_log',
   'The planet chat, newest first: what players wrote, with their level and open quest at that moment, and what the ' +
     'chat assistant (Razarion AI) made of it - answered (kind technical/howto and the answer), not-a-question, error, ' +
-    'stale, before-start; news = the server announcing a player who left the noob island. The place to read what players ask and complain about.',
+    'stale, before-start; news = the server announcing a player who left Genesis for Nemesis. The place to read what players ask and complain about.',
   { limit: z.number().optional().describe('Default 100, at most 300') },
   async ({ limit }) => {
     const messages = await get('/api/chat?limit=' + (limit ?? 100));

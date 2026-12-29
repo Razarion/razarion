@@ -413,8 +413,7 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
 
   /**
    * The whole of what is open on the map in one view, and back with the second press: the planet
-   * once the radar opened it, before that Noob Island - the planet would be clouds with a corner
-   * of island. Moves the map, not the camera.
+   * once the radar opened it, before that the part without clouds (MiniFog.openArea). Moves the map, not the camera.
    */
   public toggleOverview(): void {
     if (!this.started) {
@@ -435,8 +434,9 @@ export class RadarComponent implements ViewFieldListener, OnInit, OnChanges, OnD
       this.changeZoom();
       return;
     }
-    const xs = MiniFog.NOOB_AREA.map(p => p.x);
-    const ys = MiniFog.NOOB_AREA.map(p => p.y);
+    const area = this.miniFog.openArea();
+    const xs = area.map(p => p.x);
+    const ys = area.map(p => p.y);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     // A little room around it, so the soft edge of the clouds is in the picture too.
     this.zoom = RadarComponent.clampZoom(Math.min(

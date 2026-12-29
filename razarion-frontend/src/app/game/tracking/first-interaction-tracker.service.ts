@@ -177,12 +177,6 @@ export type InteractionKind =
   /** After following a harvester out of the factory, the camera flew back to the selection - the
    *  factory the next quest's button is on, `kind=autoHarvest` (2026-11-19). Not a player action. */
   | 'ORDER_FOLLOW_RETURN'
-  /** The "sell everything there" button of a region-clearing quest - the phone's quest line or the quest panel, `count=<items> from=strip|panel` (2026-10-14; until 2026-11-15 also `from=card`). */
-  | 'CLEAR_REGION_SOLD'
-  /** The card offering that sale was closed without selling (until 2026-11-15, when the card gave way to the automatic sale). */
-  | 'CLEAR_REGION_CARD_CLOSED'
-  /** The game sold what was left in the region by itself, `count=<items>` (2026-11-15, ClearRegionService). Not a player action. */
-  | 'CLEAR_REGION_AUTO_SOLD'
   /** The image-based lighting (.env) did not load, `attempt=<n> error=<message>|timeout=30s|throw=<e>`; it is retried up to 5 times. Without it metal units are drawn black (2026-11-17). Not a player action. */
   | 'ENV_FAILED'
   /** A retry of the .env brought the lighting back, `attempt=<n> ms=<duration of that attempt>` (2026-11-17). */
@@ -361,7 +355,7 @@ export class FirstInteractionTrackerService {
     'POINTER_DOWN', 'POINTER_DOWN_PAGE', 'CAMERA_PAN_TOUCH', 'CAMERA_PINCH', 'CAMERA_KEYBOARD',
     'CAMERA_WHEEL', 'MINIMAP_JUMP', 'MINIMAP_PAN', 'MINIMAP_ZOOM', 'MINIMAP_EXPAND', 'MINIMAP_NAV', 'ARROW_JUMP', 'QUEST_JUMP', 'SELECT_ALL', 'SELECT', 'COMMAND', 'SELECT_GROUP', 'COMMAND_GROUP', 'SELECTION_BOX_ARMED',
     'PLACER_CONFIRMED', 'PLACER_REJECTED', 'TECH_TREE_OPENED', 'ORDER', 'BUILD_BUTTON',
-    'BUILD_PLACER_REJECTED', 'BUILD_PLACER_CONFIRMED', 'CLEAR_REGION_SOLD', 'CLEAR_REGION_CARD_CLOSED', 'PROMPT_TAP', 'UNLOAD_HELD']);
+    'BUILD_PLACER_REJECTED', 'BUILD_PLACER_CONFIRMED', 'PROMPT_TAP', 'UNLOAD_HELD']);
 
   /** When the player last did anything at all, or 0 if they never have. */
   public get lastPlayerAction(): number {

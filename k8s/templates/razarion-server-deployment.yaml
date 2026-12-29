@@ -130,7 +130,7 @@ spec:
             - name: RAZARION_PLANET_SERVER_GAME_ENGINE_CONFIG_ID
               value: "__CONFIG_ID__"
             - name: RAZARION_PLANET_PATHS
-              value: "119:,117:/planet2"
+              value: "120:,117:/planet2"
             - name: SPRING_DATASOURCE_URL
               value: jdbc:mariadb://mariadb-service:3306/razarion
             - name: SPRING_DATASOURCE_USERNAME

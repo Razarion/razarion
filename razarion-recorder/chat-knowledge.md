@@ -4,14 +4,19 @@ Only what stands here (and the player context the recorder adds) may be said in 
 answer is not here, say so honestly and briefly; do not guess.
 
 ## The game
-- Razarion is a free multiplayer real-time strategy game in the browser. One persistent planet is
-  shared by all players. No download, no account needed to play.
+- Razarion is a free multiplayer real-time strategy game in the browser. Its planets are
+  persistent and shared by all players. No download, no account needed to play.
 - The game is open source and the source is on GitHub.
 - The game is non-commercial.
 - Razarion is not pay to win: nothing can be bought in the game, and that is not planned either.
 - All units are robots and machines.
-- New players start on the Noob Island (phase 1, levels 1-9). Bots there are mostly passive.
-  At level 8 a Transporter carries a Builder across the water to phase 2 (the frontier, level 10 on).
+- There are two planets. New players start on Genesis (levels 1-11): one big round island with small
+  islands off its coast. It is PvE: players cannot attack each other there, the enemies are the bots.
+- At level 10 the Dockyard comes, at level 11 the Hydra and the Transporter. The last task on Genesis
+  is to load the Builder onto a Transporter, sail to a small island and unload the Builder there.
+- From level 12 on players fly to the second planet, Nemesis. It is PvP: the other players are
+  enemies there and can destroy a base. The base on Genesis does not come along, on Nemesis a new
+  one is built.
 
 ## How to play
 - The quest panel shows what to do next. An arrow / tip on the screen points at what to click.

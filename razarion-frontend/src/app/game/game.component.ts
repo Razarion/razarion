@@ -232,9 +232,7 @@ export class GameComponent implements OnInit {
     this.gwtAngularService.gwtAngularFacade.babylonRenderServiceAccess = this.babylonRenderServiceAccessImpl;
     this.gwtAngularService.gwtAngularFacade.mainCockpit = this.mainCockpitComponent;
     this.gwtAngularService.gwtAngularFacade.questCockpit = this.questCockpitContainer;
-    // The island sale of level 9 waits for the level-up splash, so its notice is not hidden under it.
-    this.questCockpitContainer.clearRegion.setBlocked(() => !!this.modelDialogPresenter.title || this.modelDialogPresenter.showNext);
-    // So does the offer to save one's progress that comes with level 11.
+    // The offer to save one's progress that comes with level 11 waits for the level-up splash.
     this.injector.get(ProgressSaveService).setBlocked(() => !!this.modelDialogPresenter.title || this.modelDialogPresenter.showNext);
     this.gwtAngularService.gwtAngularFacade.chatCockpit = this.chatCockpitComponent;
     this.gwtAngularService.gwtAngularFacade.serverRestartPresenter = this.serverRestartComponent;

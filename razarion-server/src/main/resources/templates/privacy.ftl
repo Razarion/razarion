@@ -118,6 +118,8 @@
     <p>One more cookie, <code>raz_anon</code>: a random token that brings you back to your own game
         when you return without an account. It lasts 30 days from your last visit, or 400 days once
         you have saved your progress, and holds nothing but that token.</p>
+    <p>A third, <code>raz_visit</code>, is a random key for one start of the game. It keeps the first
+        requests of the page together as one player and is gone after ten minutes.</p>
     <p>Two values are kept in your browser's local storage, which &mdash; unlike the session
         cookie &mdash; survives closing the browser:</p>
     <ul>

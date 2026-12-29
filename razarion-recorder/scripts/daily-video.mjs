@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { planetPeriods, readPlanets } from '../lib/planets.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const recorder = path.resolve(here, '..');
@@ -84,13 +85,18 @@ try {
   const mp4 = path.join(videoDir, `razarion-24h-${today}.mp4`);
   const png = path.join(videoDir, `razarion-24h-${today}.png`);
 
+  // A day with two planets in it says so, or the map changes for no reason
+  const periods = planetPeriods(readPlanets(path.join(recorder, 'state/planets.json')), from, now);
+  const note = periods.slice(1).map(({ from: t, planet }) =>
+    `At ${zurich({ hour: '2-digit', minute: '2-digit', hour12: false }).format(t)} on ${zurich({ day: 'numeric', month: 'long' }).format(t)} a new planet took over${planet.name ? `: ${planet.name}` : ''}. The map changes there.`).join(' ');
+
   log(`render: ${title}`);
   const started = Date.now();
   await run(process.execPath, [path.join(here, 'render-video.mjs'), '--minutes', String(MINUTES), '--speed', String(SPEED), '--out', mp4], recorder);
   log(`rendered in ${Math.round((Date.now() - started) / 60000)} min`);
 
-  // Thumbnail from the middle of the video.
-  const mid = Math.round(MINUTES * 60 / SPEED / 2);
+  // Thumbnail from three quarters in: late in the morning, and after a planet change mostly the new planet.
+  const mid = Math.round(MINUTES * 60 / SPEED * 0.75);
   await run(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(mid), '-i', mp4, '-frames:v', '1', '-vf', 'scale=1280:720', png], recorder);
 
   if (dry) {
@@ -98,7 +104,7 @@ try {
     process.exit(0);
   }
 
-  const out = await run(process.execPath, [path.join(here, 'upload-youtube.mjs'), mp4, png, title], social);
+  const out = await run(process.execPath, [path.join(here, 'upload-youtube.mjs'), mp4, png, title, note], social);
   const url = out.match(/https:\/\/www\.youtube\.com\/watch\?v=[\w-]+/g)?.pop();
   if (!url || !/public: HTTP 200/.test(out)) throw new Error(`upload unclear: ${out.slice(-600)}`);
 

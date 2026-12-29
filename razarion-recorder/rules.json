@@ -12,7 +12,7 @@
     {
       "id": "left-noob-island",
       "enabled": true,
-      "title": "Leaves the noob island",
+      "title": "Crosses the water off Genesis",
       "when": { "type": "QUEST_PASSED", "questId": 392 },
       "before": 40,
       "after": 8,
@@ -20,9 +20,9 @@
       "cooldownMinutes": 60,
       "oncePerBase": true,
       "camera": { "follow": ["Transporter", "Builder"] },
-      "text": "A new player just left the noob island: the builder loaded onto a transporter, the channel crossed, the builder set down on the mainland. Open-source RTS in a browser tab, no download and no account.",
-      "shows": "a real player's transporter crossing the channel from the noob island and the builder landing on the mainland",
-      "event": "a player left the noob island - their first crossing to the mainland"
+      "text": "A new player just did the last task on the first planet, Genesis: the builder loaded onto a transporter, the water crossed, the builder set down on a small island off the coast. Next stop is Nemesis, the PvP planet. Open-source RTS in a browser tab, no download and no account.",
+      "shows": "a real player's transporter crossing the water from the main island of the planet Genesis and the builder landing on a small island off its coast",
+      "event": "a player's first crossing over the water - the last task on Genesis before the planet Nemesis"
     },
     {
       "id": "bot-base-destroyed",

@@ -375,6 +375,7 @@ export class TipGuide implements ViewFieldListener {
           return true;
         }
       },
+      waitsForRazarion: itemId => renderService.isWaitingForRazarion(itemId),
       isHarvester: itemTypeId => {
         try {
           return !!facade.itemTypeService.getBaseItemTypeAngular(itemTypeId).getHarvesterType();

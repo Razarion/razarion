@@ -23,7 +23,7 @@ const LINK = 'https://www.razarion.com';
 // The lines lib/finish.mjs burns in when the writer gives no hook: per rule of the recorder's
 // rules.json, else the rule's title. Nothing in them names the player.
 const LINES = {
-  'left-noob-island': { hook: 'A new player tries to leave the noob island', payoff: 'Made it to the mainland' },
+  'left-noob-island': { hook: 'A new player tries to cross the water', payoff: 'Made it to the other island' },
   'bot-base-destroyed': { hook: 'A player goes after a bot base', payoff: 'Bot base destroyed' },
 };
 

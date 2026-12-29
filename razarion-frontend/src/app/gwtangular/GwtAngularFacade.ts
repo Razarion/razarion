@@ -520,9 +520,6 @@ export enum Tip {
   UNLOAD = 'UNLOAD',
   /** Selling a building to move the base (level 9); the actor is the building. */
   SELL = 'SELL',
-  /** Clearing a region of everything own there (REGION_CLEARED, level 9); the quest panel's button
-   *  is the hint, the actor is not used. */
-  CLEAR = 'CLEAR',
 }
 
 export interface TipConfig {
@@ -583,6 +580,9 @@ export interface BabylonRenderServiceAccess {
   createBabylonBaseItem(id: number, baseItemType: BaseItemType, baseId: number, diplomacy: Diplomacy, userName: string): BabylonBaseItem;
 
   createBabylonResourceItem(id: number, resourceItemType: ResourceItemType): BabylonResourceItem;
+
+  /** A resource is deleted, on or off the screen. Also called for every resource on a reconnect. */
+  onResourceDepleted(x: number, y: number, radius: number): void;
 
   startSpawn(particleSystemId: number | null, spawnAudioId: number | null, x: number, y: number, z: number): void;
 
@@ -798,7 +798,7 @@ export interface MainCockpit {
 
   displayEnergy(consuming: number, generating: number): void;
 
-  /** The own factories that stand still for lack of Razarion, ids comma separated. See MainCockpit.displayFactoryWaitingForRazarion (Java). */
+  /** The own factories and building sites that stand still for lack of Razarion, ids comma separated. See MainCockpit.displayFactoryWaitingForRazarion (Java). */
   displayFactoryWaitingForRazarion(factoryIds: string): void;
 
   /** The own radars while the base lacks power for them, ids comma separated. See MainCockpit.displayRadarsWithoutPower (Java). */

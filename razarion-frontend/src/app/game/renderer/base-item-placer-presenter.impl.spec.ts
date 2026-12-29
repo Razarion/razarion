@@ -104,6 +104,8 @@ describe('BaseItemPlacerPresenterImpl touch handling', () => {
       },
       showGroundCommandMarker: () => {
       },
+      preloadSpawnAudio: () => {
+      },
       startDeployBeam: () => {
       },
       flyViewFieldCenter: (x: number, y: number) => {

@@ -211,13 +211,20 @@ jerked back over and over (PROD 2026-12-28).
   it once the base has the price of 2 s of building (`RESUME_TICKS`), and syncs again.
 - **The worker does not build while the server waits**, and `progressOfLateInfo` takes the larger
   of the server's and its own progress then - the factory never goes back.
+- **The count goes along.** The worker pays nothing while it holds, so the server sends the base's
+  Razarion with each of these syncs (`RESOURCE_BALANCE_CHANGED`).
 - **The player sees it.** The worker sends the ids of the own waiting factories to the UI
   (`FACTORY_WAITING_FOR_RAZARION`, comma separated, only on a change); the cockpit marks the Razarion
-  field red with "factory waits" (an hourglass on a phone), and a small icon stands over each such
+  field red with "not enough - harvest" (an hourglass on a phone), and a small icon stands over each such
   factory (`BabylonBaseItemImpl.setStatusIcon`, re-linked when the real model replaces the
   placeholder). An own radar without power gets the same kind of icon (`displayRadarsWithoutPower`).
 
-Tests: `FactoryProgressSlaveTest` (`workerThinksItHasRazarion` fails without the change).
+A **builder** follows the same rules (`SyncBuilder.waitingForRazarion`, `builderWaitingForRazarion`): the
+worker holds the site while the server waits, the server sends the site's progress. The worker reports
+the site's id together with the waiting factories, so the site gets the icon and the cockpit the
+warning, and the quest tip sends a harvester out (`DecisionInput.waitsForRazarion`).
+
+Tests: `BuilderWaitsSlaveTest`, `FactoryProgressSlaveTest` (`workerThinksItHasRazarion` fails without the change).
 
 ### Picking a box at an obstacle
 

@@ -498,6 +498,12 @@ public abstract class GameEngineWorker implements PlanetTickListener, QuestListe
                             && playerBase.equals(syncBaseItem.getBase())) {
                         waitingFactoryIds.add(syncBaseItem.getId());
                     }
+                    // The site, not the builder: that is what the player waits for and looks at
+                    if (playerBase != null && syncBaseItem.getSyncBuilder() != null && syncBaseItem.getSyncBuilder().isWaitingForRazarion()
+                            && playerBase.equals(syncBaseItem.getBase())
+                            && !waitingFactoryIds.contains(syncBaseItem.getSyncBuilder().getCurrentBuildup().getId())) {
+                        waitingFactoryIds.add(syncBaseItem.getSyncBuilder().getCurrentBuildup().getId());
+                    }
                     NativeSyncBaseItemTickInfo tickInfo = syncBaseItem.createNativeSyncBaseItemTickInfo(terrainAnalyzer);
                     tmp.add(fixGwtStructureCloneArrayProblem(tickInfo));
                 }

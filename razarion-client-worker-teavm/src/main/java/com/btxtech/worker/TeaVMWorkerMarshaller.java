@@ -1312,6 +1312,7 @@ public final class TeaVMWorkerMarshaller {
         info.setToBeBuiltTypeId(obj.getNullableInt("toBeBuiltTypeId"));
         info.setCurrentBuildup(obj.getNullableInt("currentBuildup"));
         info.setBuilderBuilding(obj.getNullableBoolean("builderBuilding"));
+        info.setBuilderWaitingForRazarion(obj.getNullableBoolean("builderWaitingForRazarion"));
         info.setFactoryBuildupProgress(obj.getNullableDouble("factoryBuildupProgress"));
         info.setFactoryWaitingForRazarion(obj.getNullableBoolean("factoryWaitingForRazarion"));
         info.setTarget(obj.getNullableInt("target"));

@@ -1,6 +1,6 @@
 // Upload a rendered time-lapse to YouTube (private first, as razarion-social does), then set it public.
 // Run with cwd = razarion/razarion-social (its .env / .tokens.json):
-//   node ../razarion-recorder/scripts/upload-youtube.mjs <video.mp4> <thumbnail.png> "<title>"
+//   node ../razarion-recorder/scripts/upload-youtube.mjs <video.mp4> <thumbnail.png> "<title>" ["<note>"]
 //   node ../razarion-recorder/scripts/upload-youtube.mjs --existing <videoId> <thumbnail.png>
 // The second form finishes a video that is up already: thumbnail, then public.
 //
@@ -17,12 +17,12 @@ const { postToYouTube } = await import(pathToFileURL(path.join(social, 'src/plat
 const { googleAccessToken } = await import(pathToFileURL(path.join(social, 'src/auth/google.mjs')));
 
 const existing = process.argv[2] === '--existing';
-const [video, thumbnail, title] = existing ? [null, process.argv[4], null] : process.argv.slice(2);
+const [video, thumbnail, title, note] = existing ? [null, process.argv[4]] : process.argv.slice(2);
 const description = `A whole day on the Razarion live server, 64 times faster.
 
-Every dot is a unit, every square a building: bots in red, real players in colour, yellow lines are shots. You are looking at the beginner area - the island where every new player starts, the river band and the first regions on the mainland.
+Every dot is a unit, every square a building: bots in red, real players in colour, yellow lines are shots. You are looking at Genesis, the planet where every new player starts: one big island with small ones off its coast. There the players fight the bots together. At level 12 they fly on to Nemesis, the planet where they fight each other.${note ? `\n\n${note}` : ''}
 
-Razarion is a free, open-source real-time strategy MMO that runs in the browser. One planet for everyone, and it never stops.
+Razarion is a free, open-source real-time strategy MMO that runs in the browser. Everyone plays on the same live planets, and they never stop.
 Play: https://www.razarion.com`;
 
 let id;

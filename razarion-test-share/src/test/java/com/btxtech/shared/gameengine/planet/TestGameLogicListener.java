@@ -26,6 +26,7 @@ public class TestGameLogicListener implements GameLogicListener {
     private final MapList<String, QuestProgressInfo> questProgresses = new MapList<>();
     private final TestWebSocket testWebSocket = new TestWebSocket();
     private RuntimeException throwOnSpawnSyncItemStart;
+    private Integer resourcesBalance;
     /** Where a SLAVE engine sends its player's commands - the game connection of the browser. Null: dropped, as before. */
     private java.util.function.Consumer<com.btxtech.shared.gameengine.datatypes.command.BaseCommand> slaveCommandSink;
 
@@ -38,6 +39,18 @@ public class TestGameLogicListener implements GameLogicListener {
         if (slaveCommandSink != null) {
             slaveCommandSink.accept(baseCommand);
         }
+    }
+
+    @Override
+    public void onResourcesBalanceChanged(PlayerBase playerBase, int resources) {
+        resourcesBalance = resources;
+    }
+
+    /** The Razarion count last sent to the player's browser, null if none was since the last call. */
+    public Integer takeResourcesBalance() {
+        Integer taken = resourcesBalance;
+        resourcesBalance = null;
+        return taken;
     }
 
     /** The next spawn announcement throws this, as the server's send to the clients once did. */

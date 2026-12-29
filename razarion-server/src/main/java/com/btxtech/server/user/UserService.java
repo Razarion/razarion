@@ -77,6 +77,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static com.btxtech.server.service.PersistenceUtil.extractId;
@@ -102,6 +103,14 @@ public class UserService implements UserDetailsService {
      * player after 30 idle minutes, a closed browser or a server restart.
      */
     public static final String ANONYMOUS_COOKIE = "raz_anon";
+    /**
+     * A random key the game page gives its browser before its first request (index.html). The http session
+     * cannot hold the first requests together: several go out without one, each answer opens another, and a
+     * late one replaces the session the browser had. Requests with the same key are one new visitor.
+     */
+    public static final String VISIT_COOKIE = "raz_visit";
+    private static final int VISIT_KEY_MIN_LENGTH = 16;
+    private static final int VISIT_KEY_MAX_LENGTH = 64;
     private static final Duration ANONYMOUS_COOKIE_MAX_AGE = Duration.ofDays(30);
     /**
      * For a player who saved his progress the cookie is the account, so it lives as long as a
@@ -133,6 +142,10 @@ public class UserService implements UserDetailsService {
      * Striped rather than one lock per session so nothing grows with the number of sessions.
      */
     private final Object[] anonymousCreationLocks = createLocks(64);
+    /** The same per {@link #VISIT_COOKIE}, always taken inside the lock of the session. */
+    private final Object[] visitCreationLocks = createLocks(64);
+    /** {@link #VISIT_COOKIE} -&gt; the player created for it, as long as he is in recentlyCreatedAnonymousUsers. */
+    private final Map<String, String> anonymousByVisit = new ConcurrentHashMap<>();
     /**
      * Anonymous players this server created within the last minute, trusted before their row is
      * visible: the transaction that inserts it commits after the lock is released.
@@ -385,7 +398,13 @@ public class UserService implements UserDetailsService {
         return userRepository.findByUserId(userId).isPresent() ? userId : null;
     }
 
-    @Transactional
+    /**
+     * Not transactional, and neither are {@link #getUserContextFromContext()} and
+     * {@link #getOrCreateUserId(Authentication, String, String)}: a new player is committed in a transaction of
+     * its own, and inside a surrounding one that took a second database connection while the request held its
+     * first. Five new visitors at once held all ten connections and waited for more - HTTP 500 for everybody
+     * for a minute (PROD 2026-12-29). Now the transactions follow each other on one connection.
+     */
     public String getOrCreateUserIdFromContext() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         authentication = removeAnonymousAuthentication(authentication);
@@ -424,12 +443,22 @@ public class UserService implements UserDetailsService {
     }
 
     public static String readAnonymousCookie(HttpServletRequest request) {
+        return readCookie(request, ANONYMOUS_COOKIE);
+    }
+
+    private static String readVisitKey() {
+        ServletRequestAttributes attr = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        String key = attr != null ? readCookie(attr.getRequest(), VISIT_COOKIE) : null;
+        return key != null && key.length() >= VISIT_KEY_MIN_LENGTH && key.length() <= VISIT_KEY_MAX_LENGTH ? key : null;
+    }
+
+    private static String readCookie(HttpServletRequest request, String name) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
             return null;
         }
         for (Cookie cookie : cookies) {
-            if (ANONYMOUS_COOKIE.equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
+            if (name.equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
                 return cookie.getValue();
             }
         }
@@ -456,6 +485,14 @@ public class UserService implements UserDetailsService {
         } catch (IllegalStateException e) {
             // Invalidated already.
         }
+    }
+
+    /** Joins the caller's transaction or runs in one of its own. Without a transaction manager (unit tests) plain. */
+    private <T> T inTransaction(Supplier<T> work) {
+        if (transactionManager == null) {
+            return work.get();
+        }
+        return new TransactionTemplate(transactionManager).execute(status -> work.get());
     }
 
     private UserEntity findUserInOwnTransaction(String userId) {
@@ -542,7 +579,6 @@ public class UserService implements UserDetailsService {
      * The client knew itself under one id and its base under another, so the base was a friend's -
      * the builder yellow and unselectable, no quest ever activated - until a reload.
      */
-    @Transactional
     public String getOrCreateUserId(Authentication auth, String httpSessionId) {
         return getOrCreateUserId(auth, httpSessionId, null);
     }
@@ -550,11 +586,10 @@ public class UserService implements UserDetailsService {
     /**
      * @param anonymousToken the value of {@link #ANONYMOUS_COOKIE}, if the request carried one
      */
-    @Transactional
     public String getOrCreateUserId(Authentication auth, String httpSessionId, String anonymousToken) {
-        auth = removeAnonymousAuthentication(auth);
-        if (auth != null) {
-            return getUserIdByEmail(auth.getName());
+        Authentication login = removeAnonymousAuthentication(auth);
+        if (login != null) {
+            return inTransaction(() -> getUserIdByEmail(login.getName()));
         }
         synchronized (anonymousCreationLocks[Math.floorMod(httpSessionId.hashCode(), anonymousCreationLocks.length)]) {
             return getOrCreateAnonymousUserId(httpSessionId, anonymousToken);
@@ -562,6 +597,38 @@ public class UserService implements UserDetailsService {
     }
 
     private String getOrCreateAnonymousUserId(String httpSessionId, String anonymousToken) {
+        String known = inTransaction(() -> findAnonymousUserId(httpSessionId, anonymousToken));
+        if (known != null) {
+            return known;
+        }
+        String visitKey = readVisitKey();
+        if (visitKey == null) {
+            return createAndRememberAnonymousUser(httpSessionId);
+        }
+        synchronized (visitCreationLocks[Math.floorMod(visitKey.hashCode(), visitCreationLocks.length)]) {
+            String sameVisit = anonymousByVisit.get(visitKey);
+            if (sameVisit != null && isRecentlyCreated(sameVisit)) {
+                anonymousMap.put(httpSessionId, sameVisit);
+                return sameVisit;
+            }
+            String anonymousUserId = createAndRememberAnonymousUser(httpSessionId);
+            anonymousByVisit.values().removeIf(userId -> !isRecentlyCreated(userId));
+            anonymousByVisit.put(visitKey, anonymousUserId);
+            return anonymousUserId;
+        }
+    }
+
+    private String createAndRememberAnonymousUser(String httpSessionId) {
+        String anonymousUserId = createAnonymousUser(httpSessionId);
+        anonymousMap.put(httpSessionId, anonymousUserId);
+        long now = System.currentTimeMillis();
+        recentlyCreatedAnonymousUsers.values().removeIf(createdAt -> now - createdAt > RECENTLY_CREATED_MILLIS);
+        recentlyCreatedAnonymousUsers.put(anonymousUserId, now);
+        return anonymousUserId;
+    }
+
+    /** The player of this http session or of the cookie, or {@code null} for a new visitor. */
+    private String findAnonymousUserId(String httpSessionId, String anonymousToken) {
         String userId = anonymousMap.get(httpSessionId);
         if (userId != null) {
             // Created a moment ago by a request of the same page: its transaction may not have
@@ -586,12 +653,7 @@ public class UserService implements UserDetailsService {
             anonymousMap.put(httpSessionId, returning.getUserId());
             return returning.getUserId();
         }
-        String anonymousUserId = createAnonymousUser(httpSessionId);
-        anonymousMap.put(httpSessionId, anonymousUserId);
-        long now = System.currentTimeMillis();
-        recentlyCreatedAnonymousUsers.values().removeIf(createdAt -> now - createdAt > RECENTLY_CREATED_MILLIS);
-        recentlyCreatedAnonymousUsers.put(anonymousUserId, now);
-        return anonymousUserId;
+        return null;
     }
 
     private boolean isRecentlyCreated(String userId) {
@@ -649,10 +711,9 @@ public class UserService implements UserDetailsService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    @Transactional
     public UserContext getUserContextFromContext() {
         var userId = getOrCreateUserIdFromContext();
-        return getUserContext(userId);
+        return inTransaction(() -> getUserContext(userId));
     }
 
     public UserContext getUserContext(String userId) {

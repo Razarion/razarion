@@ -5,8 +5,8 @@ import {AbstractGameCoordinates} from './abstract-game-coordinates';
 /**
  * Dark clouds over the part of the map the player has not reached yet (2026-09-28).
  *
- * Before the radar only Noob Island is open - the quests up to then all stay on it - and from the
- * radar on the whole planet is. Either way everything beyond the planet's edge stays clouded. The
+ * Before the radar only a part is open - Noob Island, where the quests up to then all stay, or on a
+ * planet without it the surroundings of the camera - and from the radar on the whole planet is. Either way everything beyond the planet's edge stays clouded. The
  * map stops at the edge since the dock is square, so little of that is ever on screen - a sliver
  * while the zoom animates, or a planet smaller than the map's window.
  *
@@ -20,10 +20,14 @@ export class MiniFog extends AbstractGameCoordinates {
    * documentation so far; the next step moves it into the planet's configuration together with the
    * two map images.
    */
-  static readonly NOOB_AREA: ReadonlyArray<{ x: number, y: number }> = [
+  private static readonly NOOB_AREA: ReadonlyArray<{ x: number, y: number }> = [
     {x: 0, y: 0}, {x: 810, y: 0}, {x: 804, y: 162}, {x: 630, y: 350},
     {x: 402, y: 589}, {x: 117, y: 740}, {x: 0, y: 756}
   ];
+  /** The planets that area lies on: 119 is the cut of 117's corner. */
+  private static readonly NOOB_AREA_PLANETS = [117, 119];
+  /** What is open around the camera on any other planet (m): the way to the first Razarion and back. */
+  private static readonly NEAR_RADIUS = 220;
   /**
    * World metres one cloud tile covers. Four times what the map shows at its default zoom (about
    * 400 m): at 420 m, as first built, a whole repeat was always on the map and read as tiles.
@@ -68,7 +72,7 @@ export class MiniFog extends AbstractGameCoordinates {
     // Cut the open area out with a soft edge: the shape is drawn far off the canvas and only its
     // blurred shadow lands here, and destination-out turns that shadow into a hole. Blur is the one
     // edge that looks like cloud rather than like a stencil.
-    const area = this.revealed ? this.planetArea() : MiniFog.NOOB_AREA;
+    const area = this.openArea();
     const away = width + height + 1000;
     ctx.globalCompositeOperation = 'destination-out';
     ctx.shadowColor = '#000';
@@ -87,6 +91,21 @@ export class MiniFog extends AbstractGameCoordinates {
     ctx.closePath();
     ctx.fillStyle = '#000';
     ctx.fill();
+  }
+
+  /** What is open on the map right now. */
+  openArea(): ReadonlyArray<{ x: number, y: number }> {
+    if (this.revealed) {
+      return this.planetArea();
+    }
+    if (MiniFog.NOOB_AREA_PLANETS.includes(this.gameUiControl.getPlanetConfig().getId())) {
+      return MiniFog.NOOB_AREA;
+    }
+    const center = this.getViewField().getCenter();
+    return Array.from({length: 32}, (_, i) => ({
+      x: center.getX() + MiniFog.NEAR_RADIUS * Math.cos(i * Math.PI / 16),
+      y: center.getY() + MiniFog.NEAR_RADIUS * Math.sin(i * Math.PI / 16)
+    }));
   }
 
   private planetArea(): { x: number, y: number }[] {

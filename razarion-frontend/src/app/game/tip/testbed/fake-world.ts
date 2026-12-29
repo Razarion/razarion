@@ -140,6 +140,11 @@ export class World {
   time = 0;
   razarion = 100;
   maxRazarion = 500;
+  /**
+   * Building sites the builder cannot go on with until the base holds this much (SyncBuilder's
+   * waitingForRazarion). The fake pays a building in one go, so a test says when it stands still.
+   */
+  readonly sitesWaiting = new Map<number, number>();
   /** How long a command takes to reach the unit (W8). Raise it to model the Meta webview. */
   commandLatencyMillis = 200;
   /** Item limits of the current level; a type not listed is unlimited. */
@@ -553,6 +558,10 @@ export class World {
       site = this.addUnit(order.typeId, 'own', x, y, 0);
       unit.siteId = site.id;
     }
+    if (this.razarion < (this.sitesWaiting.get(site.id) ?? 0)) {
+      return;
+    }
+    this.sitesWaiting.delete(site.id);
     site.buildup = Math.min(1, site.buildup + seconds / site.spec.buildSeconds);
     if (site.buildup >= 1) {
       unit.order = null;
@@ -1055,6 +1064,10 @@ export class FakeRenderer {
     this.lastFlight = {x, y};
     this.world.moveCamera(x, y);
     return Promise.resolve();
+  }
+
+  isWaitingForRazarion(itemId: number): boolean {
+    return this.world.sitesWaiting.has(itemId);
   }
 
   isPromptReadable(x: number, y: number): boolean {

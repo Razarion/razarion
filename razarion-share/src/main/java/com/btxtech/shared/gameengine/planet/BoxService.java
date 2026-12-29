@@ -223,6 +223,11 @@ public class BoxService {
         }
     }
 
+    /** The box, or null if it is gone. */
+    public SyncBoxItem findSyncBoxItem(int id) {
+        return boxes.get(id);
+    }
+
     public SyncBoxItem getSyncBoxItem(int id) {
         SyncBoxItem syncBoxItem = boxes.get(id);
         if (syncBoxItem == null) {
@@ -245,6 +250,10 @@ public class BoxService {
             synchronized (boxes) {
                 boxesToRemove = boxes.values().stream().filter(syncBoxItem -> !syncBoxItem.tickTtl((int) TICK_TO_SLEEP_MS)).collect(Collectors.toList());
             }
+            // A box somebody is on the way to waits for him. It used to vanish in front of the units, which
+            // then stood where it had been (playtest 2026-12-29: gone 8 s after the pick order). Its time is
+            // up all the same: it goes with the first check after the last picker gave up.
+            boxesToRemove.removeIf(this::isBeingPicked);
             boxesToRemove.forEach(syncBoxItem -> {
                 removeSyncBox(syncBoxItem);
                 gameLogicService.onBoxDeleted(syncBoxItem, BoxDeletionReason.EXPIRED);
@@ -253,6 +262,11 @@ public class BoxService {
         } catch (Throwable t) {
             logger.log(Level.WARNING, t.getMessage(), t);
         }
+    }
+
+    private boolean isBeingPicked(SyncBoxItem syncBoxItem) {
+        return syncItemContainerService.iterateOverBaseItems(false, false, false,
+                syncBaseItem -> syncBaseItem.isPicking(syncBoxItem) ? true : null);
     }
 
     private void handleBoxRegion(BoxRegion boxRegion) {

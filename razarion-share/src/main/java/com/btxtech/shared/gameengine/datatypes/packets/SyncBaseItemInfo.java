@@ -25,6 +25,8 @@ public class SyncBaseItemInfo {
      * null during the warmup window.
      */
     private Boolean builderBuilding;
+    /** The builder cannot pay the next step of its site, as {@link #factoryWaitingForRazarion}. Null for false. */
+    private Boolean builderWaitingForRazarion;
     private Double factoryBuildupProgress;
     /**
      * The factory cannot pay its next step: the master stands still until Razarion comes in, and the
@@ -113,6 +115,14 @@ public class SyncBaseItemInfo {
 
     public void setBuilderBuilding(Boolean builderBuilding) {
         this.builderBuilding = builderBuilding;
+    }
+
+    public Boolean getBuilderWaitingForRazarion() {
+        return builderWaitingForRazarion;
+    }
+
+    public void setBuilderWaitingForRazarion(Boolean builderWaitingForRazarion) {
+        this.builderWaitingForRazarion = builderWaitingForRazarion;
     }
 
     public Double getFactoryBuildupProgress() {
@@ -382,6 +392,7 @@ public class SyncBaseItemInfo {
                 " currentBuildup:" + currentBuildup +
                 " buildupProgress:" + factoryBuildupProgress +
                 " waitingForRazarion:" + factoryWaitingForRazarion +
+                " builderWaitingForRazarion:" + builderWaitingForRazarion +
                 " target:" + target +
                 " health:" + health +
                 " buildup:" + buildup +

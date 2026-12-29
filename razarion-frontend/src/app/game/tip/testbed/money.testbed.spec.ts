@@ -70,6 +70,27 @@ describe('Tip test bed - money', () => {
     bed.runUntil(() => bed.view().cockpitHintTypeId === ItemTypeId.POWERPLANT, 60000, 'the button hint once the money is there');
   });
 
+  // Playtest 2026-12-29: the Dockyard half built, 1 Razarion left, and the tip went on saying "Building".
+  tipCase('MNY-04 the site stands still for lack of Razarion: harvest, then the building goes on', bed => {
+    const {builder, harvester, field} = base(bed);
+    const site = bed.world.addUnit(ItemTypeId.POWERPLANT, 'own', 4, 3, 0.4);
+    bed.lookAt(0, 0);
+    bed.click(builder);
+    bed.click(site);
+    bed.activateQuest(362);
+    bed.run(3000);
+    bed.world.razarion = 1;
+    bed.world.sitesWaiting.set(site.id, 20);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to select', harvester.id), '"Click to select" on the harvester');
+
+    bed.click(harvester);
+    bed.run(1500);
+    bed.check(bed.showsOnly('Click to harvest', field.id), '"Click to harvest" on the field');
+    bed.click(field);
+    bed.runUntil(() => site.buildup >= 1, 90000, 'the building goes on by itself and is finished');
+  });
+
   tipGraceful('MNY-03 no harvester at all: nothing wrong shown', bed => {
     const {builder} = base(bed, false);
     bed.click(builder);

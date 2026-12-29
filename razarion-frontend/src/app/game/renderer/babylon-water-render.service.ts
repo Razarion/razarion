@@ -15,6 +15,10 @@ import type {FloatArray} from '@babylonjs/core/types';
 import {ReflectionTextureBaseBlock} from '@babylonjs/core/Materials/Node/Blocks/Dual/reflectionTextureBaseBlock';
 import {BabylonRenderServiceAccessImpl, RazarionMetadataType} from "./babylon-render-service-access-impl.service";
 import {whitecapMaterial} from "./whitecap-material";
+import {seaAroundPlanet} from "./surrounding-sea";
+import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData";
+import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
+import {Color3} from "@babylonjs/core/Maths/math.color";
 
 /**
  * Per-tile water resources. Nothing in them is the tile's own to release: the water NodeMaterial is a
@@ -52,6 +56,9 @@ const CLOUDS_SPHERICAL_POLYNOMIAL: number[][] = [
 export class BabylonWaterRenderService {
   private reflectionScene: Scene | null = null;
   private reflectionCubeTexture: CubeTexture | null = null;
+  private seaScene: Scene | null = null;
+  private sea: TransformNode | null = null;
+  private seaVisible = true;
 
   constructor(private babylonModelService: BabylonModelService) {
   }
@@ -129,6 +136,8 @@ export class BabylonWaterRenderService {
     whitecaps.isPickable = false;
     container.getChildren().push(whitecaps);
 
+    this.setupSurroundingSea(rendererService, waterMat);
+
     return {
       waterMesh: water,
       whitecapMesh: whitecaps,
@@ -136,6 +145,53 @@ export class BabylonWaterRenderService {
         // Nothing of the tile's own - see WaterTileResources
       }
     };
+  }
+
+  /**
+   * The sea goes on beyond the planet's edge. There is no terrain there, and where the camera looked over
+   * the edge the picture ended in the scene's empty background: half of it at the north edge, as the camera
+   * looks north. Four flat strips with the water's own materials over a dark floor, 12 draws at the very
+   * most and only while an edge is in view. Made with the first tile that has water.
+   */
+  private setupSurroundingSea(rendererService: BabylonRenderServiceAccessImpl, waterMaterial: NodeMaterial): void {
+    const scene = rendererService.getScene();
+    const size = rendererService.getPlanetSize();
+    if (this.seaScene === scene || !size) {
+      return;
+    }
+    this.seaScene = scene;
+    this.sea = new TransformNode("Surrounding sea", scene);
+    const floor = new StandardMaterial("Surrounding sea floor", scene);
+    floor.disableLighting = true;
+    floor.emissiveColor = new Color3(0.02, 0.07, 0.18);   // the ground shader's colour at that depth
+    floor.freeze();
+    for (const strip of seaAroundPlanet(size.x, size.y)) {
+      const data = new VertexData();
+      data.positions = strip.positions;
+      data.indices = strip.indices;
+      data.normals = strip.normals;
+      data.uvs = strip.uvs;
+      data.uvs2 = strip.uvs2;
+      const layer = (name: string, y: number, material: NodeMaterial | StandardMaterial) => {
+        const mesh = new Mesh(name, scene);
+        data.applyToMesh(mesh);
+        mesh.position.y = y;
+        mesh.material = material;
+        mesh.isPickable = false;
+        mesh.parent = this.sea;
+        return mesh;
+      };
+      layer("Surrounding sea floor", strip.uvs2[0], floor);
+      layer("Surrounding sea", 0, waterMaterial).receiveShadows = true;
+      layer("Surrounding sea whitecaps", 0.02, whitecapMaterial(scene));
+    }
+    this.sea.setEnabled(this.seaVisible);
+  }
+
+  /** The editor hides the water to show the ground under it. */
+  public setSurroundingSeaVisible(visible: boolean): void {
+    this.seaVisible = visible;
+    this.sea?.setEnabled(visible);
   }
 
   public static updateWaterUV2(waterMesh: Mesh, positions: number[]): void {
