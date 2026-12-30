@@ -273,9 +273,20 @@
 
       var params = new URLSearchParams(location.search);
 
+      // The server of the player's planet, as PlanetPath.java keeps it. These records all go to the
+      // root server, which could not tell otherwise which planet the start was for.
+      function planetPath() {
+        try {
+          return localStorage.getItem('razarion.planetPath') || '';
+        } catch (ignored) {
+          return '';
+        }
+      }
+
       function payload(extra) {
         var body = {
           gameSessionUuid: w.RAZ_gameSessionUuid,
+          planetPath: planetPath(),
           rdtCid: params.get('rdt_cid'),
           twclid: params.get('twclid'),
           fbclid: params.get('fbclid'),
@@ -453,6 +464,19 @@
           bootMaxGap: w.RAZ_bootMaxGap
         }));
       }
+
+      // The player's planet runs on another server: the client reloads the page to go there. Not an
+      // abandoned start - the next one carries on (LoadGameUiContextlTask).
+      w.RAZ_redirected = function () {
+        w.RAZ_startupTerminated = 'true';
+        tabHiddenReported = true;
+        w.RAZ_track('/rest/tracker/startupTerminated', payload({
+          successful: false,
+          aborted: false,
+          redirected: true,
+          lastTaskEnum: w.RAZ_currentTask
+        }));
+      };
 
       addEventListener('pagehide', function () {
         leaving(false);

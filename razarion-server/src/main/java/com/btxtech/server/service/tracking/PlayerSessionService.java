@@ -60,8 +60,8 @@ public class PlayerSessionService {
         List<StartupTaskJson> startupTasks = startupTrackingService.loadStartupTaskRows(fromDate, toDate);
         Map<String, SessionAttribution> attemptAttribution =
                 startupTrackingService.loadAttemptAttribution(fromDate, toDate);
-        List<StartupTerminatedJson> terminated = startupTrackingService.resolveTerminated(
-                startupTasks, startupTrackingService.loadStartupTerminatedJson(fromDate, toDate));
+        List<StartupTerminatedJson> storedTerminated = startupTrackingService.loadStartupTerminatedJson(fromDate, toDate);
+        List<StartupTerminatedJson> terminated = startupTrackingService.resolveTerminated(startupTasks, storedTerminated);
         List<TabHiddenJson> tabHiddenJsons = startupTrackingService.loadTabHiddenJsons(fromDate, toDate);
         List<UserActivity> userActivities = userActivityService.loadUserActivities(fromDate, toDate);
         Map<String, SessionAttribution> attribution = pageRequestService.loadSessionAttribution(fromDate, toDate);
@@ -74,6 +74,8 @@ public class PlayerSessionService {
         List<PlayerSessionInfo> rows = new ArrayList<>();
         Set<String> sessionUuids = new LinkedHashSet<>(tasksPerSession.keySet());
         sessionUuids.addAll(terminatedPerSession.keySet());
+        // Sent on to the server of another planet: the next row is the start that counts
+        sessionUuids.removeAll(StartupTrackingService.redirectedUuids(storedTerminated));
         for (String sessionUuid : sessionUuids) {
             rows.add(startupRow(sessionUuid,
                     tasksPerSession.getOrDefault(sessionUuid, List.of()),
@@ -110,6 +112,7 @@ public class PlayerSessionService {
                 .source(source(tasks, terminatedJson, httpSessionId, attribution, attempt))
                 .origin(origin(tasks, terminatedJson, httpSessionId, attribution, attempt))
                 .outcome(outcome(terminatedJson))
+                .planetId(planetId(tasks, terminatedJson))
                 .tasks(tasks.stream()
                         .map(task -> new PlayerSessionTask()
                                 .taskEnum(task.getTaskEnum())
@@ -247,6 +250,20 @@ public class PlayerSessionService {
             return false;
         }
         return nextAttemptStart == null || time.before(nextAttemptStart);
+    }
+
+    /** The end knows best; without one the latest task that says anything. */
+    private static Integer planetId(List<StartupTaskJson> tasks, StartupTerminatedJson terminatedJson) {
+        if (terminatedJson != null && terminatedJson.getPlanetId() != null) {
+            return terminatedJson.getPlanetId();
+        }
+        Integer planetId = null;
+        for (StartupTaskJson task : tasks) {
+            if (task.getPlanetId() != null) {
+                planetId = task.getPlanetId();
+            }
+        }
+        return planetId;
     }
 
     private PlayerSessionOutcome outcome(StartupTerminatedJson terminatedJson) {

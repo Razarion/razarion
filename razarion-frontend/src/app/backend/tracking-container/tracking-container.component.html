@@ -125,6 +125,20 @@
         <p class="funnel-note">
           Everyone who opened the game, whether or not they came over the landing page.
         </p>
+        @if (planetOptions.length > 2) {
+          <div class="pb-2">
+            <p-select
+              [options]="planetOptions"
+              [(ngModel)]="planet"
+              (onChange)="onPlanetChange()"
+              optionLabel="name"
+              optionValue="value"/>
+            @if (planet !== null) {
+              <span class="funnel-note"> Starts, bases and quests on this planet only. Older records do not name
+                their planet; there the player's level decides.</span>
+            }
+          </div>
+        }
         <ng-container *ngTemplateOutlet="funnelTable; context: {$implicit: funnel.game}"></ng-container>
 
         <ng-template #funnelTable let-rows>

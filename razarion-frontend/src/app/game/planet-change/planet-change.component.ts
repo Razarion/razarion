@@ -4,7 +4,7 @@ import {Diplomacy, PlanetChangePresenter} from '../../gwtangular/GwtAngularFacad
 import {BabylonRenderServiceAccessImpl} from '../renderer/babylon-render-service-access-impl.service';
 import {BabylonBaseItemImpl} from '../renderer/babylon-base-item.impl';
 import {GwtHelper} from '../../gwtangular/GwtHelper';
-import {getPlanetPath} from '../../auth/auth.interceptor';
+import {getPlanetPath} from '../../auth/planet-path';
 import {TipService} from '../tip/tip.service';
 import {DepartureShow} from './departure-show';
 

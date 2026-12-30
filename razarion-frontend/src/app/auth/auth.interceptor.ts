@@ -2,19 +2,7 @@ import {Injectable} from '@angular/core';
 import {HttpErrorResponse, HttpEvent, HttpHandler, HttpInterceptor, HttpRequest} from '@angular/common/http';
 import {catchError, Observable, throwError} from 'rxjs';
 import {UserService} from './user.service';
-
-/**
- * The path of the server that runs the player's planet, "" for the root - set by the WASM client
- * (PlanetPath.java) when a server answers that the planet runs elsewhere. See
- * docs/game-design/planet-split.md.
- */
-export function getPlanetPath(): string {
-  try {
-    return localStorage.getItem('razarion.planetPath') ?? '';
-  } catch (e) {
-    return '';
-  }
-}
+import {getPlanetPath, PLANET_PATH} from './planet-path';
 
 @Injectable({
   providedIn: 'root'
@@ -26,7 +14,7 @@ export class AuthInterceptor implements HttpInterceptor {
   }
 
   intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
-    const planetPath = getPlanetPath();
+    const planetPath = request.context.get(PLANET_PATH) ?? getPlanetPath();
     if (planetPath && request.url.startsWith('/rest/')) {
       request = request.clone({url: planetPath + request.url});
     }

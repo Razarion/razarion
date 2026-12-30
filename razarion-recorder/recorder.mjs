@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The recorder: watches the live planet the way a player's browser does, and keeps what it sees.
 //
-//   node recorder.mjs                    # http://127.0.0.1:4712
-//   scheduled\install-recorder.ps1       # as a Windows task, started at logon, hidden
+//   node recorder.mjs                    # Genesis, http://127.0.0.1:4712
+//   node recorder.mjs --planet nemesis   # Nemesis, http://127.0.0.1:4714 (lib/config.mjs PLANETS)
+//   scheduled\install-recorder.ps1       # as a Windows task, started at logon, hidden (-Planet nemesis)
 //
 // It holds one game connection to razarion.com with its own account (RAZARION_RECORDER_EMAIL),
 // which the server sends the whole world and from which it accepts nothing. Every message goes on
@@ -60,7 +61,7 @@ const auth = createAuth(settings.baseUrl);
 const tape = new Tape({ keepMs: settings.keepHours * HOUR, maxBytes: settings.maxMegabytes * 1024 * 1024 });
 const world = new World();
 const planetLog = new PlanetLog(join(STATE_DIR, 'planets.json'));
-const players = new Players(world);
+const players = new Players(world, settings.planet);
 const stream = new GameStream(settings.baseUrl, auth);
 const feed = new HistoryFeed(settings.baseUrl, auth, settings.feedSeconds * 1000, (row, t) => {
   tape.add({ t, segment: stream.segment, name: 'HISTORY', text: 'HISTORY#' + JSON.stringify(row) });
@@ -68,7 +69,8 @@ const feed = new HistoryFeed(settings.baseUrl, auth, settings.feedSeconds * 1000
   moments?.onHistory(row, t);
 });
 // The chat, and the assistant answering questions in it (lib/chat.mjs, lib/assistant.mjs).
-const chat = new ChatWatch({ baseUrl: settings.baseUrl, auth, players, stateFile: join(STATE_DIR, 'chat.json'), everyMs: settings.chatSeconds * 1000, answering: settings.chatAnswer, log, answerChat });
+// One chat for both planets: a second recorder would answer everything twice.
+const chat = !settings.planet.chat ? null : new ChatWatch({ baseUrl: settings.baseUrl, auth, players, stateFile: join(STATE_DIR, 'chat.json'), everyMs: settings.chatSeconds * 1000, answering: settings.chatAnswer, log, answerChat });
 const keyframes = { taken: 0, failed: 0, lastError: null };
 let configLoadedAt = null;
 let worldSince = null; // when the server sent the world of this connection
@@ -143,6 +145,8 @@ function status() {
   return {
     now: Date.now(),
     server: settings.baseUrl,
+    planet: world.planet,
+    client: settings.planet.client,
     connection: {
       state: stream.state,
       segment: stream.segment,
@@ -153,7 +157,7 @@ function status() {
       tokenExpiresAt: auth.expiresAt,
     },
     feed: { state: feed.state, rows: feed.rows, lastPollAt: feed.lastPollAt, lastError: feed.lastError },
-    chat: chat.status(),
+    chat: chat?.status() ?? null,
     keyframes: { ...keyframes, everyMinutes: settings.keyframeMinutes },
     names: { loadedAt: configLoadedAt, baseItemTypes: world.names.baseItemTypes.size },
     world: { bases: world.bases.size, items: world.items.size, tickCount: world.tickCount, snapshots: world.snapshots, lastError: world.lastError },
@@ -205,7 +209,7 @@ async function minimapImage(planetId) {
 const sessions = new Map();
 let replaySession = null;
 // Shorts from players' moments (rules.json), filmed from the tape and handed to the social engine.
-const moments = new Moments({
+const moments = !settings.planet.client ? null : new Moments({
   dir: join(STATE_DIR, 'moments'), rulesFile: join(ROOT, 'rules.json'), tape, world, players, sessions, settings, log,
 });
 
@@ -267,6 +271,10 @@ function send(res, code, body, type = 'application/json; charset=utf-8') {
 
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (!settings.planet.client && (url.pathname.startsWith('/api/replay3d') || url.pathname === '/api/moments')) {
+    return req.method === 'GET' ? send(res, 200, url.pathname === '/api/moments' ? [] : null)
+      : send(res, 409, { error: 'the game client cannot replay this planet yet - see README, "Two planets"' });
+  }
   if (url.pathname.startsWith('/api/replay3d')) return replay3d(req, res, url);
   if (url.pathname === '/api/moments') return momentsApi(req, res);
   if (req.method !== 'GET') return send(res, 405, { error: 'read-only' });
@@ -306,7 +314,7 @@ const server = createServer((req, res) => {
   }
   // What the analysis reads; see lib/players.mjs and mcp.mjs.
   if (url.pathname === '/api/players') return send(res, 200, players.list(Date.now()));
-  if (url.pathname === '/api/chat') return send(res, 200, chat.list(Math.min(Number(url.searchParams.get('limit') || 100), 300)));
+  if (url.pathname === '/api/chat') return send(res, 200, !chat ? [] : chat.list(Math.min(Number(url.searchParams.get('limit') || 100), 300)));
   if (url.pathname === '/api/funnel') return send(res, 200, players.funnel(Date.now()));
   if (url.pathname === '/api/pvp') {
     // Not from the tape: the server reads it from the game history, all planets, up to 90 days back
@@ -329,7 +337,7 @@ server.on('error', (error) => {
   log(`dashboard: ${error.message}`);
   process.exit(1);
 });
-startReplayProxy({ port: settings.replayPort, target: settings.replayUi || settings.baseUrl, auth, getSession: (key) => sessions.get(key) ?? null, log });
+if (settings.planet.client) startReplayProxy({ port: settings.replayPort, target: settings.replayUi || settings.baseUrl, auth, getSession: (key) => sessions.get(key) ?? null, log });
 
 server.listen(settings.port, '127.0.0.1', () => {
   log(`recorder for ${settings.baseUrl}, dashboard http://127.0.0.1:${settings.port}, ` +
@@ -337,14 +345,14 @@ server.listen(settings.port, '127.0.0.1', () => {
   loadConfig().then(loadPlayers).then(() => {
     stream.start();
     feed.start();
-    chat.start();
+    chat?.start();
   });
 });
 
 setInterval(keyframe, settings.keyframeMinutes * 60_000);
 setInterval(writeVolume, VOLUME_EVERY_MS);
 setInterval(loadConfig, CONFIG_EVERY_MS);
-setInterval(() => moments.tick().catch((error) => log(`moments: ${error.message}`)), 5_000);
+if (moments) setInterval(() => moments.tick().catch((error) => log(`moments: ${error.message}`)), 5_000);
 // A server just started has no planet yet; the replay needs it for the map.
 setInterval(() => world.planet || loadConfig(), 60_000);
 setInterval(loadPlayers, PLAYERS_EVERY_MS);

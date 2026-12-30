@@ -14,6 +14,8 @@ public class UserActivity {
      * belongs to. See that constant for why the join matters.
      */
     private String gameSessionUuid;
+    /** The planet it happened on. Null in rows from before 2026-12-30. */
+    private Integer planetId;
 
     public Date getServerTime() {
         return serverTime;
@@ -69,6 +71,19 @@ public class UserActivity {
 
     public void setGameSessionUuid(String gameSessionUuid) {
         this.gameSessionUuid = gameSessionUuid;
+    }
+
+    public Integer getPlanetId() {
+        return planetId;
+    }
+
+    public void setPlanetId(Integer planetId) {
+        this.planetId = planetId;
+    }
+
+    public UserActivity planetId(Integer planetId) {
+        setPlanetId(planetId);
+        return this;
     }
 
     public UserActivity gameSessionUuid(String gameSessionUuid) {

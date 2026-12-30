@@ -30,8 +30,10 @@ const minutes = (ms) => (ms == null ? null : Math.round(ms / 6_000) / 10);
  * dashboard; nothing here, and so nothing an AI is handed, carries them.
  */
 export class Players {
-  constructor(world) {
+  /** fromLevel: the first level played on this planet; the funnel begins there. */
+  constructor(world, { fromLevel = 1 } = {}) {
     this.world = world;
+    this.fromLevel = fromLevel;
     this.byUser = new Map();
     world.onEvent = (event, bases) => this.onWire(event, bases);
     world.onActivity = (base, t) => this.mark(this.player(base.userId), t, base.baseId);
@@ -297,7 +299,7 @@ export class Players {
    */
   funnel(now) {
     const quests = [...this.world.names.quests.values()]
-      .filter((q) => q.levelNumber >= 1)
+      .filter((q) => q.levelNumber >= this.fromLevel)
       .sort((a, b) => a.levelNumber - b.levelNumber || a.orderInLevel - b.orderInLevel);
     const players = [...this.byUser.values()].filter((p) => p.startedAt != null);
     const steps = [{ key: 'base', label: 'base created', reachedAt: (p) => p.startedAt }].concat(

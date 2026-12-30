@@ -1,5 +1,6 @@
 package com.btxtech.server.service.tracking;
 
+import com.btxtech.server.service.engine.PlanetRouteService;
 import com.btxtech.shared.dto.StartupTaskJson;
 import com.btxtech.shared.dto.StartupTerminatedJson;
 import com.btxtech.shared.dto.TabHiddenJson;
@@ -18,6 +19,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -51,9 +53,11 @@ public class StartupTrackingService {
     private static final Duration OUTCOME_RETENTION = Duration.ofDays(60);
     private final Logger logger = LoggerFactory.getLogger(StartupTrackingService.class);
     private final MongoTemplate mongoTemplate;
+    private final PlanetRouteService planetRouteService;
 
-    public StartupTrackingService(MongoTemplate mongoTemplate) {
+    public StartupTrackingService(MongoTemplate mongoTemplate, PlanetRouteService planetRouteService) {
         this.mongoTemplate = mongoTemplate;
+        this.planetRouteService = planetRouteService;
     }
 
     /**
@@ -70,11 +74,15 @@ public class StartupTrackingService {
 
     public void onStartupTask(StartupTaskJson startupTaskJson) {
         startupTaskJson.setServerTime(new Date());
+        startupTaskJson.setPlanetId(planetRouteService.planetIdOfPath(startupTaskJson.getPlanetPath()));
+        startupTaskJson.setPlanetPath(null);
         mongoTemplate.save(startupTaskJson, STARTUP_TASK_COLLECTION);
     }
 
     public void onStartupTerminated(StartupTerminatedJson startupTerminatedJson) {
         startupTerminatedJson.setServerTime(new Date());
+        startupTerminatedJson.setPlanetId(planetRouteService.planetIdOfPath(startupTerminatedJson.getPlanetPath()));
+        startupTerminatedJson.setPlanetPath(null);
         mongoTemplate.save(startupTerminatedJson, STARTUP_TERMINATED_COLLECTION);
     }
 
@@ -105,7 +113,7 @@ public class StartupTrackingService {
     public List<StartupTaskJson> loadStartupTaskRows(Date fromDate, Date toDate) {
         Query query = buildTimeRangeQuery(fromDate, toDate);
         for (String field : List.of("gameSessionUuid", "httpSessionId", "userId",
-                "serverTime", "taskEnum", "duration", "error")) {
+                "serverTime", "taskEnum", "duration", "error", "planetId")) {
             query.fields().include(field);
         }
         return mongoTemplate.find(query, StartupTaskJson.class, STARTUP_TASK_COLLECTION);
@@ -154,15 +162,20 @@ public class StartupTrackingService {
      * </ul>
      * Sessions whose last task is younger than {@link #ABORT_GRACE_MILLIS} are left alone: those
      * are most likely still booting right now.
+     * <p>
+     * A start that was sent on to the server of another planet ({@link StartupTerminatedJson#isRedirected})
+     * is no startup and not in the list.
      */
     public List<StartupTerminatedJson> resolveTerminated(List<StartupTaskJson> startupTaskJsons,
                                                          List<StartupTerminatedJson> startupTerminatedJsons) {
+        Set<String> redirectedUuids = redirectedUuids(startupTerminatedJsons);
         Set<String> endedUuids = startupTerminatedJsons.stream()
                 .filter(startupTerminatedJson -> !startupTerminatedJson.isAborted())
                 .map(StartupTerminatedJson::getGameSessionUuid)
                 .collect(Collectors.toSet());
 
         List<StartupTerminatedJson> resolved = startupTerminatedJsons.stream()
+                .filter(startupTerminatedJson -> !redirectedUuids.contains(startupTerminatedJson.getGameSessionUuid()))
                 // An abort that names no session belongs to nobody: it can neither be dropped when
                 // that session finished after all nor be told apart from the same startup
                 // reconstructed below, which is where the duplicated aborted rows came from. The
@@ -182,7 +195,7 @@ public class StartupTrackingService {
         Map<String, StartupTaskJson> lastTaskPerSession = new LinkedHashMap<>();
         for (StartupTaskJson startupTaskJson : startupTaskJsons) {
             String uuid = startupTaskJson.getGameSessionUuid();
-            if (uuid == null || knownUuids.contains(uuid)) {
+            if (uuid == null || knownUuids.contains(uuid) || redirectedUuids.contains(uuid)) {
                 continue;
             }
             StartupTaskJson known = lastTaskPerSession.get(uuid);
@@ -211,7 +224,8 @@ public class StartupTrackingService {
                         // Likewise for who it was: an abandoned startup is the row where that
                         // matters most, and it has no record of its own to carry it.
                         .userId(lastTask.getUserId())
-                        .httpSessionId(lastTask.getHttpSessionId()))
+                        .httpSessionId(lastTask.getHttpSessionId())
+                        .planetId(lastTask.getPlanetId()))
                 .forEach(resolved::add);
 
         // The reconstructed aborts are appended at the end, so the list has to be put back into
@@ -220,6 +234,15 @@ public class StartupTrackingService {
                 Comparator.nullsLast(Comparator.naturalOrder())));
 
         return resolved;
+    }
+
+    /** The starts that ended in a reload towards the server of another planet. */
+    static Set<String> redirectedUuids(List<StartupTerminatedJson> startupTerminatedJsons) {
+        return startupTerminatedJsons.stream()
+                .filter(StartupTerminatedJson::isRedirected)
+                .map(StartupTerminatedJson::getGameSessionUuid)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 
     private boolean hasSession(StartupTerminatedJson startupTerminatedJson) {

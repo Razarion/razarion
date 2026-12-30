@@ -287,9 +287,18 @@ public class UserService implements UserDetailsService {
         if (playerBase != null) {
             userBackendInfo.setBaseId(playerBase.getBaseId());
         }
+        userBackendInfo.setPlanetId(planetId(userEntity));
         // No game history here: it is one Mongo query per user, and the table shows it only in the
         // expanded row. The panel asks for it when a row is opened.
         return userBackendInfo;
+    }
+
+    /** The planet of the player's level, null where there is only one. */
+    private Integer planetId(UserEntity userEntity) {
+        if (planetRouteService == null || !planetRouteService.isConfigured() || userEntity.getLevel() == null) {
+            return null;
+        }
+        return planetRouteService.planetId4Level(userEntity.getLevel().getId());
     }
 
     @Override

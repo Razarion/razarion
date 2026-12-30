@@ -6,7 +6,8 @@ import {TableModule} from 'primeng/table';
 import {ChartModule} from 'primeng/chart';
 import {Select} from 'primeng/select';
 import {FormsModule} from '@angular/forms';
-import {StartupTaskJson, StartupTerminatedJson} from '../../generated/razarion-share';
+import {PlanetServerInfo, StartupTaskJson, StartupTerminatedJson} from '../../generated/razarion-share';
+import {planetName, PlanetServersService} from '../planet-servers.service';
 
 /** What happened to a startup. Drives the filter, the label and the colour of a row. */
 export enum StartupOutcome {
@@ -78,6 +79,15 @@ export class StartupTrackingComponent implements OnChanges {
     second: '2-digit',
   };
   detailStartupTaskJsons: StartupTaskJson[] = [];
+  private servers: PlanetServerInfo[] = [];
+
+  constructor(planetServers: PlanetServersService) {
+    planetServers.servers().then(servers => this.servers = servers);
+  }
+
+  planet(startupTerminatedJson: StartupTerminatedJson): string {
+    return planetName(this.servers, startupTerminatedJson.planetId);
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['startupTerminatedJsons']) {

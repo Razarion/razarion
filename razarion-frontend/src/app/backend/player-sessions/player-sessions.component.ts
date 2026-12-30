@@ -6,12 +6,15 @@ import {TableModule} from 'primeng/table';
 import {ToggleSwitch} from 'primeng/toggleswitch';
 import {RippleModule} from 'primeng/ripple';
 import {
+  ConnectionMgmtControllerClient,
+  PlanetServerInfo,
   PlayerSessionInfo,
   PlayerSessionOutcome,
   TrackerControllerImplClient,
   TrackingPlatform
 } from '../../generated/razarion-share';
 import {TypescriptGenerator} from '../typescript-generator';
+import {planetName, PlanetServersService} from '../planet-servers.service';
 import {deviceText} from '../device-text';
 
 /**
@@ -51,7 +54,12 @@ export class PlayerSessionsComponent implements OnChanges {
   summary: SessionSummary = {attempts: 0, successful: 0, aborted: 0, noStartup: 0, players: 0, withBase: 0};
   private trackerControllerImplClient: TrackerControllerImplClient;
 
-  constructor(httpClient: HttpClient) {
+  private servers: PlanetServerInfo[] = [];
+  /** User id -> the planet his base stands on right now. */
+  private basePlanets = new Map<string, string>();
+
+  constructor(httpClient: HttpClient, private planetServers: PlanetServersService) {
+    this.planetServers.servers().then(servers => this.servers = servers);
     this.trackerControllerImplClient =
       new TrackerControllerImplClient(TypescriptGenerator.generateHttpClientAdapter(httpClient));
   }
@@ -65,8 +73,15 @@ export class PlayerSessionsComponent implements OnChanges {
       return;
     }
     this.loading = true;
-    this.trackerControllerImplClient.loadPlayerSessions({fromDate: this.fromDate, toDate: this.toDate})
-      .then(sessions => {
+    Promise.all([
+      this.trackerControllerImplClient.loadPlayerSessions({fromDate: this.fromDate, toDate: this.toDate}),
+      // The rows come from one server, which knows the bases of its own planet only
+      this.planetServers.askAll(adapter => new ConnectionMgmtControllerClient(adapter).baseUserIds())
+    ])
+      .then(([sessions, answers]) => {
+        this.basePlanets.clear();
+        answers.forEach(({server, result}) => result?.forEach(userId => this.basePlanets.set(userId, server.name)));
+        sessions.forEach(session => session.baseAlive = session.baseAlive || this.basePlanets.has(session.userId));
         this.sessions = sessions;
         this.summary = PlayerSessionsComponent.summarize(sessions);
         this.loading = false;
@@ -75,6 +90,15 @@ export class PlayerSessionsComponent implements OnChanges {
         this.loading = false;
         console.error(reason);
       });
+  }
+
+  /** The planet of this attempt; empty in records from before the server stamped it. */
+  planet(session: PlayerSessionInfo): string {
+    return planetName(this.servers, session.planetId);
+  }
+
+  basePlanet(session: PlayerSessionInfo): string {
+    return this.basePlanets.get(session.userId) ?? '';
   }
 
   get rows(): PlayerSessionInfo[] {

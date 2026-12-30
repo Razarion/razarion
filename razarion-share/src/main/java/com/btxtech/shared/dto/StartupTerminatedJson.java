@@ -82,6 +82,54 @@ public class StartupTerminatedJson {
     private String userId;
     /** The browser session, which is how a startup finds its landing page visit and its click id. */
     private String httpSessionId;
+    /** The planet this start was for. Stamped by the server; null in records from before 2026-12-30. */
+    private Integer planetId;
+    /**
+     * Sent by the page only: the path of the server that runs the player's planet, as remembered in the
+     * browser. The page reports to the root server whatever the planet, so without it every page record
+     * would count for planet 1. Turned into {@link #planetId} on arrival and not stored.
+     */
+    private String planetPath;
+    /**
+     * The start ended because the player's planet runs on another server: the page stored that path
+     * and reloaded. The next start is the real one, so this one is no startup at all - it is neither
+     * listed nor reconstructed as an abort. See docs/game-design/planet-split.md.
+     */
+    private boolean redirected;
+
+    public Integer getPlanetId() {
+        return planetId;
+    }
+
+    public void setPlanetId(Integer planetId) {
+        this.planetId = planetId;
+    }
+
+    public StartupTerminatedJson planetId(Integer planetId) {
+        this.planetId = planetId;
+        return this;
+    }
+
+    public String getPlanetPath() {
+        return planetPath;
+    }
+
+    public void setPlanetPath(String planetPath) {
+        this.planetPath = planetPath;
+    }
+
+    public boolean isRedirected() {
+        return redirected;
+    }
+
+    public void setRedirected(boolean redirected) {
+        this.redirected = redirected;
+    }
+
+    public StartupTerminatedJson redirected(boolean redirected) {
+        this.redirected = redirected;
+        return this;
+    }
 
     public String getUserId() {
         return userId;

@@ -1,13 +1,13 @@
 import {Component, EventEmitter, Input, OnDestroy, OnInit, Output} from '@angular/core';
-import {HttpClient} from '@angular/common/http';
 import {MessageService} from 'primeng/api';
 import {Button} from 'primeng/button';
 import {TableModule} from 'primeng/table';
 import {FormsModule} from '@angular/forms';
 import {ToggleSwitch} from 'primeng/toggleswitch';
 import {EditorPanel} from '../editor-model';
-import {TypescriptGenerator} from 'src/app/backend/typescript-generator';
-import {ConnectionMgmtControllerClient, OpenConnectionInfo} from '../../generated/razarion-share';
+import {PlanetServersService} from '../../backend/planet-servers.service';
+import {getPlanetPath} from '../../auth/planet-path';
+import {ConnectionMgmtControllerClient, OpenConnectionInfo, PlanetServerInfo} from '../../generated/razarion-share';
 import {deviceText} from '../../backend/device-text';
 import {BabylonRenderServiceAccessImpl} from '../../game/renderer/babylon-render-service-access-impl.service';
 import {GwtAngularService} from 'src/app/gwtangular/GwtAngularService';
@@ -19,6 +19,10 @@ import {GwtInstance} from 'src/app/gwtangular/GwtInstance';
  * field paths, and a getter chain or a formatted string is not something it can order sensibly.
  */
 interface ConnectionRow {
+  /** A player on his way between two planets is connected to both servers for a moment. */
+  rowKey: string;
+  planetPath: string;
+  planetName: string;
   userId: string;
   /** The player's name; empty for the vast majority who never set one. */
   name: string;
@@ -94,7 +98,8 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
    * is worse than one that moves - the switch is there for the moments you need it to hold still.
    */
   autoRefresh = true;
-  private readonly connectionMgmtControllerClient: ConnectionMgmtControllerClient;
+  /** Planets whose server did not answer the last time; their rows are the ones from before. */
+  unreachable: string[] = [];
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   // Per base: last unit id the camera jumped to, so a repeated click advances to the next unit.
   private lastMovedToUnitId = new Map<number, number>();
@@ -102,10 +107,8 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
   constructor(private messageService: MessageService,
               private gwtAngularService: GwtAngularService,
               private renderService: BabylonRenderServiceAccessImpl,
-              httpClient: HttpClient) {
+              private planetServers: PlanetServersService) {
     super();
-    this.connectionMgmtControllerClient =
-      new ConnectionMgmtControllerClient(TypescriptGenerator.generateHttpClientAdapter(httpClient));
   }
 
   ngOnInit(): void {
@@ -129,7 +132,7 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
 
   /** Every row keeps its button; a row that cannot be looked at shows it greyed out. */
   canScrollTo(row: ConnectionRow): boolean {
-    return row.baseX !== null && row.baseY !== null && this.gameAvailable();
+    return row.baseX !== null && row.baseY !== null && this.gameAvailable() && row.planetPath === getPlanetPath();
   }
 
   scrollToTitle(row: ConnectionRow): string {
@@ -141,6 +144,9 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
     }
     if (!this.gameAvailable()) {
       return 'No running game - open the editor from inside the game to move the camera';
+    }
+    if (row.planetPath !== getPlanetPath()) {
+      return `This base is on ${row.planetName}, the running game is not`;
     }
     return 'Move the camera to this base - click again for the next unit';
   }
@@ -194,10 +200,17 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
 
   load(): void {
     this.loading = true;
-    this.connectionMgmtControllerClient.openConnections()
-      .then(infos => {
+    this.planetServers.askAll(adapter => new ConnectionMgmtControllerClient(adapter).openConnections())
+      .then(answers => {
+        const failed = answers.filter(answer => answer.result === null);
+        if (failed.length === answers.length) {
+          throw failed[0].error;
+        }
+        this.unreachable = failed.map(answer => answer.server.name);
         const now = Date.now();
-        this.rows = infos.map(info => OpenConnectionsComponent.toRow(info, now));
+        this.rows = answers.flatMap(({server, result}) => result === null
+          ? this.rows.filter(row => row.planetPath === server.path)
+          : result.map(info => OpenConnectionsComponent.toRow(info, server, now)));
         this.systemOnlyCount = this.rows.filter(row => row.system && !row.game).length;
         this.loading = false;
       })
@@ -206,7 +219,7 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
         this.messageService.add({
           severity: 'error',
           summary: 'Failed to load open connections',
-          detail: reason,
+          detail: reason?.message ?? reason,
           sticky: true
         });
       });
@@ -219,7 +232,7 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
     }
   }
 
-  private static toRow(info: OpenConnectionInfo, now: number): ConnectionRow {
+  private static toRow(info: OpenConnectionInfo, server: PlanetServerInfo, now: number): ConnectionRow {
     const opened = OpenConnectionsComponent.earliest([
       info.systemConnectionOpened, info.gameConnectionOpened]);
     const lastMessage = OpenConnectionsComponent.latest([
@@ -234,6 +247,9 @@ export class OpenConnectionsComponent extends EditorPanel implements OnInit, OnD
     const socketText = lastMessage === null ? 'no message on either socket' : `last socket message ${new Date(lastMessage).toLocaleTimeString()}`;
     const hasBase = info.baseId !== null && info.baseId !== undefined;
     return {
+      rowKey: `${server.path}|${info.userId}`,
+      planetPath: server.path,
+      planetName: server.name,
       userId: info.userId,
       name: info.name ? info.name : '',
       system: info.systemConnectionOpened !== null && info.systemConnectionOpened !== undefined,

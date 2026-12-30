@@ -23,6 +23,21 @@ moments (the crossing off Genesis first), and a replay of what players did.
 - **Dashboard** at http://127.0.0.1:4712, read-only. `/api/status`, `/api/bases`, `/api/base/<id>`,
   `/api/events`.
 
+## Two planets
+
+Each planet runs on its own server ([planet-split.md](../docs/game-design/planet-split.md)), so each has
+its own recorder process: `node recorder.mjs` records Genesis (dashboard on 4712, `state/`),
+`node recorder.mjs --planet nemesis` records Nemesis (`/planet2`, dashboard on 4714 or
+`RECORDER_NEMESIS_PORT`, `state/nemesis/`). Same account, same `.env`; restarting one leaves the other's
+tape alone. The MCP tools take `planet`: `genesis` (default) or `nemesis`. What differs is in
+`lib/config.mjs` (`PLANETS`):
+
+- **Chat**: both servers show the same chat, so only the Genesis recorder reads and answers it.
+- **3D replay and shorts**: Genesis only. The server sends an account to the planet of its level, and the
+  recorder's is on level 1: the game client would never load on Nemesis. The 2D replay works on both.
+- **Funnel**: on Nemesis it begins with the quests of L12.
+- **Daily video**: one each (below).
+
 ## The chat and its assistant
 
 `lib/chat.mjs` reads the planet's chat from `/rest/recorder/chat` every `RECORDER_CHAT_SECONDS` (5) and
@@ -71,7 +86,7 @@ same words as the backend funnel (`lib/quest-text.mjs`).
 http://127.0.0.1:4712/player (or "replay" next to a player on the dashboard): the planet as a map, a
 stretch of the tape played back - the last N minutes, or one player's time from their base on.
 Units are dots, buildings squares, each player in a colour, bots grey-red; shots are lines and
-explosions rings. The time line carries the moments that matter (quest passed, level, base,
+explosions flashes, a landing player waves in the colour of the player. The time line carries the moments that matter (quest passed, level, base,
 losses); a click on one in the list jumps there. Wheel zooms, drag moves, "Follow" keeps a base
 in view.
 
@@ -81,13 +96,16 @@ unit along that path to where it was next seen - the tape knows the future, so n
 but the pace in between. A stretch is at most 24 hours - as much as the tape holds (`RECORDER_KEEP_HOURS`, 24 by default, at most
 `RECORDER_MAX_MB`, 1024). A day is some 35 MB of track; 1024× plays it in under a minute and a half.
 
-The recorder watches planet 1 (Genesis) only. `state/planets.json` (`lib/planets.mjs`) says which planet the
+`state/planets.json` (`lib/planets.mjs`) says which planet the
 server ran since when: a replay is one planet, so a stretch over a change is cut to the later one.
 
 ## The daily video
 
 `scripts/daily-video.mjs` (Windows task "Razarion Daily Video") makes the last 24 hours into a time-lapse and
-puts it on YouTube. `scripts/render-video.mjs` films the whole planet; over a planet change it changes map and
+puts it on YouTube, at 17:20. Nemesis has its own task (`install-daily-video.ps1 -Planet nemesis`, 18:00, log and
+list of uploads in `state/nemesis/`); its picture is the part of the map where players were that day
+(`--box players`). The upload needs razarion-social with its tokens; from a checkout without them,
+`RAZARION_SOCIAL_DIR` in `.env` points to the one that has them. `scripts/render-video.mjs` films the whole planet; over a planet change it changes map and
 units with it, and the description says when.
 
 ## Replay in the real game client
@@ -160,4 +178,5 @@ which hold sizes and counts and nothing of the game.
    RECORDER_PORT=4712
    ```
 
-4. `npm install`, then `node recorder.mjs`, or `scheduled\install-recorder.ps1` for the Windows task.
+4. `npm install`, then `node recorder.mjs`, or `scheduled\install-recorder.ps1` for the Windows task
+   (`-Planet nemesis` for the second one).

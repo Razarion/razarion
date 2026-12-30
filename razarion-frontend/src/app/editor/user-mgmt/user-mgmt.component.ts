@@ -1,7 +1,10 @@
 import {Component, OnDestroy, OnInit} from '@angular/core';
 import {EditorPanel} from '../editor-model';
-import {QuestBackendInfo, UserBackendInfo, UserMgmtControllerClient} from 'src/app/generated/razarion-share';
+import {HttpClient as HttpClientAdapter, PlanetServerInfo, QuestBackendInfo, UserBackendInfo, UserMgmtControllerClient} from 'src/app/generated/razarion-share';
 import {TypescriptGenerator} from 'src/app/backend/typescript-generator';
+import {PlanetServersService} from 'src/app/backend/planet-servers.service';
+import {getPlanetPath} from 'src/app/auth/planet-path';
+import {mergePlanetUsers, PlanetUser} from './merge-planet-users';
 import {MessageService} from 'primeng/api';
 import {HttpClient} from '@angular/common/http';
 import {QuestCockpitComponent} from "../../game/cockpit/quest/quest-cockpit.component";
@@ -25,7 +28,7 @@ import {BabylonRenderServiceAccessImpl} from '../../game/renderer/babylon-render
  * A user as the table shows it: under a list heading, and keyed by list as well, since a new player
  * who just registered is in both lists. The row is the DTO itself, so edits land on it.
  */
-type UserRow = UserBackendInfo & { listName: string; rowKey: string; heading?: string };
+type UserRow = PlanetUser & { listName: string; rowKey: string; heading?: string };
 
 /** A column the table can be sorted by, a click on its heading. */
 export type UserSortField = 'lastLogin' | 'creation' | 'name' | 'callSign' | 'level' | 'base' | 'email';
@@ -83,11 +86,12 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   readonly searchLimit = 50;
   questOptions: { label: string, questId: number }[] = [];
   private userMgmtControllerClient: UserMgmtControllerClient;
+  private servers: PlanetServerInfo[] = [];
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** Only the newest request may fill the table; an older answer arriving late is dropped. */
   private loadSequence = 0;
   showDeleteDialog = false;
-  userToDelete: UserBackendInfo | null = null;
+  userToDelete: PlanetUser | null = null;
   // Per base: last unit id the camera jumped to, so a repeated "Move to" advances to the next unit.
   private lastMovedToUnitId = new Map<number, number>();
   // Rows whose game history is in flight, so a second expand does not fire a second query.
@@ -97,12 +101,14 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   constructor(private messageService: MessageService,
               private gwtAngularService: GwtAngularService,
               private renderService: BabylonRenderServiceAccessImpl,
+              private planetServers: PlanetServersService,
               httpClient: HttpClient) {
     super();
     this.userMgmtControllerClient = new UserMgmtControllerClient(TypescriptGenerator.generateHttpClientAdapter(httpClient))
   }
 
   ngOnInit(): void {
+    this.planetServers.servers().then(servers => this.servers = servers);
     this.loadAllQuestOptions();
   }
 
@@ -124,7 +130,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   }
 
   private questBackendInfo2Option(questBackendInfo: QuestBackendInfo): string {
-    return ` lvl: ${questBackendInfo.levelNumber} ${QuestCockpitComponent.conditionTriggerToTitle(questBackendInfo.conditionConfig.conditionTrigger)} '${questBackendInfo.id}'`
+    return ` lvl: ${questBackendInfo.levelNumber} ${QuestCockpitComponent.conditionTriggerToTitle(questBackendInfo.conditionConfig?.conditionTrigger)} '${questBackendInfo.id}'`
   }
 
   ngOnDestroy(): void {
@@ -153,12 +159,12 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
     this.loading = true;
     const query = this.searchText.trim();
     const lists: Promise<UserRow[]> = this.searching()
-      ? this.userMgmtControllerClient.searchUserBackendInfos({query})
+      ? this.askAll(client => client.searchUserBackendInfos({query}))
         .then(users => UserMgmtComponent.toRows(users, `Search "${query}"`))
       : Promise.all([
-        this.userMgmtControllerClient.getNewestUserBackendInfos(),
-        this.userMgmtControllerClient.getNewestRegisteredUserBackendInfos(),
-        this.userMgmtControllerClient.getNewestSavedUserBackendInfos()
+        this.askAll(client => client.getNewestUserBackendInfos()),
+        this.askAll(client => client.getNewestRegisteredUserBackendInfos()),
+        this.askAll(client => client.getNewestSavedUserBackendInfos())
       ]).then(([newest, registered, saved]) => [
         ...UserMgmtComponent.toRows(newest, 'Newest players'),
         ...UserMgmtComponent.toRows(saved, 'Newest saves'),
@@ -181,6 +187,34 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
         this.loading = false;
       }
     });
+  }
+
+  /** The list from every planet's server, for the bases and the connections; one of them is enough. */
+  private askAll(call: (client: UserMgmtControllerClient) => Promise<UserBackendInfo[]>): Promise<PlanetUser[]> {
+    return this.planetServers.askAll((adapter: HttpClientAdapter) => call(new UserMgmtControllerClient(adapter)))
+      .then(answers => {
+        const failed = answers.filter(answer => answer.result === null);
+        if (failed.length === answers.length) {
+          throw failed[0].error;
+        }
+        if (failed.length > 0) {
+          this.messageService.add({
+            severity: 'warn',
+            summary: `${failed.map(answer => answer.server.name).join(', ')} does not answer`,
+            detail: `Bases and connections there are missing in the list.`
+          });
+        }
+        return mergePlanetUsers(answers);
+      });
+  }
+
+  /**
+   * The server of the planet the player's level belongs to: level, quests, unlocks and crystals reach
+   * his running game and his base only there.
+   */
+  private clientOf(user: UserBackendInfo): UserMgmtControllerClient {
+    const server = this.servers.find(planetServer => planetServer.planetId === user.planetId);
+    return server ? new UserMgmtControllerClient(this.planetServers.adapter(server.path)) : this.userMgmtControllerClient;
   }
 
   /**
@@ -264,7 +298,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   }
 
   /** An empty list has no heading either, so a search that finds nobody shows the table's empty message. */
-  static toRows(users: UserBackendInfo[], listName: string): UserRow[] {
+  static toRows(users: PlanetUser[], listName: string): UserRow[] {
     if (users.length === 0) {
       return [];
     }
@@ -305,7 +339,9 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   }
 
   onSaveLevel(userBackendInfo: UserBackendInfo): void {
-    this.userMgmtControllerClient.setLevel(userBackendInfo.userId, userBackendInfo.levelId).catch(err =>
+    this.clientOf(userBackendInfo).setLevel(userBackendInfo.userId, userBackendInfo.levelId)
+      // The level decides the planet, and with it the server of the next change
+      .then(() => this.loadUsers()).catch(err =>
       this.messageService.add({
         severity: 'error',
         summary: `Can not save level`,
@@ -315,7 +351,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   }
 
   onSetLevelResetQuests(userBackendInfo: UserBackendInfo): void {
-    this.userMgmtControllerClient.setLevelResetQuests(userBackendInfo.userId, userBackendInfo.levelId)
+    this.clientOf(userBackendInfo).setLevelResetQuests(userBackendInfo.userId, userBackendInfo.levelId)
       .then(() => {
         this.messageService.add({
           severity: 'success',
@@ -334,7 +370,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   }
 
   onSaveCrystals(userBackendInfo: UserBackendInfo): void {
-    this.userMgmtControllerClient.setCrystals(userBackendInfo.userId, userBackendInfo.crystals).catch(err =>
+    this.clientOf(userBackendInfo).setCrystals(userBackendInfo.userId, userBackendInfo.crystals).catch(err =>
       this.messageService.add({
         severity: 'error',
         summary: `Can not save crystals`,
@@ -344,7 +380,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   }
 
   onSaveCompletedQuestIds(userBackendInfo: UserBackendInfo): void {
-    this.userMgmtControllerClient.setCompletedQuests(userBackendInfo.userId, userBackendInfo.completedQuestIds).catch(err =>
+    this.clientOf(userBackendInfo).setCompletedQuests(userBackendInfo.userId, userBackendInfo.completedQuestIds).catch(err =>
       this.messageService.add({
         severity: 'error',
         summary: `Can not save completed quests`,
@@ -354,7 +390,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   }
 
   onSaveUnlockedIds(userBackendInfo: UserBackendInfo): void {
-    this.userMgmtControllerClient.setUnlocked(userBackendInfo.userId, userBackendInfo.unlockedIds).catch(err =>
+    this.clientOf(userBackendInfo).setUnlocked(userBackendInfo.userId, userBackendInfo.unlockedIds).catch(err =>
       this.messageService.add({
         severity: 'error',
         summary: `Can not save completed quests`,
@@ -365,7 +401,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
 
   onSaveActiveQuest(userBackendInfo: UserBackendInfo) {
     if (userBackendInfo.activeQuest || userBackendInfo.activeQuest === 0) {
-      this.userMgmtControllerClient.activateQuest(userBackendInfo.userId, userBackendInfo.activeQuest).catch(err =>
+      this.clientOf(userBackendInfo).activateQuest(userBackendInfo.userId, userBackendInfo.activeQuest).catch(err =>
         this.messageService.add({
           severity: 'error',
           summary: `Can not active quest`,
@@ -373,7 +409,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
           sticky: true
         }));
     } else {
-      this.userMgmtControllerClient.deactivateQuest(userBackendInfo.userId).catch(err =>
+      this.clientOf(userBackendInfo).deactivateQuest(userBackendInfo.userId).catch(err =>
         this.messageService.add({
           severity: 'error',
           summary: `Can not deactive quest`,
@@ -395,7 +431,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
     this.loadUsers();
   }
 
-  askDeleteUser(userBackendInfo: UserBackendInfo) {
+  askDeleteUser(userBackendInfo: PlanetUser) {
     this.userToDelete = userBackendInfo;
     this.showDeleteDialog = true;
   }
@@ -410,7 +446,7 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
       return;
     }
     const userId = this.userToDelete.userId;
-    this.userMgmtControllerClient.deleteUser(userId)
+    this.deleteOnAllPlanets(this.userToDelete)
       .then(() => {
         this.messageService.add({
           severity: 'success',
@@ -431,6 +467,23 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
       });
   }
 
+  /**
+   * Every server deletes the base on its own planet; the user goes with the first call. The one with the
+   * base comes first: if it does not answer, nothing is deleted yet and the user is still in the list.
+   */
+  private async deleteOnAllPlanets(user: PlanetUser): Promise<void> {
+    const servers = [...await this.planetServers.servers()]
+      .sort((a, b) => Number(b.path === user.basePlanet?.path) - Number(a.path === user.basePlanet?.path));
+    for (const server of servers) {
+      await new UserMgmtControllerClient(this.planetServers.adapter(server.path)).deleteUser(user.userId);
+    }
+  }
+
+  /** The base is on the planet of the running game; the ids of another planet's bases mean others here. */
+  canMoveTo(user: PlanetUser): boolean {
+    return this.gameAvailable() && user.basePlanet?.path === getPlanetPath();
+  }
+
   // True only while the game engine is running (in-game editor). Opened via the backend URL the WASM
   // client never boots, so there is no camera to move — the "Move to" button stays disabled there.
   gameAvailable(): boolean {
@@ -439,9 +492,9 @@ export class UserMgmtComponent extends EditorPanel implements OnInit, OnDestroy 
   }
 
   // Scrolls the camera to a unit of the user's base. Repeated clicks cycle through that base's units.
-  moveToBase(userBackendInfo: UserBackendInfo): void {
+  moveToBase(userBackendInfo: PlanetUser): void {
     const baseId = userBackendInfo.baseId;
-    if (baseId === null || baseId === undefined || !this.gameAvailable()) {
+    if (baseId === null || baseId === undefined || !this.canMoveTo(userBackendInfo)) {
       return;
     }
     const facade = this.gwtAngularService.gwtAngularFacade;

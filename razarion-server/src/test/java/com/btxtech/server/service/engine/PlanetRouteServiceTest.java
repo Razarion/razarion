@@ -1,5 +1,6 @@
 package com.btxtech.server.service.engine;
 
+import com.btxtech.server.model.engine.PlanetServerInfo;
 import com.btxtech.server.model.ui.GameUiContextEntity;
 import com.btxtech.server.repository.ui.GameUiContextRepository;
 import org.junit.jupiter.api.Assertions;
@@ -59,6 +60,9 @@ class PlanetRouteServiceTest {
         GameUiContextEntity planet2 = gameUiContext(118);
         when(gameUiContextRepository.findByMinimalLevelNumberDesc(1)).thenReturn(List.of(planet1));
         when(gameUiContextRepository.findByMinimalLevelNumberDesc(12)).thenReturn(List.of(planet2, planet1));
+        when(planet1.getMinimalLevelNumber()).thenReturn(1);
+        when(planet2.getMinimalLevelNumber()).thenReturn(12);
+        when(gameUiContextRepository.findByMinimalLevelNumberDesc(Integer.MAX_VALUE)).thenReturn(List.of(planet2, planet1));
         when(serverGameEngineService.planetId()).thenReturn(thisPlanetId);
         return new PlanetRouteService(gameUiContextRepository, levelCrudService, serverGameEngineService, paths);
     }
@@ -67,5 +71,33 @@ class PlanetRouteServiceTest {
         GameUiContextEntity gameUiContextEntity = mock(GameUiContextEntity.class);
         when(gameUiContextEntity.getPlanetId()).thenReturn(planetId);
         return gameUiContextEntity;
+    }
+
+    /** The page reports to the root server whatever the planet; its path says which one it meant. */
+    @Test
+    void planetIdOfPath() {
+        PlanetRouteService planetRouteService = setup(117, "117:,118:/planet2");
+        Assertions.assertEquals(118, planetRouteService.planetIdOfPath("/planet2"));
+        Assertions.assertEquals(117, planetRouteService.planetIdOfPath(""));
+        Assertions.assertEquals(117, planetRouteService.planetIdOfPath(null));
+        Assertions.assertEquals(117, planetRouteService.planetIdOfPath("/nobody"));
+        // The client itself talks to the server of its planet and names no path
+        Assertions.assertEquals(118, setup(118, "117:,118:/planet2").planetIdOfPath(null));
+    }
+
+    @Test
+    void planetServersLowestLevelFirst() {
+        List<PlanetServerInfo> planetServers = setup(118, "118:/planet2,117:").planetServers();
+        Assertions.assertEquals(List.of(117, 118), planetServers.stream().map(PlanetServerInfo::getPlanetId).toList());
+        Assertions.assertEquals(List.of("", "/planet2"), planetServers.stream().map(PlanetServerInfo::getPath).toList());
+        Assertions.assertEquals(List.of(1, 12), planetServers.stream().map(PlanetServerInfo::getMinimalLevel).toList());
+    }
+
+    @Test
+    void onePlanetIsItsOwnServer() {
+        List<PlanetServerInfo> planetServers = setup(117, "").planetServers();
+        Assertions.assertEquals(1, planetServers.size());
+        Assertions.assertEquals(117, planetServers.get(0).getPlanetId());
+        Assertions.assertEquals("", planetServers.get(0).getPath());
     }
 }

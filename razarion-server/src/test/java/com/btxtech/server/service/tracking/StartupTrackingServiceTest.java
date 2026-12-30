@@ -22,7 +22,7 @@ class StartupTrackingServiceTest {
     /** Old enough to be past the grace period in which a session may still be booting. */
     private static final Date LONG_AGO = new Date(System.currentTimeMillis() - 60 * MINUTE);
 
-    private final StartupTrackingService startupTrackingService = new StartupTrackingService(null);
+    private final StartupTrackingService startupTrackingService = new StartupTrackingService(null, null);
 
     @Test
     void sessionWithoutTerminatedRecordBecomesAborted() {
@@ -152,5 +152,21 @@ class StartupTrackingServiceTest {
 
     private StartupTaskJson task(String gameSessionUuid, String taskEnum, Date serverTime) {
         return new StartupTaskJson().gameSessionUuid(gameSessionUuid).taskEnum(taskEnum).serverTime(serverTime);
+    }
+
+    /**
+     * The player's planet runs on another server and the page reloaded to go there. That is no
+     * startup: neither the record nor an abort reconstructed from its tasks may show up.
+     */
+    @Test
+    void aRedirectToAnotherPlanetIsNoStartup() {
+        StartupTaskJson task = new StartupTaskJson();
+        task.setGameSessionUuid("session-1");
+        task.setTaskEnum("WASM_BOOTSTRAP");
+        task.setServerTime(LONG_AGO);
+        StartupTerminatedJson redirected = new StartupTerminatedJson()
+                .gameSessionUuid("session-1").successful(false).redirected(true).serverTime(LONG_AGO);
+
+        assertTrue(startupTrackingService.resolveTerminated(List.of(task), List.of(redirected)).isEmpty());
     }
 }

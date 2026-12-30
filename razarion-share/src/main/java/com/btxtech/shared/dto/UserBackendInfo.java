@@ -29,6 +29,8 @@ public class UserBackendInfo {
      */
     private List<GameHistoryEntry> gameHistoryEntries;
     private Integer baseId;
+    /** The planet of the player's level - the server to ask for everything that touches his game. */
+    private Integer planetId;
     private Date systemConnectionOpened;
     private Date systemConnectionClosed;
     private boolean systemConnectionOpen;
@@ -174,6 +176,14 @@ public class UserBackendInfo {
 
     public void setGameHistoryEntries(List<GameHistoryEntry> gameHistoryEntries) {
         this.gameHistoryEntries = gameHistoryEntries;
+    }
+
+    public @Nullable Integer getPlanetId() {
+        return planetId;
+    }
+
+    public void setPlanetId(Integer planetId) {
+        this.planetId = planetId;
     }
 
     public @Nullable Integer getBaseId() {

@@ -1,15 +1,18 @@
 import { HttpClient as HttpClientAdapter, RestResponse } from '../generated/razarion-share';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { PLANET_PATH } from '../auth/planet-path';
 
 
 export class TypescriptGenerator {
-    static generateHttpClientAdapter(httpClient: HttpClient): HttpClientAdapter {
+    /** @param planetPath the server to ask, see PLANET_PATH; without it the one of the player's planet. */
+    static generateHttpClientAdapter(httpClient: HttpClient, planetPath: string | null = null): HttpClientAdapter {
         return new class implements HttpClientAdapter {
             readonly httpClient = httpClient;
             request<R>(requestConfig: { method: string; url: string; queryParams?: any; data?: any; copyFn?: ((data: R) => R) | undefined; }): RestResponse<R> {
               return new Promise((resolve, error) => {
                     this.httpClient.request(requestConfig.method, "/" + requestConfig.url, {
                         body: requestConfig.data,
+                        context: new HttpContext().set(PLANET_PATH, planetPath),
                         params: TypescriptGenerator.toHttpParams(requestConfig.queryParams)
                     }).subscribe({
                         next: (objectNameIds: any) => {

@@ -23,7 +23,7 @@
 }
 <!-- Longest-connected first: the rows worth a second look are the ones that have been sitting
      there, not the one that just arrived. -->
-<p-table [value]="rows" dataKey="userId" sortField="openedMillis" [sortOrder]="1">
+<p-table [value]="rows" dataKey="rowKey" sortField="openedMillis" [sortOrder]="1">
     <ng-template pTemplate="caption">
         <div class="flex items-center gap-3" style="flex-wrap: wrap">
             <p-button icon="pi pi-refresh" styleClass="p-button-rounded p-button-text p-button-sm"
@@ -32,6 +32,11 @@
             <span title="System open, game not - a client still starting up, on HOLD, or one that never got there">
                 {{systemOnlyCount}} without game connection
             </span>
+            @if (unreachable.length > 0) {
+                <span style="color: #ff7f8a" title="Its rows are from the last answer">
+                    {{unreachable.join(', ')}} does not answer
+                </span>
+            }
             <span class="inline-flex items-center gap-2" style="margin-left:auto">
                 <p-toggleswitch [(ngModel)]="autoRefresh" (ngModelChange)="onAutoRefreshChange()"
                                 title="Reload every 5 seconds"></p-toggleswitch>
@@ -48,6 +53,10 @@
             <th style="white-space: nowrap" pSortableColumn="userId">
                 User id
                 <p-sortIcon field="userId"></p-sortIcon>
+            </th>
+            <th style="white-space: nowrap" pSortableColumn="planetName" title="The planet whose server holds the connection">
+                Planet
+                <p-sortIcon field="planetName"></p-sortIcon>
             </th>
             <th style="white-space: nowrap" pSortableColumn="itemCount"
                 title="Base name and the number of units and buildings it owns">
@@ -100,6 +109,9 @@
             <td style="font-family: monospace">
                 {{row.userId}}
             </td>
+            <td style="white-space: nowrap">
+                {{row.planetName}}
+            </td>
             <td style="white-space: nowrap" [title]="row.baseTitle">
                 @if (row.baseId !== null) {
                     {{row.baseText}}
@@ -144,7 +156,7 @@
     </ng-template>
     <ng-template pTemplate="emptymessage">
         <tr>
-            <td colspan="11">Nobody is connected.</td>
+            <td colspan="12">Nobody is connected.</td>
         </tr>
     </ng-template>
 </p-table>

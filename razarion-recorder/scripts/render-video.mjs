@@ -2,9 +2,10 @@
 // Chrome, piped into ffmpeg. Frame by frame rather than screen-recorded, so a slow machine makes a
 // slow render instead of a jerky video.
 //
-//   node scripts/render-video.mjs --minutes 1440 --speed 64 --out day.mp4
+//   node scripts/render-video.mjs --minutes 1440 --speed 64 --out day.mp4 [--planet nemesis]
 //
-// The view is the whole planet, --box x0,y0,x1,y1 (metres) for a part of it. Where the server changed
+// The view is the whole planet, --box x0,y0,x1,y1 (metres) for a part of it,
+// --box players for the part where the players were (lib/view-box.mjs). Where the server changed
 // its planet in the stretch (state/planets.json), the video changes map and units with it. ffmpeg comes from razarion-social's ffmpeg-static (--ffmpeg to point elsewhere).
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
@@ -12,6 +13,8 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { planetPeriods, readPlanets } from '../lib/planets.mjs';
+import { settings, STATE_DIR } from '../lib/config.mjs';
+import { playersBox } from '../lib/view-box.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
@@ -19,20 +22,29 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
   return acc;
 }, []));
 
-const URL_BASE = args.url || 'http://127.0.0.1:4712';
+const URL_BASE = args.url || `http://127.0.0.1:${settings.port}`;
 const MINUTES = Number(args.minutes || 1440);
 const SPEED = Number(args.speed || 64);
 const FPS = Number(args.fps || 30);
 const OUT = path.resolve(args.out || `replay-${MINUTES}min-${SPEED}x.mp4`);
-const BOX = args.box ? args.box.split(',').map(Number) : null;
 const W = 1920, H = 1080;
 const to = Date.now(), from = to - MINUTES * 60000;
-const parts = planetPeriods(readPlanets(path.join(here, '../state/planets.json')), from, to);
-if (!parts.length) throw new Error('state/planets.json knows no planet yet');
+const parts = planetPeriods(readPlanets(path.join(STATE_DIR, 'planets.json')), from, to);
+if (!parts.length) throw new Error(`${STATE_DIR}/planets.json knows no planet yet`);
+let BOX = null;
+if (args.box === 'players') {
+  const { planet, from: start, to: end } = parts.at(-1);
+  const track = await (await fetch(`${URL_BASE}/api/replay?from=${start}&to=${end}`)).json();
+  if (track.error) throw new Error(`no track to find the players in: ${track.error}`);
+  BOX = playersBox(track, planet);
+  console.log(`box of the players: ${BOX ?? 'none, the whole planet'}`);
+} else if (args.box) {
+  BOX = args.box.split(',').map(Number);
+}
 // The planet fills the height, the panel takes the rest of the width
 const [viewW, viewH] = BOX ? [BOX[2] - BOX[0], BOX[3] - BOX[1]] : [parts.at(-1).planet.width, parts.at(-1).planet.height];
 const PANEL = W - Math.min(W - 480, Math.round(H * viewW / viewH));
-const FFMPEG = args.ffmpeg || path.resolve(here, '../../razarion-social/pipeline/node_modules/ffmpeg-static/ffmpeg.exe');
+const FFMPEG = args.ffmpeg || path.join(settings.socialDir, 'pipeline/node_modules/ffmpeg-static/ffmpeg.exe');
 if (!existsSync(FFMPEG)) throw new Error(`ffmpeg not found: ${FFMPEG}`);
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -83,6 +95,7 @@ for (const part of parts) {
 const meta = { from: loaded[0].from, to: loaded.at(-1).to, items: loaded.reduce((n, part) => n + part.items, 0) };
 
 await page.evaluate((speed) => {
+  pace = speed; // blasts and landings last in the time of the video
   const panel = document.createElement('div');
   panel.id = 'vp';
   panel.innerHTML = `<h1>Razarion</h1><div class="sub">The live server, ${speed}× faster</div>
@@ -91,8 +104,17 @@ await page.evaluate((speed) => {
     <div class="row"><span class="sw" style="background:${BOT_COLOR}"></span>Bots</div>
     <div class="row"><span class="sw" style="background:${HUMAN_COLORS[0]}"></span><span class="sw" style="background:${HUMAN_COLORS[1]}"></span><span class="sw" style="background:${HUMAN_COLORS[2]}"></span>Players</div>
     <div class="row"><span style="display:inline-block;width:18px;height:3px;background:rgb(255,230,120)"></span>Shots</div>
+    <div class="row"><canvas id="vpSpawn" width="40" height="40" style="width:40px;height:40px;margin:0 -8px"></canvas>A player lands</div>
+    <div class="row"><canvas id="vpBlast" width="40" height="40" style="width:40px;height:40px;margin:0 -8px"></canvas>Explosion</div>
     <div class="foot">Circles move, squares are buildings.<br>Free to play at razarion.com</div>`;
   document.body.appendChild(panel);
+  for (const [id, r] of [['vpSpawn', [7, 15]], ['vpBlast', [10]]]) {
+    const icon = document.getElementById(id).getContext('2d');
+    if (id === 'vpBlast') { icon.fillStyle = '#ffc23d'; icon.beginPath(); icon.arc(20, 20, 6, 0, Math.PI * 2); icon.fill(); }
+    icon.strokeStyle = id === 'vpBlast' ? '#ff9a3c' : HUMAN_COLORS[0];
+    icon.lineWidth = 2.5;
+    for (const radius of r) { icon.beginPath(); icon.arc(20, 20, radius, 0, Math.PI * 2); icon.stroke(); }
+  }
   window.__fmtDay = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' });
   window.__fmtTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich', hour12: false });
 }, SPEED);

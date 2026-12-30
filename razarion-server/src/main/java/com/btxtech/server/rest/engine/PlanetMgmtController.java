@@ -5,10 +5,13 @@ import com.btxtech.server.gameengine.ServerGameEngineControl;
 import com.btxtech.server.gameengine.ServerRestartAnnouncementService;
 import com.btxtech.server.model.Roles;
 import com.btxtech.server.model.engine.BackupPlanetOverview;
+import com.btxtech.server.model.engine.PlanetServerInfo;
 import com.btxtech.server.model.UserEntity;
 import com.btxtech.server.repository.UserRepository;
 import com.btxtech.shared.datatypes.UserContext;
 import com.btxtech.server.service.engine.PlanetBackupService;
+import com.btxtech.server.service.engine.PlanetCrudService;
+import com.btxtech.server.service.engine.PlanetRouteService;
 import com.btxtech.server.service.engine.ServerGameEngineService;
 import com.btxtech.server.service.engine.ServerTerrainShapeService;
 import com.btxtech.shared.datatypes.LifecyclePacket;
@@ -52,6 +55,8 @@ public class PlanetMgmtController {
     private final ServerRestartAnnouncementService serverRestartAnnouncementService;
     private final LevelService levelService;
     private final UserRepository userRepository;
+    private final PlanetRouteService planetRouteService;
+    private final PlanetCrudService planetCrudService;
     private final Object reloadLook = new Object();
 
     public PlanetMgmtController(BaseItemService baseItemService,
@@ -62,7 +67,11 @@ public class PlanetMgmtController {
                                 PlanetBackupService planetBackupService, BotService botService,
                                 ServerRestartAnnouncementService serverRestartAnnouncementService,
                                 LevelService levelService,
-                                UserRepository userRepository) {
+                                UserRepository userRepository,
+                                PlanetRouteService planetRouteService,
+                                PlanetCrudService planetCrudService) {
+        this.planetRouteService = planetRouteService;
+        this.planetCrudService = planetCrudService;
         this.userRepository = userRepository;
         this.serverRestartAnnouncementService = serverRestartAnnouncementService;
         this.levelService = levelService;
@@ -252,6 +261,19 @@ public class PlanetMgmtController {
             logger.warn(e.getMessage(), e);
             throw e;
         }
+    }
+
+    /**
+     * The planets and where their servers are. The backend page asks each of them for what only it
+     * knows: who is connected and who has a base.
+     */
+    @GetMapping("planetServers")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public List<PlanetServerInfo> planetServers() {
+        List<PlanetServerInfo> planetServers = planetRouteService.planetServers();
+        planetServers.forEach(planetServer ->
+                planetServer.setName(planetCrudService.read(planetServer.getPlanetId()).getInternalName()));
+        return planetServers;
     }
 
     @GetMapping("loadAllBackupBaseOverviews")

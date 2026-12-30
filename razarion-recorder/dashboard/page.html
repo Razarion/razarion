@@ -46,10 +46,12 @@
 </head>
 <body>
 <header>
-  <h1>Razarion Recorder</h1>
+  <h1>Razarion Recorder <span id="planet"></span></h1>
   <span id="server" class="muted"></span>
   <span id="updated" class="muted"></span>
   <a href="/player" style="color:var(--accent);text-decoration:none">Replay ▶</a>
+  <a href="http://127.0.0.1:4712" style="color:var(--accent);text-decoration:none">Genesis</a>
+  <a href="http://127.0.0.1:4714" style="color:var(--accent);text-decoration:none">Nemesis</a>
 </header>
 <main>
   <section>
@@ -68,7 +70,7 @@
     <h2>Funnel <span class="muted" id="funnelNote"></span></h2>
     <div class="scroll"><table id="funnel"></table></div>
   </section>
-  <section class="wide">
+  <section class="wide" id="momentsSection">
     <h2>Moments <span class="muted">· shorts from rules.json, filmed from the tape, handed to the social engine</span></h2>
     <div class="scroll"><table id="moments"></table></div>
   </section>
@@ -111,6 +113,9 @@ function stateClass(state) {
 
 function renderStatus(s) {
   $('server').textContent = s.server;
+  $('planet').textContent = s.planet?.name ? '· ' + s.planet.name : '';
+  document.title = `Razarion Recorder${s.planet?.name ? ' · ' + s.planet.name : ''}`;
+  $('momentsSection').hidden = s.client === false;
   $('updated').textContent = 'updated ' + time(s.now);
   const c = s.connection, f = s.feed, t = s.tape;
   const rows = [

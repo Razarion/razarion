@@ -1,4 +1,4 @@
-import {getPlanetPath} from '../../auth/auth.interceptor';
+import {getPlanetPath} from '../../auth/planet-path';
 import {Component, NgZone, OnDestroy} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {ServerRestartPresenter} from '../../gwtangular/GwtAngularFacade';

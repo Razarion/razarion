@@ -3,6 +3,7 @@ package com.btxtech.server.service.tracking;
 import com.btxtech.server.model.tracking.PageRequest;
 import com.btxtech.server.model.tracking.UserActivity;
 import com.btxtech.server.model.tracking.UserActivityType;
+import com.btxtech.server.service.engine.PlanetRouteService;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,10 +31,12 @@ public class UserActivityService {
      */
     private static final Duration RETENTION = Duration.ofDays(90);
     private final MongoTemplate mongoTemplate;
+    private final PlanetRouteService planetRouteService;
     private final Logger logger = LoggerFactory.getLogger(UserActivityService.class);
 
-    public UserActivityService(MongoTemplate mongoTemplate) {
+    public UserActivityService(MongoTemplate mongoTemplate, PlanetRouteService planetRouteService) {
         this.mongoTemplate = mongoTemplate;
+        this.planetRouteService = planetRouteService;
     }
 
     @PostConstruct
@@ -51,7 +54,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(Integer.toString(baseId));
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -65,7 +68,7 @@ public class UserActivityService {
                     .userId(userId)
                     .detail(Integer.toString(questConfigId))
                     .detail2(Integer.toString(levelNumber));
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -78,7 +81,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(Integer.toString(levelNumber));
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -91,7 +94,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .httpSessionId(httpSessionId);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -108,7 +111,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .gameSessionUuid(gameSessionUuid);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -122,7 +125,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(detail);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -135,7 +138,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(detail);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -147,7 +150,7 @@ public class UserActivityService {
                     .userActivityType(UserActivityType.PROGRESS_FACEBOOK_STARTED)
                     .serverTime(new Date())
                     .userId(userId);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -160,7 +163,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(detail);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -178,7 +181,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(detail);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -191,7 +194,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(detail);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -204,7 +207,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(detail);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }
@@ -217,7 +220,7 @@ public class UserActivityService {
                     .serverTime(new Date())
                     .userId(userId)
                     .detail(detail);
-            mongoTemplate.save(userActivity, USER_ACTIVITY);
+            mongoTemplate.save(userActivity.planetId(planetRouteService.thisPlanetIdOrNull()), USER_ACTIVITY);
         } catch (Exception e) {
             logger.warn(e.getMessage(), e);
         }

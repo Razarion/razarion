@@ -42,6 +42,7 @@ public class LoadGameUiContextlTask extends AbstractStartupTask {
                         deferredStartup.failed(new IllegalStateException("planet redirect loop"));
                         return;
                     }
+                    reportRedirect();
                     PlanetPath.set(json.getString("planetPath"));
                     JsWindow.reload();
                     return;
@@ -64,6 +65,14 @@ public class LoadGameUiContextlTask extends AbstractStartupTask {
 
         fetchJson(PlanetPath.prefix("/rest/game-ui-context-control/cold" + takeLandingCellQuery()), bearerToken, onSuccess, onError);
     }
+
+    /**
+     * Tells the tracking that this start goes on at another server (index.html). Before the path is
+     * stored: the record is about the planet this start was for. Without it every change of planet
+     * counted as an abandoned start.
+     */
+    @JSBody(script = "try { if (window.RAZ_redirected) { window.RAZ_redirected(); } } catch (e) {}")
+    private static native void reportRedirect();
 
     /**
      * The landing cell the player tapped on the loading screen (index.html, arm land=pick), as a

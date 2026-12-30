@@ -47,6 +47,7 @@ import com.btxtech.shared.gameengine.planet.model.SyncResourceItem;
 import com.btxtech.shared.gameengine.planet.quest.QuestService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.inject.Provider;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import org.slf4j.Logger;
@@ -54,9 +55,11 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 public class ServerGameEngineControl implements GameLogicListener, BaseRestoreProvider, PlanetTickListener {
@@ -94,6 +97,8 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
      * being picked up (departure-show.ts), some six seconds, more on a slow phone.
      */
     static final long DEPARTURE_MILLIS = 10_000;
+    /** How long the automatic backup waits for the next tick: the planet may be standing still. */
+    private static final long SNAPSHOT_WAIT_SECONDS = 10;
     /** Players who left for another planet, and when (System.nanoTime) their base goes. */
     private final Map<String, Long> departures = new ConcurrentHashMap<>();
     private boolean running;
@@ -281,6 +286,48 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
         BackupPlanetInfo backupPlanetInfo = planetService.backup();
         planetBackupService.saveBackup(backupPlanetInfo);
         logger.info("ServerGameEngineControl.backupPlanet() in: " + (System.currentTimeMillis() - time));
+    }
+
+    /**
+     * The backup of a shutdown does not exist after a crash; without this one everything since the last
+     * deploy would be gone, and on Nemesis the bases stay for good.
+     * <p>
+     * The snapshot is taken between two ticks, on the tick thread; only the saving happens here. An
+     * empty planet is not saved: the newest backup is what the next start loads, and after a failed
+     * restore it must not be an empty one.
+     */
+    @Scheduled(initialDelayString = "${razarion.planet.auto-backup-minutes:30}",
+            fixedDelayString = "${razarion.planet.auto-backup-minutes:30}", timeUnit = TimeUnit.MINUTES)
+    public void backupPlanetAutomatically() {
+        if (!running) {
+            return;
+        }
+        try {
+            CompletableFuture<BackupPlanetInfo> snapshot = new CompletableFuture<>();
+            AtomicLong snapshotMillis = new AtomicLong();
+            runInTick(() -> {
+                long time = System.currentTimeMillis();
+                try {
+                    snapshot.complete(planetService.backup());
+                } catch (Throwable t) {
+                    snapshot.completeExceptionally(t);
+                }
+                snapshotMillis.set(System.currentTimeMillis() - time);
+            });
+            BackupPlanetInfo backupPlanetInfo = snapshot.get(SNAPSHOT_WAIT_SECONDS, TimeUnit.SECONDS);
+            if (backupPlanetInfo.getPlayerBaseInfos().isEmpty()) {
+                logger.info("Automatic backup skipped: no player base on the planet");
+                return;
+            }
+            long time = System.currentTimeMillis();
+            planetBackupService.saveAutomaticBackup(backupPlanetInfo);
+            logger.info("Automatic backup: {} bases, {} ms in the tick, {} ms to save",
+                    backupPlanetInfo.getPlayerBaseInfos().size(), snapshotMillis.get(), System.currentTimeMillis() - time);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            logger.warn("Automatic backup failed", e);
+        }
     }
 
     public void restorePlanet(BackupPlanetOverview backupPlanetOverview) {

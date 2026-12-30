@@ -95,7 +95,8 @@
   <div class="legend">
     <span class="sw k-quest"></span>quest passed &nbsp; <span class="sw k-level"></span>level up<br>
     <span class="sw k-base"></span>base created &nbsp; <span class="sw k-loss"></span>loss<br>
-    ● unit &nbsp; ■ building &nbsp; grey: bots<br>
+    ● unit &nbsp; ■ building &nbsp; red: bots<br>
+    waves in a player's colour: a player lands<br>
     Wheel zooms, drag moves, space plays.
   </div>
 </aside>
@@ -108,7 +109,11 @@ const KIND_COLOR = { quest: '#3fae5c', level: '#3f86d6', base: '#b07ad8', loss: 
 const HUMAN_COLORS = ['#ffd23f', '#3fd0ff', '#ff6fb5', '#7dff6a', '#ff9a3c', '#b89bff', '#ffffff', '#4dffd2'];
 const BOT_COLOR = 'rgba(205,120,105,0.85)';
 const SHOT_MS = 250;
-const BLAST_MS = 1200;
+// Effects last this long on the screen, at any speed: in the time of the game a blast was over between
+// two frames of the 64x video. pace: the speed of whoever draws frame by frame (scripts/render-video.mjs).
+const BLAST_MS = 700;
+const SPAWN_MS = 2500;
+let pace = null;
 
 let track = null;
 let now = 0;
@@ -261,15 +266,15 @@ function draw() {
     ctx.strokeStyle = `rgba(255,230,120,${1 - (now - t) / SHOT_MS})`;
     ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
   }
-  // Explosions: a ring where something blew up
+  const speed = pace ?? Number($('speed').value);
+  for (const spawn of track.spawns) {
+    const f = (now - spawn.t) / (SPAWN_MS * speed);
+    if (f >= 0 && f < 1) drawSpawn(...toScreen(spawn.x, spawn.y), f, colorOf(spawn.base));
+  }
   for (const item of track.items) {
-    if (!item.explode || item.died == null || now < item.died || now - item.died > BLAST_MS) continue;
-    const pos = lastPosition(item);
-    const [sx, sy] = toScreen(pos[0], pos[1]);
-    const f = (now - item.died) / BLAST_MS;
-    ctx.strokeStyle = `rgba(255,120,60,${1 - f})`;
-    ctx.lineWidth = 2 * devicePixelRatio;
-    ctx.beginPath(); ctx.arc(sx, sy, (4 + 18 * f) * devicePixelRatio, 0, Math.PI * 2); ctx.stroke();
+    if (!item.explode || item.died == null) continue;
+    const f = (now - item.died) / (BLAST_MS * speed);
+    if (f >= 0 && f < 1) drawBlast(...toScreen(...lastPosition(item)), f, track.types[item.type]?.speed ? 12 : 20, item.id);
   }
   if (follow != null && fn) {
     // Ease toward the followed base rather than jump with every unit that moves
@@ -279,6 +284,54 @@ function draw() {
   lastPositions = positions;
 }
 let lastPositions = new Map();
+
+/** Something blew up: a flash, a ring and sparks, bigger for a building. f runs from 0 to 1. */
+function drawBlast(x, y, f, size, seed) {
+  const r = size * devicePixelRatio;
+  const out = 1 - (1 - f) ** 3; // fast at first
+  ctx.save();
+  ctx.globalAlpha = 1 - f;
+  const fire = ctx.createRadialGradient(x, y, 0, x, y, r * (0.5 + 0.5 * out));
+  fire.addColorStop(0, '#fffbe0'); fire.addColorStop(0.35, '#ffc23d'); fire.addColorStop(0.7, 'rgba(255,90,20,.8)'); fire.addColorStop(1, 'rgba(255,60,0,0)');
+  ctx.fillStyle = fire;
+  ctx.beginPath(); ctx.arc(x, y, r * (0.5 + 0.5 * out), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ff9a3c'; ctx.lineWidth = 2 * devicePixelRatio;
+  ctx.beginPath(); ctx.arc(x, y, r * (0.4 + out), 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 1.5 * devicePixelRatio;
+  ctx.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const a = seed + i * Math.PI * 2 / 7;
+    const from = r * (0.3 + 0.9 * out), to = r * (0.6 + 1.1 * out);
+    ctx.moveTo(x + Math.cos(a) * from, y + Math.sin(a) * from); ctx.lineTo(x + Math.cos(a) * to, y + Math.sin(a) * to);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A player landed: three waves in the player's colour, dark below so they show on sand and grass. */
+function drawSpawn(x, y, f, color) {
+  ctx.save();
+  for (let i = 0; i < 3; i++) {
+    const wave = f * 2 - i * 0.5;
+    if (wave <= 0 || wave >= 1) continue;
+    ctx.beginPath(); ctx.arc(x, y, (6 + 40 * wave) * devicePixelRatio, 0, Math.PI * 2);
+    ctx.globalAlpha = 1 - wave * wave;
+    ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 6 * devicePixelRatio; ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = 3 * devicePixelRatio; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Where and when players got a new base: the first item of every base that was not there from the start. Bots do not count. */
+function spawnsOf({ items, bases }) {
+  const first = new Map();
+  for (const item of items) {
+    if (!bases[item.base]?.human) continue;
+    const known = first.get(item.base);
+    if (!known || (item.born ?? -Infinity) < (known.born ?? -Infinity)) first.set(item.base, item);
+  }
+  return [...first.values()].filter((item) => item.born != null).map((item) => ({ t: item.born, base: item.base, x: item.p[0][1], y: item.p[0][2] }));
+}
 
 // ---------------------------------------------------------------- time
 
@@ -336,6 +389,7 @@ async function load(query) {
   const data = await res.json();
   if (!res.ok || data.error) { $('status').textContent = data.error || 'could not load'; return; }
   track = data;
+  track.spawns = spawnsOf(track);
   baseColor = new Map();
   let n = 0;
   const humans = Object.entries(track.bases).filter(([, b]) => b.human);
@@ -370,6 +424,11 @@ async function load(query) {
   seek(track.from);
   setPlaying(true);
 }
+
+// Without a game client for this planet there is no 3D and no short (recorder lib/config.mjs PLANETS)
+fetch('/api/status').then((r) => r.json()).then((s) => {
+  $('watch3d').hidden = $('short').hidden = s.client === false;
+}).catch(() => {});
 
 async function loadPlayers() {
   try {

@@ -1,6 +1,7 @@
 import {
   PageRequest,
   PageRequestType,
+  PlanetServerInfo,
   StartupTaskJson,
   StartupTerminatedJson,
   TrackingContainer,
@@ -94,6 +95,9 @@ interface Visitor {
   game: boolean;
   /** The client booted all the way through, so the engine ran and they could play. */
   engineRunning: boolean;
+  /** The planets of their starts, and of the ones that got through. */
+  gamePlanets: Set<number>;
+  enginePlanets: Set<number>;
   rdtCid: boolean;
   twclid: boolean;
   fbclid: boolean;
@@ -175,10 +179,56 @@ export class TrackingContainerAnalyzer {
   private device: DeviceFilter = 'all';
   /** Built from the container alone, so it survives a change of view or device. */
   private visitorCache: Visitor[] | null = null;
+  /** Lowest level first; empty until they are loaded. */
+  private planets: PlanetServerInfo[] = [];
+  private planet: number | null = null;
+  /** User id -> his level-ups in the range, oldest first. For the records that do not name their planet. */
+  private levelUpCache: Map<string, { time: number, level: number }[]> | null = null;
 
   setTrackingContainer(trackingContainer: TrackingContainer) {
     this.trackingContainer = trackingContainer;
     this.visitorCache = null;
+    this.levelUpCache = null;
+  }
+
+  setPlanets(planets: PlanetServerInfo[]) {
+    this.planets = planets;
+    this.visitorCache = null;
+  }
+
+  /** The planet the game table is about, null for all. The landing page counts are not affected. */
+  setPlanet(planetId: number | null) {
+    this.planet = planetId;
+  }
+
+  /**
+   * The planet of a record: the one the server stamped, and before it did (2026-12-30) the one of the
+   * player's level at that moment. Nobody known, or no level-up in the range: the first planet.
+   */
+  private planetOf(planetId: number | null | undefined, userId: string | null | undefined, serverTime: any): number | null {
+    if (planetId !== null && planetId !== undefined) {
+      return planetId;
+    }
+    if (this.levelUpCache === null) {
+      this.levelUpCache = new Map();
+      for (const activity of this.userActivities()) {
+        if (activity.userActivityType === UserActivityType.LEVEL_UP && activity.userId) {
+          const levelUps = this.levelUpCache.get(activity.userId) ?? [];
+          levelUps.push({time: new Date(activity.serverTime).getTime(), level: Number(activity.detail)});
+          this.levelUpCache.set(activity.userId, levelUps);
+        }
+      }
+    }
+    const time = new Date(serverTime).getTime();
+    const level = (userId ? this.levelUpCache.get(userId) ?? [] : [])
+      .filter(levelUp => levelUp.time <= time)
+      .reduce((highest, levelUp) => Math.max(highest, levelUp.level), 1);
+    return this.planetOfLevel(level);
+  }
+
+  private planetOfLevel(level: number): number | null {
+    const reached = this.planets.filter(planet => planet.minimalLevel <= level);
+    return (reached[reached.length - 1] ?? this.planets[0])?.planetId ?? null;
   }
 
   setView(view: FunnelView) {
@@ -236,11 +286,21 @@ export class TrackingContainerAnalyzer {
   }
 
   countGame(): number {
-    return this.visitors().filter(visitor => visitor.game).length;
+    return this.visitors().filter(visitor => this.openedGame(visitor)).length;
   }
 
   countEngineRunning(): number {
-    return this.visitors().filter(visitor => visitor.engineRunning).length;
+    return this.visitors().filter(visitor => this.planet === null
+      ? visitor.engineRunning : visitor.enginePlanets.has(this.planet)).length;
+  }
+
+  /** A page request names no planet; without a start behind it, it counts for the first one. */
+  private openedGame(visitor: Visitor): boolean {
+    if (this.planet === null) {
+      return visitor.game;
+    }
+    return visitor.gamePlanets.has(this.planet)
+      || (visitor.game && visitor.gamePlanets.size === 0 && this.planet === this.planets[0]?.planetId);
   }
 
   /**
@@ -266,7 +326,7 @@ export class TrackingContainerAnalyzer {
    */
   getBaseCreatedUserIds(): string[] {
     const usersPerSession = this.usersPerSession();
-    const basesBuilt = this.userIdsWith(UserActivityType.BASE_CREATED);
+    const basesBuilt = this.baseBuilderUserIds();
     const seenUserIds = new Set<string>();
     const baseCreated: string[] = [];
     // Only visitors who opened the game: the row is a share of the one above it, and a user is
@@ -430,7 +490,7 @@ export class TrackingContainerAnalyzer {
       if (visitor === undefined) {
         visitor = {
           key, httpSessionIds: new Set<string>(), landing: false, home: false, playClicked: false, game: false,
-          engineRunning: false, rdtCid: false, twclid: false, fbclid: false, utmSources: [], landingReferers: [],
+          engineRunning: false, gamePlanets: new Set<number>(), enginePlanets: new Set<number>(), rdtCid: false, twclid: false, fbclid: false, utmSources: [], landingReferers: [],
           clientReferrers: [], userAgents: []
         };
         visitors.set(key, visitor);
@@ -493,6 +553,7 @@ export class TrackingContainerAnalyzer {
         return;
       }
       visitor.game = true;
+      this.addPlanet(visitor.gamePlanets, task);
       if (task.referrer) {
         visitor.clientReferrers.push(task.referrer);
       }
@@ -503,6 +564,7 @@ export class TrackingContainerAnalyzer {
         return;
       }
       visitor.game = true;
+      this.addPlanet(visitor.gamePlanets, terminated);
       if (terminated.referrer) {
         visitor.clientReferrers.push(terminated.referrer);
       }
@@ -510,10 +572,18 @@ export class TrackingContainerAnalyzer {
         // The only startup stage worth a funnel row: the client booted through, so the engine runs
         // and the player could play. A terminated startup counts the failed boots too.
         visitor.engineRunning = true;
+        this.addPlanet(visitor.enginePlanets, terminated);
       }
     });
 
     return [...visitors.values()];
+  }
+
+  private addPlanet(planets: Set<number>, record: StartupTaskJson | StartupTerminatedJson) {
+    const planetId = this.planetOf(record.planetId, record.userId, record.serverTime);
+    if (planetId !== null) {
+      planets.add(planetId);
+    }
   }
 
   /** Every record the funnel correlates, whichever collection it came from. */
@@ -708,10 +778,13 @@ export class TrackingContainerAnalyzer {
     return usersPerSession;
   }
 
-  private userIdsWith(userActivityType: UserActivityType): Set<string> {
+  /** Who built a base, on the selected planet. */
+  private baseBuilderUserIds(): Set<string> {
     const userIds = new Set<string>();
     this.userActivities().forEach(userActivity => {
-      if (userActivity.userActivityType === userActivityType && userActivity.userId) {
+      if (userActivity.userActivityType === UserActivityType.BASE_CREATED && userActivity.userId
+        && (this.planet === null
+          || this.planetOf(userActivity.planetId, userActivity.userId, userActivity.serverTime) === this.planet)) {
         userIds.add(userActivity.userId);
       }
     });
@@ -723,6 +796,8 @@ export class TrackingContainerAnalyzer {
   }
 
   private getQuestsPassedUserId(userId: string) {
-    return this.userActivities().filter(userActivity => userActivity.userActivityType === UserActivityType.QUEST_PASSED && userActivity.userId === userId);
+    return this.userActivities().filter(userActivity => userActivity.userActivityType === UserActivityType.QUEST_PASSED && userActivity.userId === userId
+      // The quest's own level names the planet as surely as the stamp does
+      && (this.planet === null || (userActivity.planetId ?? this.planetOfLevel(Number(userActivity.detail2))) === this.planet));
   }
 }

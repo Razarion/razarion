@@ -44,6 +44,36 @@ public class StartupTaskJson {
      */
     private String userId;
     private String httpSessionId;
+    /** The planet this start was for. Stamped by the server; null in records from before 2026-12-30. */
+    private Integer planetId;
+    /**
+     * Sent by the page only: the path of the server that runs the player's planet, as remembered in the
+     * browser. The page reports to the root server whatever the planet, so without it every page record
+     * would count for planet 1. Turned into {@link #planetId} on arrival and not stored.
+     */
+    private String planetPath;
+
+    public Integer getPlanetId() {
+        return planetId;
+    }
+
+    public void setPlanetId(Integer planetId) {
+        this.planetId = planetId;
+    }
+
+    public StartupTaskJson planetId(Integer planetId) {
+        this.planetId = planetId;
+        return this;
+    }
+
+    public String getPlanetPath() {
+        return planetPath;
+    }
+
+    public void setPlanetPath(String planetPath) {
+        this.planetPath = planetPath;
+    }
+
 
     public String getReferrer() {
         return referrer;

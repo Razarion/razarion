@@ -26,6 +26,9 @@
       <th pSortableColumn="serverTime">Server time
         <p-sortIcon field="serverTime"></p-sortIcon>
       </th>
+      <th pSortableColumn="planetId" title="Empty in older records">Planet
+        <p-sortIcon field="planetId"></p-sortIcon>
+      </th>
       <th pSortableColumn="successful">Outcome
         <p-sortIcon field="successful"></p-sortIcon>
       </th>
@@ -45,6 +48,9 @@
         [class.startup-tabbed-away]="outcome(startupTerminatedJson) === StartupOutcome.TABBED_AWAY">
       <td>
         {{ startupTerminatedJson.serverTime | date: 'dd.MM.yyyy HH:mm:ss' }}
+      </td>
+      <td>
+        {{ planet(startupTerminatedJson) || '-' }}
       </td>
       <td>
         {{ outcome(startupTerminatedJson) }}

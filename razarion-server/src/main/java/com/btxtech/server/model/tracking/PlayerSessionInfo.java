@@ -59,6 +59,8 @@ public class PlayerSessionInfo {
     private boolean baseCreated;
     /** The player owns a base right now, asked of the running planet. */
     private boolean baseAlive;
+    /** The planet of the attempt, null in records from before 2026-12-30. */
+    private Integer planetId;
     private int questsPassed;
     /** How many attempts this player had made in the window, this one included. Starts at 1. */
     private int attemptNumber;
@@ -190,6 +192,19 @@ public class PlayerSessionInfo {
 
     public PlayerSessionInfo baseCreated(boolean baseCreated) {
         this.baseCreated = baseCreated;
+        return this;
+    }
+
+    public Integer getPlanetId() {
+        return planetId;
+    }
+
+    public void setPlanetId(Integer planetId) {
+        this.planetId = planetId;
+    }
+
+    public PlayerSessionInfo planetId(Integer planetId) {
+        setPlanetId(planetId);
         return this;
     }
 

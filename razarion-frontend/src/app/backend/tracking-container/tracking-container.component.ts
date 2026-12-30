@@ -4,7 +4,7 @@ import {
   BaseItemTypeEditorControllerClient,
   ConnectionMgmtControllerClient,
   DailyProgress,
-  OpenConnectionInfo,
+  PlanetServerInfo,
   StartupTaskJson,
   StartupTerminatedJson,
   TrackerControllerImplClient,
@@ -40,6 +40,9 @@ import {FirstInteractionComponent} from '../first-interaction/first-interaction.
 import {FirstInteractionAnalyzer, FirstInteractionReport} from './first-interaction-analyzer';
 import {ChatLogComponent} from '../chat-log/chat-log.component';
 import {announceConnectionChange, clearConnectionTabNotice} from './connection-tab-notice';
+
+import {PlanetServersService} from '../planet-servers.service';
+import {ConnectionWatch} from './connection-watch';
 
 /** The tab values from the template. Strings, because that is what p-tabs binds. */
 const TAB_FUNNEL = '0';
@@ -105,6 +108,12 @@ export class TrackingContainerComponent implements OnInit, OnDestroy {
     Tablet: TrackingDevice.TABLET,
     Unknown: TrackingDevice.UNKNOWN
   };
+  /**
+   * Which planet the game table of the funnel is about, null for all. The landing page belongs to no
+   * planet and its table stays as it is.
+   */
+  planet: number | null = null;
+  planetOptions: { name: string, value: number | null }[] = [{name: 'All planets', value: null}];
   /** How far the daily table looks back. Ten days is a fortnight's worth of weekday shape. */
   /** Which tab is showing, and which ones have ever shown - see {@link onTabChange}. */
   activeTab: string = TAB_FUNNEL;
@@ -174,7 +183,6 @@ export class TrackingContainerComponent implements OnInit, OnDestroy {
   /** A day at the desk is a long list; past this the oldest fall off the end. */
   private static readonly MAX_CONNECTION_EVENTS = 200;
   private trackerControllerImplClient!: TrackerControllerImplClient;
-  private connectionMgmtControllerClient: ConnectionMgmtControllerClient;
   private userMgmtControllerClient: UserMgmtControllerClient;
   private baseItemTypeEditorControllerClient: BaseItemTypeEditorControllerClient;
   /**
@@ -184,19 +192,13 @@ export class TrackingContainerComponent implements OnInit, OnDestroy {
    */
   private questInfos = new Map<number, QuestRowInfo>();
   private connectionTimer: ReturnType<typeof setInterval> | null = null;
-  /**
-   * Who was connected at the previous poll, user id to display label. Null means there is nothing
-   * to compare against yet, which is not the same as nobody being connected.
-   */
-  private knownConnections: Map<string, string> | null = null;
+  private connectionWatch = new ConnectionWatch();
   private trackingContainerAnalyzer = new TrackingContainerAnalyzer();
   private attentionAnalyzer = new AttentionAnalyzer();
   private firstInteractionAnalyzer = new FirstInteractionAnalyzer();
 
-  constructor(httpClient: HttpClient, private zone: NgZone) {
+  constructor(httpClient: HttpClient, private zone: NgZone, private planetServers: PlanetServersService) {
     this.trackerControllerImplClient = new TrackerControllerImplClient(TypescriptGenerator.generateHttpClientAdapter(httpClient));
-    this.connectionMgmtControllerClient =
-      new ConnectionMgmtControllerClient(TypescriptGenerator.generateHttpClientAdapter(httpClient));
     this.userMgmtControllerClient =
       new UserMgmtControllerClient(TypescriptGenerator.generateHttpClientAdapter(httpClient));
     this.baseItemTypeEditorControllerClient =
@@ -208,7 +210,15 @@ export class TrackingContainerComponent implements OnInit, OnDestroy {
     // Attention read the same payload. The other two heavy requests wait for their tab.
     this.load();
     this.loadQuestInfos();
+    this.planetServers.servers().then(servers => this.onPlanetServers(servers));
     this.startConnectionWatch();
+  }
+
+  private onPlanetServers(servers: PlanetServerInfo[]): void {
+    this.planetOptions = [{name: 'All planets', value: null},
+      ...servers.map(server => ({name: server.name, value: server.planetId}))];
+    this.trackingContainerAnalyzer.setPlanets(servers);
+    this.recomputeFunnel();
   }
 
   /**
@@ -298,48 +308,21 @@ export class TrackingContainerComponent implements OnInit, OnDestroy {
       clearInterval(this.connectionTimer);
       this.connectionTimer = null;
     }
-    this.knownConnections = null;
+    this.connectionWatch.reset();
     clearConnectionTabNotice();
   }
 
   private pollConnections(): void {
-    this.connectionMgmtControllerClient.openConnections()
-      .then(infos => this.reportConnectionChanges(infos))
-      // A failed poll leaves the last picture standing on purpose: a server hiccup read as an empty
-      // list would announce every player leaving at once, and their return a minute later.
+    this.planetServers.askAll(adapter => new ConnectionMgmtControllerClient(adapter).openConnections())
+      .then(answers => {
+        const {joined, left} = this.connectionWatch.update(answers);
+        this.recordConnectionEvents(joined, left);
+        // Outside Angular: the notice starts a one-second pulse that only swaps the tab icon. Inside the
+        // zone every pulse ran a change detection of the whole backend, once a second for as long as
+        // the tab sat in the background.
+        this.zone.runOutsideAngular(() => announceConnectionChange(joined, left));
+      })
       .catch(reason => console.error(reason));
-  }
-
-  /**
-   * One entry per connected player, the same unit the connections table shows: a player counts as
-   * connected as soon as either of the two sockets is open, so a game socket joining a system
-   * socket that is already there is not an arrival.
-   */
-  private reportConnectionChanges(infos: OpenConnectionInfo[]): void {
-    const current = new Map<string, string>();
-    infos.forEach(info => current.set(info.userId, TrackingContainerComponent.connectionLabel(info)));
-    const previous = this.knownConnections;
-    this.knownConnections = current;
-    if (previous === null) {
-      return;   // The first poll only establishes what was already there.
-    }
-    const joined: string[] = [];
-    current.forEach((label, userId) => {
-      if (!previous.has(userId)) {
-        joined.push(label);
-      }
-    });
-    const left: string[] = [];
-    previous.forEach((label, userId) => {
-      if (!current.has(userId)) {
-        left.push(label);
-      }
-    });
-    this.recordConnectionEvents(joined, left);
-    // Outside Angular: the notice starts a one-second pulse that only swaps the tab icon. Inside the
-    // zone every pulse ran a change detection of the whole backend, once a second for as long as
-    // the tab sat in the background.
-    this.zone.runOutsideAngular(() => announceConnectionChange(joined, left));
   }
 
   /**
@@ -362,11 +345,6 @@ export class TrackingContainerComponent implements OnInit, OnDestroy {
 
   clearConnectionEvents(): void {
     this.connectionEvents = [];
-  }
-
-  /** The name if there is one; a uuid says nothing at tab width, so it is cut to its head. */
-  private static connectionLabel(info: OpenConnectionInfo): string {
-    return info.name ? info.name : info.userId.substring(0, 8);
   }
 
   /**
@@ -558,6 +536,10 @@ export class TrackingContainerComponent implements OnInit, OnDestroy {
     this.reloadDailyIfOpened();
   }
 
+  onPlanetChange() {
+    this.recomputeFunnel();
+  }
+
   onDailyDaysChange() {
     this.loadDailyProgress();
   }
@@ -580,6 +562,7 @@ export class TrackingContainerComponent implements OnInit, OnDestroy {
   private recomputeFunnel() {
     this.trackingContainerAnalyzer.setView(this.platform);
     this.trackingContainerAnalyzer.setDevice(this.device);
+    this.trackingContainerAnalyzer.setPlanet(this.planet);
     this.funnel = createStatistics(this.trackingContainerAnalyzer, questId => this.questInfos.get(questId));
   }
 }

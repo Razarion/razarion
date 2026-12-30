@@ -699,3 +699,62 @@ describe('TrackingContainerAnalyzer device filter', () => {
     expect(analyzer.countGame()).toBe(1);
   });
 });
+
+/** The planet filter of the game table. The landing page belongs to no planet. */
+describe('TrackingContainerAnalyzer planet filter', () => {
+  const GENESIS = 120;
+  const NEMESIS = 117;
+  const PLANETS = [{planetId: GENESIS, name: 'Genesis', path: '', minimalLevel: 1},
+    {planetId: NEMESIS, name: 'Nemesis', path: '/planet2', minimalLevel: 12}];
+
+  /** One player who flew: he built on both planets and passed a quest on each. */
+  function analyzerFor(stamped: boolean, planet: number | null) {
+    const at = (planetId: number, minute: number) =>
+      ({serverTime: new Date(2026, 11, 29, 10, minute), userId: 'u1', planetId: stamped ? planetId : null});
+    const analyzer = new TrackingContainerAnalyzer();
+    analyzer.setTrackingContainer({
+      pageRequests: [{pageRequestType: PageRequestType.HOME, httpSessionId: 's1'}],
+      startupTaskJsons: [],
+      startupTerminatedJson: [
+        {...at(GENESIS, 1), httpSessionId: 's1', gameSessionUuid: 'g1', successful: true},
+        {...at(NEMESIS, 21), httpSessionId: 's1', gameSessionUuid: 'g2', successful: true},
+        // Another visitor, who never got to Nemesis
+        {...at(GENESIS, 1), userId: 'u2', httpSessionId: 's2', gameSessionUuid: 'g3', successful: true}],
+      userActivities: [
+        {...at(GENESIS, 0), userActivityType: UserActivityType.USER_CREATED, httpSessionId: 's1'},
+        {...at(GENESIS, 0), userId: 'u2', userActivityType: UserActivityType.USER_CREATED, httpSessionId: 's2'},
+        {...at(GENESIS, 2), userActivityType: UserActivityType.BASE_CREATED},
+        {...at(GENESIS, 3), userActivityType: UserActivityType.QUEST_PASSED, detail: '358', detail2: '1'},
+        {...at(GENESIS, 20), userActivityType: UserActivityType.LEVEL_UP, detail: '12'},
+        {...at(NEMESIS, 22), userActivityType: UserActivityType.BASE_CREATED},
+        {...at(NEMESIS, 23), userActivityType: UserActivityType.QUEST_PASSED, detail: '500', detail2: '12'}]
+    } as unknown as TrackingContainer);
+    analyzer.setPlanets(PLANETS);
+    analyzer.setPlanet(planet);
+    return analyzer;
+  }
+
+  function counts(stamped: boolean, planet: number | null) {
+    const tables = createStatistics(analyzerFor(stamped, planet));
+    return {
+      home: tables.landingPage[0].count,
+      rows: tables.game.map(row => row.count),
+      quests: tables.game.slice(3).map(row => String(row.name).split(' ')[1])
+    };
+  }
+
+  // The stamp decides; without one the level the player had at that moment gives the same answer
+  [true, false].forEach(stamped => {
+    it(`splits the game table by planet, planet stamped: ${stamped}`, () => {
+      expect(counts(stamped, null)).toEqual({home: 1, rows: [2, 2, 1, 1, 1], quests: ['358', '500']});
+      expect(counts(stamped, GENESIS)).toEqual({home: 1, rows: [2, 2, 1, 1], quests: ['358']});
+      expect(counts(stamped, NEMESIS)).toEqual({home: 1, rows: [1, 1, 1, 1], quests: ['500']});
+    });
+  });
+
+  it('measures the first quest of the second planet against its first level', () => {
+    const row = createStatistics(analyzerFor(true, NEMESIS)).game[3];
+    expect(row.percent).toBe(100);
+    expect(row.referenceName).toBe('Level 12 reached (1)');
+  });
+});

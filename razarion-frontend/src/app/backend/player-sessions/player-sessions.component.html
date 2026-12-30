@@ -21,6 +21,7 @@
       <th>Time</th>
       <th>Player</th>
       <th title="Which ad click brought this session in; organic means no click id anywhere on it">Source</th>
+      <th title="The planet of this start; empty in older records">Planet</th>
       <th>Outcome</th>
       <th title="Highest level in this range; falls back to the current level of players that still exist">Level</th>
       <th title="Created a base in this range / owns one right now">Base</th>
@@ -52,6 +53,7 @@
           <span style="opacity:0.6"> · {{ originLabel(session) }}</span>
         }
       </td>
+      <td style="white-space: nowrap">{{ planet(session) || '—' }}</td>
       <td style="white-space: nowrap" [title]="outcomeTitle(session)">
         <span [style.color]="outcomeColor(session)">&#9679;</span>
         {{ outcomeLabel(session) }}
@@ -64,7 +66,7 @@
         @if (session.baseCreated) {
           <span title="Created a base during this attempt">created</span>
         } @else if (session.baseAlive) {
-          <span style="opacity:0.7" title="Owns a base right now, created earlier">has one</span>
+          <span style="opacity:0.7" title="Owns a base right now, created earlier">has one {{ basePlanet(session) ? '· ' + basePlanet(session) : '' }}</span>
         } @else {
           <span style="opacity:0.4" title="No base">—</span>
         }
@@ -76,7 +78,7 @@
   </ng-template>
   <ng-template pTemplate="expandedrow" let-session>
     <tr>
-      <td colspan="10">
+      <td colspan="11">
         <div class="grid grid-cols-12 gap-6 p-4">
           <div class="col-span-7">
             <b>Startup tasks</b>
@@ -126,7 +128,7 @@
   </ng-template>
   <ng-template pTemplate="emptymessage">
     <tr>
-      <td colspan="10">Nobody tried to start the game in this range.</td>
+      <td colspan="11">Nobody tried to start the game in this range.</td>
     </tr>
   </ng-template>
 </p-table>

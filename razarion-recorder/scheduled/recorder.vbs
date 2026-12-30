@@ -6,4 +6,6 @@ Set shell = CreateObject("WScript.Shell")
 recorder = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))
 shell.CurrentDirectory = recorder
 node = WScript.Arguments(0)
-WScript.Quit shell.Run("""" & node & """ """ & recorder & "\recorder.mjs""", 0, True)
+planet = "genesis"
+If WScript.Arguments.Count > 1 Then planet = WScript.Arguments(1)
+WScript.Quit shell.Run("""" & node & """ """ & recorder & "\recorder.mjs"" --planet " & planet, 0, True)

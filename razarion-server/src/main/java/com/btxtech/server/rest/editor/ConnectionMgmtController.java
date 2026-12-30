@@ -9,6 +9,7 @@ import com.btxtech.shared.datatypes.DecimalPosition;
 import com.btxtech.shared.dto.OpenConnectionInfo;
 import com.btxtech.shared.gameengine.LevelService;
 import com.btxtech.shared.gameengine.datatypes.PlayerBaseFull;
+import com.btxtech.shared.gameengine.datatypes.packets.PlayerBaseInfo;
 import com.btxtech.shared.gameengine.planet.BaseItemService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +23,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -96,6 +98,19 @@ public class ConnectionMgmtController {
         result.sort(Comparator.comparing(ConnectionMgmtController::openedAt,
                 Comparator.nullsLast(Comparator.reverseOrder())));
         return result;
+    }
+
+    /**
+     * The players with a base on this server's planet, for the history: its rows come from one server
+     * and that one knows the bases of its own planet only.
+     */
+    @PreAuthorize("hasAuthority('ADMIN')")
+    @GetMapping("baseUserIds")
+    public List<String> baseUserIds() {
+        return baseItemService.getPlayerBaseInfos().stream()
+                .map(PlayerBaseInfo::getUserId)
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     /**

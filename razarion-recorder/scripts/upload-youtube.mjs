@@ -1,6 +1,6 @@
 // Upload a rendered time-lapse to YouTube (private first, as razarion-social does), then set it public.
 // Run with cwd = razarion/razarion-social (its .env / .tokens.json):
-//   node ../razarion-recorder/scripts/upload-youtube.mjs <video.mp4> <thumbnail.png> "<title>" ["<note>"]
+//   node ../razarion-recorder/scripts/upload-youtube.mjs <video.mp4> <thumbnail.png> "<title>" ["<note>" [genesis|nemesis]]
 //   node ../razarion-recorder/scripts/upload-youtube.mjs --existing <videoId> <thumbnail.png>
 // The second form finishes a video that is up already: thumbnail, then public.
 //
@@ -17,10 +17,14 @@ const { postToYouTube } = await import(pathToFileURL(path.join(social, 'src/plat
 const { googleAccessToken } = await import(pathToFileURL(path.join(social, 'src/auth/google.mjs')));
 
 const existing = process.argv[2] === '--existing';
-const [video, thumbnail, title, note] = existing ? [null, process.argv[4]] : process.argv.slice(2);
+const [video, thumbnail, title, note, planet = 'genesis'] = existing ? [null, process.argv[4]] : process.argv.slice(2);
+const about = {
+  genesis: 'You are looking at Genesis, the planet where every new player starts: one big island with small ones off its coast. There the players fight the bots together. At level 12 they fly on to Nemesis, the planet where they fight each other.',
+  nemesis: 'You are looking at Nemesis, the planet for players from level 12 on. Here they fight the bots and each other, and a base stays until somebody destroys it or its owner gives it up. The picture shows the part of the planet where players were that day.',
+}[planet];
 const description = `A whole day on the Razarion live server, 64 times faster.
 
-Every dot is a unit, every square a building: bots in red, real players in colour, yellow lines are shots. You are looking at Genesis, the planet where every new player starts: one big island with small ones off its coast. There the players fight the bots together. At level 12 they fly on to Nemesis, the planet where they fight each other.${note ? `\n\n${note}` : ''}
+Every dot is a unit, every square a building: bots in red, real players in colour, yellow lines are shots, and waves in a player's colour show where a player lands. ${about}${note ? `\n\n${note}` : ''}
 
 Razarion is a free, open-source real-time strategy MMO that runs in the browser. Everyone plays on the same live planets, and they never stop.
 Play: https://www.razarion.com`;

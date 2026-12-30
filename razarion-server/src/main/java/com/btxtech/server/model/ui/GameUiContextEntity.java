@@ -42,6 +42,10 @@ public class GameUiContextEntity extends BaseEntity {
         return gameUiContextConfig;
     }
 
+    public Integer getMinimalLevelNumber() {
+        return minimalLevel != null ? minimalLevel.getNumber() : null;
+    }
+
     public Integer getPlanetId() {
         return planetEntity != null ? planetEntity.getId() : null;
     }

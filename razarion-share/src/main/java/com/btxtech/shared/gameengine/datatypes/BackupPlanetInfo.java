@@ -14,6 +14,8 @@ import java.util.List;
 public class BackupPlanetInfo {
     private Date date;
     private int planetId;
+    /** Made by the timer, not by a shutdown or by hand: only these are ever thinned out. */
+    private boolean automatic;
     private List<SyncBaseItemInfo> syncBaseItemInfos;
     private List<PlayerBaseInfo> playerBaseInfos;
     private List<BackupComparisionInfo> backupComparisionInfos;
@@ -32,6 +34,14 @@ public class BackupPlanetInfo {
 
     public void setPlanetId(int planetId) {
         this.planetId = planetId;
+    }
+
+    public boolean isAutomatic() {
+        return automatic;
+    }
+
+    public void setAutomatic(boolean automatic) {
+        this.automatic = automatic;
     }
 
     public List<SyncBaseItemInfo> getSyncBaseItemInfos() {
