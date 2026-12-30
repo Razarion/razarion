@@ -44,6 +44,10 @@ public enum SystemConnectionPacket implements ConnectionMarshaller.Packet {
     UNLOCKED_ITEM_LIMIT(UnlockedItemPacket.class),
     // Build: the master refused to build this item type at the chosen spot
     BUILD_REJECTED(Integer.class),
+    // Dead end (DeadEndProtection): a unit of this item type was given to a player without Razarion
+    UNIT_GIVEN(Integer.class),
+    // Dead end: neither Builder nor Factory. 1 = offer a new base, 0 = no longer needed
+    NEW_BASE_OFFER(Integer.class),
     // Chat
     CHAT_RECEIVE_MESSAGE(ChatMessage.class),
     // User

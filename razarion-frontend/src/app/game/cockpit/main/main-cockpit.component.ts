@@ -9,6 +9,7 @@ import {RadarComponent} from './radar/radar.component';
 import {MinimapNavComponent} from './radar/minimap-nav.component';
 import { CommonModule, NgClass } from '@angular/common';
 import {TooltipModule} from 'primeng/tooltip';
+import {Button} from 'primeng/button';
 import {Dialog} from 'primeng/dialog';
 import {LoginComponent} from '../../../auth/login/login.component';
 import {UserService} from '../../../auth/user.service';
@@ -36,6 +37,7 @@ import {TipService} from '../../tip/tip.service';
     NgClass,
     CommonModule,
     TooltipModule,
+    Button,
     Dialog,
     LoginComponent,
     UserComponent,
@@ -109,6 +111,8 @@ export class MainCockpitComponent implements MainCockpit {
    * looked yet. Marks the tech tree and, on a phone, the menu it is behind.
    */
   techTreeNews = false;
+  /** See offerNewBase. */
+  showNewBaseOffer = false;
   /**
    * The mark stays until the tech tree is opened, but it only pings four times (the stylesheet) and
    * then stands still - a still ring asks for nothing the next real prompt has to compete with. It
@@ -398,6 +402,35 @@ export class MainCockpitComponent implements MainCockpit {
       });
       this.tipService.onBuildRejected();
     });
+  }
+
+  /** No Harvester and no Razarion for one: the server gave him this unit (DeadEndProtection.java). */
+  unitGiven(itemTypeId: number): void {
+    this.zone.run(() => {
+      this.firstInteractionTrackerService.report('UNIT_GIVEN', 'type=' + itemTypeId);
+      this.messageService.add({
+        severity: 'success',
+        summary: 'Reinforcements!',
+        detail: 'You ran out of Razarion. Here is a new Harvester - it brings in more.',
+        life: 8000
+      });
+    });
+  }
+
+  /** Neither a Builder nor a Factory is left: this base can never be built up again. */
+  offerNewBase(offer: boolean): void {
+    this.zone.run(() => {
+      if (offer && !this.showNewBaseOffer) {
+        this.firstInteractionTrackerService.report('NEW_BASE_OFFERED');
+      }
+      this.showNewBaseOffer = offer;
+    });
+  }
+
+  acceptNewBase(): void {
+    this.showNewBaseOffer = false;
+    this.firstInteractionTrackerService.report('NEW_BASE_ACCEPTED');
+    this.gwtAngularService.gwtAngularFacade.itemCockpitBridge.surrenderBase();
   }
 
   /**

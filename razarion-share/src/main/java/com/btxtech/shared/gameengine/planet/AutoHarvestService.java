@@ -50,6 +50,11 @@ public class AutoHarvestService {
         harvestNearest(syncBaseItem);
     }
 
+    /** A unit that came without a factory has landed. */
+    public void onSpawnFinished(SyncBaseItem syncBaseItem) {
+        harvestNearest(syncBaseItem);
+    }
+
     private void harvestNearest(SyncBaseItem harvester) {
         try {
             if (baseItemService.get().getGameEngineMode() != GameEngineMode.MASTER) {

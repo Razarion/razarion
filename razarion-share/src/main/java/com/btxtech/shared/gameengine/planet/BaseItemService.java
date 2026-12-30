@@ -342,7 +342,7 @@ public class BaseItemService {
                     baseItemType.getPhysicalAreaConfig().getRadius(),
                     false,
                     new PlaceConfig().position(position).radius(SPAWN_FREE_POSITION_SEARCH_RADIUS));
-            logger.warning("Base spawn position " + position + " is occupied. Spawning at " + free);
+            logger.warning("Spawn position " + position + " is occupied. Spawning at " + free);
             return free;
         } catch (Exception e) {
             logger.log(Level.WARNING, "No free base spawn position near " + position, e);
@@ -518,6 +518,20 @@ public class BaseItemService {
         return syncBaseItem;
     }
 
+
+    /**
+     * A unit the player neither builds nor pays (DeadEndProtection on the server), at the free spot
+     * nearest to the position. The house space is not asked: a base full of Vipers needs its Harvester
+     * as much as any other.
+     */
+    public SyncBaseItem giveUnit(BaseItemType baseItemType, DecimalPosition position, PlayerBaseFull base) {
+        DecimalPosition free = freeSpawnPosition(baseItemType, position);
+        SyncBaseItem syncBaseItem = createSyncBaseItemUnlimited(baseItemType, free, 0, base);
+        syncBaseItem.setBuildup(1.0);
+        syncService.notifySendSyncBaseItem(syncBaseItem);
+        gameLogicService.onSpawnSyncItemStart(syncBaseItem);
+        return syncBaseItem;
+    }
 
     public void onTickInfo(long slaveTickCount, TickInfo tickInfo) {
         if (tickInfo.getTickCount() > slaveTickCount) {
@@ -727,16 +741,19 @@ public class BaseItemService {
     }
 
     private SyncBaseItem createSyncBaseItem(BaseItemType toBeBuilt, DecimalPosition position2d, double zRotation, PlayerBaseFull base) throws ItemLimitExceededException, HouseSpaceExceededException {
+        if (base.getCharacter().isHuman()) {
+            checkItemLimit4ItemAdding(toBeBuilt, 1, base);
+        }
+        return createSyncBaseItemUnlimited(toBeBuilt, position2d, zRotation, base);
+    }
+
+    private SyncBaseItem createSyncBaseItemUnlimited(BaseItemType toBeBuilt, DecimalPosition position2d, double zRotation, PlayerBaseFull base) {
         if (!isAlive(base)) {
             throw new BaseDoesNotExistException(base);
         }
 
         if (base.isAbandoned()) {
             throw new IllegalStateException();
-        }
-
-        if (base.getCharacter().isHuman()) {
-            checkItemLimit4ItemAdding(toBeBuilt, 1, base);
         }
 
         // TODO check item free range etc (use: BaseItemPlacerChecker) but not for factory
@@ -897,6 +914,19 @@ public class BaseItemService {
 
     public boolean isHouseSpaceExceeded(PlayerBaseFull playerBase, BaseItemType toBeBuiltType, int itemCount2Add) {
         return playerBase.getUsedHouseSpace() + itemCount2Add * toBeBuiltType.getConsumingHouseSpace() > playerBase.getHouseSpace() + planetConfig.getHouseSpace();
+    }
+
+    /** On the master only: a slave knows bases without their items. */
+    public Collection<PlayerBaseFull> getHumanBases() {
+        List<PlayerBaseFull> result = new ArrayList<>();
+        synchronized (bases) {
+            for (PlayerBase playerBase : bases.values()) {
+                if (playerBase.getCharacter().isHuman() && playerBase instanceof PlayerBaseFull) {
+                    result.add((PlayerBaseFull) playerBase);
+                }
+            }
+        }
+        return result;
     }
 
     public PlayerBaseFull getPlayerBaseFull4UserId(String userId) {

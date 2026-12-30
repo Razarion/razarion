@@ -66,6 +66,7 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
     private final Logger logger = LoggerFactory.getLogger(ServerGameEngineControl.class);
     private final Object reloadLook = new Object();
     private PlanetRouteService planetRouteService;
+    private DeadEndProtection deadEndProtection;
     private final InitializeService initializeService;
     private final PlanetService planetService;
     private final StaticGameConfigService staticGameConfigPersistence;
@@ -203,6 +204,12 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
     @Autowired(required = false)
     public void setPlanetRouteService(PlanetRouteService planetRouteService) {
         this.planetRouteService = planetRouteService;
+    }
+
+    /** As setPlanetRouteService. */
+    @Autowired(required = false)
+    public void setDeadEndProtection(DeadEndProtection deadEndProtection) {
+        this.deadEndProtection = deadEndProtection;
     }
 
     private boolean isOnForeignPlanet(String userId) {
@@ -615,6 +622,9 @@ public class ServerGameEngineControl implements GameLogicListener, BaseRestorePr
             }
         }
         removeDepartedBases();
+        if (deadEndProtection != null) {
+            deadEndProtection.onPostTick(departures::containsKey);
+        }
 //        Set<SyncBaseItem> tmpAlreadySentSyncBaseItems = alreadySentSyncBaseItems;
 //        alreadySentSyncBaseItems = new HashSet<>();
 //        pathingChangesDisruptor.onPostTick(synchronizationSendingContext.getCollisions(), tmpAlreadySentSyncBaseItems);

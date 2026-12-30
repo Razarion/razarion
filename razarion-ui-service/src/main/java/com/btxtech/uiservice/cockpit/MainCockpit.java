@@ -49,5 +49,16 @@ public interface MainCockpit {
      */
     void buildRejected(int itemTypeId);
 
+    /**
+     * The player had no Harvester and no Razarion for one: the server gave him this unit.
+     */
+    void unitGiven(int itemTypeId);
+
+    /**
+     * Neither a Builder nor a Factory is left, the base can never be built up again: offer a new one.
+     * False takes the offer back.
+     */
+    void offerNewBase(boolean offer);
+
     void clean();
 }

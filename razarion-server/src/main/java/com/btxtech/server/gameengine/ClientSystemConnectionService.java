@@ -177,6 +177,14 @@ public class ClientSystemConnectionService {
         sendToClient(userId, SystemConnectionPacket.BUILD_REJECTED, itemTypeId != null ? itemTypeId : 0);
     }
 
+    public void onUnitGiven(String userId, int itemTypeId) {
+        sendToClient(userId, SystemConnectionPacket.UNIT_GIVEN, itemTypeId);
+    }
+
+    public void onNewBaseOffer(String userId, boolean offer) {
+        sendToClient(userId, SystemConnectionPacket.NEW_BASE_OFFER, offer ? 1 : 0);
+    }
+
     public void onUnlockedItemLimit(String userId, Map<Integer, Integer> unlockedItemLimit, boolean blinking) {
         sendToClient(userId, SystemConnectionPacket.UNLOCKED_ITEM_LIMIT, new UnlockedItemPacket().unlockedItemLimit(unlockedItemLimit).availableUnlocks(blinking));
     }

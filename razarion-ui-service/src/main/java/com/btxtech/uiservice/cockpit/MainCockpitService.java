@@ -145,4 +145,12 @@ public class MainCockpitService {
         mainCockpit.buildRejected(itemTypeId);
     }
 
+    public void unitGiven(int itemTypeId) {
+        mainCockpit.unitGiven(itemTypeId);
+    }
+
+    public void offerNewBase(boolean offer) {
+        mainCockpit.offerNewBase(offer);
+    }
+
 }

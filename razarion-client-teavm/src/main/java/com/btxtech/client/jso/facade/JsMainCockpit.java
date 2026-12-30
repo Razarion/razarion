@@ -28,6 +28,8 @@ public class JsMainCockpit implements MainCockpit {
     @Override public void blinkAvailableUnlock(boolean show) { callMethod1B(js, "blinkAvailableUnlock", show); }
     @Override public void techTreeHasNews() { callMethod0(js, "techTreeHasNews"); }
     @Override public void buildRejected(int itemTypeId) { callMethod1I(js, "buildRejected", itemTypeId); }
+    @Override public void unitGiven(int itemTypeId) { callMethod1I(js, "unitGiven", itemTypeId); }
+    @Override public void offerNewBase(boolean offer) { callMethod1B(js, "offerNewBase", offer); }
     @Override public void clean() { callMethod0(js, "clean"); }
 
     @org.teavm.jso.JSBody(params = {"obj", "method", "a1", "a2", "a3"}, script = "obj[method](a1, a2, a3);")

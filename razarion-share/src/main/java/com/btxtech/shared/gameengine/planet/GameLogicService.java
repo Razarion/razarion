@@ -144,6 +144,8 @@ public class GameLogicService {
 
     public void onSpawnSyncItemFinished(SyncBaseItem syncBaseItem) {
         questServiceInstance.get().onSyncItemBuilt(syncBaseItem);
+        // A Harvester given to a player without Razarion (DeadEndProtection) goes to work by itself
+        autoHarvestServiceInstance.get().onSpawnFinished(syncBaseItem);
     }
 
 

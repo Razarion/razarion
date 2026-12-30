@@ -29,6 +29,12 @@ class HistoryRetentionTest {
     }
 
     @Test
+    void deadEndsAreKeptLong() {
+        assertEquals(LONG, HistoryService.retention(new GameHistory().type(GameHistoryType.DEAD_END_HARVESTER_GIVEN).source(GameHistorySource.HUMAN).userId("a")));
+        assertEquals(LONG, HistoryService.retention(new GameHistory().type(GameHistoryType.DEAD_END_NEW_BASE_OFFERED).source(GameHistorySource.HUMAN).userId("a")));
+    }
+
+    @Test
     void botKillsAndRemovalsStayAWeek() {
         assertEquals(WEEK, HistoryService.retention(kill(GameHistorySource.BOT, null, "b")));
         assertEquals(WEEK, HistoryService.retention(kill(GameHistorySource.HUMAN, "a", null)));

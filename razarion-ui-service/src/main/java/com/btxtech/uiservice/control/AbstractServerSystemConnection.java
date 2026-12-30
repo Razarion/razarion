@@ -77,6 +77,12 @@ public abstract class AbstractServerSystemConnection {
             case BUILD_REJECTED:
                 gameUiControl.onBuildRejected((Integer) param);
                 break;
+            case UNIT_GIVEN:
+                gameUiControl.onUnitGiven((Integer) param);
+                break;
+            case NEW_BASE_OFFER:
+                gameUiControl.onNewBaseOffer(param != null && (Integer) param == 1);
+                break;
             case UNLOCKED_ITEM_LIMIT:
                 userUiService.onUnlockItemLimitChanged((UnlockedItemPacket) param);
                 break;

@@ -137,6 +137,14 @@ public class DaggerUiBaseIntegrationTest {
             }
 
             @Override
+            public void unitGiven(int itemTypeId) {
+            }
+
+            @Override
+            public void offerNewBase(boolean offer) {
+            }
+
+            @Override
             public void buildRejected(int itemTypeId) {
             }
 

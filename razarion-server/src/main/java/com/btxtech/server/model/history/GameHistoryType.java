@@ -18,6 +18,10 @@ public enum GameHistoryType {
     // Base lifecycle (human and bot)
     BASE_CREATED,
     BASE_DEFEATED,
+    // Dead ends (DeadEndProtection): a Harvester given to a base without Razarion, a new base offered
+    // to one without Builder and Factory
+    DEAD_END_HARVESTER_GIVEN,
+    DEAD_END_NEW_BASE_OFFERED,
     // Item lifecycle (human and bot) - only finished/created items, never build progress
     ITEM_CREATED,
     ITEM_DESTROYED,

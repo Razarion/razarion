@@ -817,6 +817,12 @@ export interface MainCockpit {
   /** The server refused to build this item type where it was placed. See MainCockpit.buildRejected (Java). */
   buildRejected(itemTypeId: number): void;
 
+  /** The server gave a unit to a player who had no way left to Razarion. See MainCockpit.unitGiven (Java). */
+  unitGiven(itemTypeId: number): void;
+
+  /** Neither a Builder nor a Factory is left; false takes the offer back. See MainCockpit.offerNewBase (Java). */
+  offerNewBase(offer: boolean): void;
+
   clean(): void;
 }
 

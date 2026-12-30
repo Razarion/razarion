@@ -43,6 +43,14 @@ public class MainCockpitServiceTechTreeTest {
         }
 
         @Override
+        public void unitGiven(int itemTypeId) {
+        }
+
+        @Override
+        public void offerNewBase(boolean offer) {
+        }
+
+        @Override
         public void buildRejected(int itemTypeId) {
         }
 

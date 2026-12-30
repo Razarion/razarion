@@ -272,6 +272,30 @@ public class HistoryService {
         save(gameHistory);
     }
 
+    // ---------------------------------------------------------------- dead ends
+
+    /**
+     * Every single help, unlike the client's UNIT_GIVEN, which is sent once per page.
+     *
+     * @param helpCount the how manieth Harvester for this base since the server started
+     */
+    public void onDeadEndHarvesterGiven(PlayerBase base, Integer levelNumber, SyncBaseItem harvester, int helpCount) {
+        GameHistory gameHistory = deadEnd(GameHistoryType.DEAD_END_HARVESTER_GIVEN, base, levelNumber, helpCount);
+        applyItem(gameHistory, harvester);
+        save(gameHistory);
+    }
+
+    /** Once when the base gets into it, not each time the offer is repeated. */
+    public void onDeadEndNewBaseOffered(PlayerBase base, Integer levelNumber, int helpCount) {
+        save(deadEnd(GameHistoryType.DEAD_END_NEW_BASE_OFFERED, base, levelNumber, helpCount));
+    }
+
+    private GameHistory deadEnd(GameHistoryType type, PlayerBase base, Integer levelNumber, int helpCount) {
+        GameHistory gameHistory = new GameHistory().type(type);
+        applyActorBase(gameHistory, base);
+        return gameHistory.levelNumber(levelNumber).razarion((int) base.getResources()).helpCount(helpCount);
+    }
+
     // ---------------------------------------------------------------- item lifecycle (human + bot)
 
     /** A finished/created item (factory unit, placed building, no-spawn unit). Never a build-progress tick. */
@@ -649,6 +673,10 @@ public class HistoryService {
             case BASE_CREATED -> "Base created: " + h.getBaseName() + botSuffix(h) + pos(h);
             case BASE_DEFEATED -> "Base defeated: " + h.getTargetBaseName()
                     + (h.getBaseName() != null ? " destroyed by " + h.getBaseName() : " (removed/surrendered)") + pos(h);
+            case DEAD_END_HARVESTER_GIVEN -> "Dead end: " + itemDesc(h) + " given, no. " + h.getHelpCount()
+                    + " for " + h.getBaseName() + " (level " + h.getLevelNumber() + ", " + h.getRazarion() + " Razarion)" + pos(h);
+            case DEAD_END_NEW_BASE_OFFERED -> "Dead end: new base offered, no. " + h.getHelpCount()
+                    + " for " + h.getBaseName() + " (level " + h.getLevelNumber() + ", " + h.getRazarion() + " Razarion)";
             case ITEM_CREATED -> "Item created: " + itemDesc(h) + " for " + h.getBaseName() + botSuffix(h) + pos(h);
             case ITEM_DESTROYED -> "Item destroyed: " + itemDesc(h) + " of " + h.getTargetBaseName()
                     + (h.getBaseName() != null ? " by " + h.getBaseName() : " (removed)") + pos(h);

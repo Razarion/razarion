@@ -325,3 +325,17 @@
     <tech-tree></tech-tree>
   }
 </p-dialog>
+
+<p-dialog header="Your base is lost" appendTo="body" [modal]="true" [(visible)]="showNewBaseOffer"
+          [style]="{ width: '28rem', maxWidth: '90vw' }">
+  <div class="flex flex-col gap-4">
+    <span>
+      You have no Builder and no Factory left, so this base can't be built up again.
+      Start a new one with fresh Razarion - you keep your level and your quest.
+    </span>
+    <div class="flex justify-end gap-2">
+      <p-button label="Not now" severity="secondary" [text]="true" (onClick)="showNewBaseOffer = false"></p-button>
+      <p-button label="Start new base" icon="pi pi-refresh" (onClick)="acceptNewBase()"></p-button>
+    </div>
+  </div>
+</p-dialog>

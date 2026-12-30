@@ -137,6 +137,11 @@ export type InteractionKind =
   /** The server refused a placed building (the ground does not fit it), as `type=<itemTypeId>`.
    *  Not a player action - the placement was. */
   | 'BUILD_REJECTED'
+  /** The server gave the player a Harvester, as `type=<itemTypeId>`: he had none and no Razarion for one. */
+  | 'UNIT_GIVEN'
+  /** Neither Builder nor Factory left: a new base was offered, and taken. */
+  | 'NEW_BASE_OFFERED'
+  | 'NEW_BASE_ACCEPTED'
   /** The unload button pressed on the sailing quest, answered with "sail to the coast first"
    *  instead of the placer (TipGuide#holdsUnload, 2026-11-13). */
   | 'UNLOAD_HELD'

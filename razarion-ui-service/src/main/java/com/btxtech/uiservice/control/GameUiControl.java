@@ -120,6 +120,14 @@ public class GameUiControl { // Equivalent worker class is PlanetService
         cockpitService.buildRejected(itemTypeId != null ? itemTypeId : 0);
     }
 
+    public void onUnitGiven(Integer itemTypeId) {
+        cockpitService.unitGiven(itemTypeId != null ? itemTypeId : 0);
+    }
+
+    public void onNewBaseOffer(boolean offer) {
+        cockpitService.offerNewBase(offer);
+    }
+
     public void init() {
         abstractServerSystemConnection = serverSystemConnectionInstance.get();
         abstractServerSystemConnection.init();

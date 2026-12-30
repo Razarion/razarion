@@ -57,6 +57,36 @@ public class GameHistory {
     private Double x;
     private Double y;
 
+    // Dead end: what the base had left, and the how manieth help of this kind it was for the base
+    private Integer razarion;
+    private Integer helpCount;
+
+    public Integer getRazarion() {
+        return razarion;
+    }
+
+    public void setRazarion(Integer razarion) {
+        this.razarion = razarion;
+    }
+
+    public GameHistory razarion(Integer razarion) {
+        setRazarion(razarion);
+        return this;
+    }
+
+    public Integer getHelpCount() {
+        return helpCount;
+    }
+
+    public void setHelpCount(Integer helpCount) {
+        this.helpCount = helpCount;
+    }
+
+    public GameHistory helpCount(Integer helpCount) {
+        setHelpCount(helpCount);
+        return this;
+    }
+
     public Date getServerTime() {
         return serverTime;
     }
