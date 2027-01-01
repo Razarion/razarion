@@ -4,7 +4,7 @@ import {Diplomacy, PlanetChangePresenter} from '../../gwtangular/GwtAngularFacad
 import {BabylonRenderServiceAccessImpl} from '../renderer/babylon-render-service-access-impl.service';
 import {BabylonBaseItemImpl} from '../renderer/babylon-base-item.impl';
 import {GwtHelper} from '../../gwtangular/GwtHelper';
-import {getPlanetPath} from '../../auth/planet-path';
+import {getPlanetPath, setPlanetPath} from '../../auth/planet-path';
 import {TipService} from '../tip/tip.service';
 import {DepartureShow} from './departure-show';
 
@@ -34,6 +34,8 @@ export class PlanetChangeComponent implements PlanetChangePresenter {
   /** The picture goes white, the reload follows. */
   takingOff = false;
   private show: DepartureShow | null = null;
+  /** The path of the new planet's server; null: the old server sends the page on after the reload. */
+  private targetPath: string | null = null;
   /** Just landed: the note waits for the new base, see onOwnItemCreated. */
   private arrivalPending = PlanetChangeComponent.takeArrival();
   arrived = false;
@@ -57,10 +59,11 @@ export class PlanetChangeComponent implements PlanetChangePresenter {
     }
   }
 
-  onPlanetChange(): void {
+  onPlanetChange(planetPath: string | null): void {
     if (this.leaving) {
       return;
     }
+    this.targetPath = planetPath;
     this.zone.run(() => this.leaving = true);
     this.tipService.deactivate();
     this.show = new DepartureShow(this.renderService);
@@ -78,14 +81,35 @@ export class PlanetChangeComponent implements PlanetChangePresenter {
     }
     this.takingOff = true;
     try {
-      // The planet path at departure: the first reload still lands on this planet's server, which only
-      // sends the page on - the note waits for the page that runs under another path.
+      // The planet path at departure: without a target path the first reload still lands on this
+      // planet's server, which only sends the page on - the note waits for the page that runs under
+      // another path.
       localStorage.setItem(PlanetChangeComponent.ARRIVAL_KEY, 'from:' + getPlanetPath());
       localStorage.setItem(PlanetChangeComponent.FLASH_KEY, '1');
     } catch (e) {
       // No arrival note then, the flight works all the same
     }
-    setTimeout(() => window.location.reload(), PlanetChangeComponent.WHITE_OUT_MS);
+    setTimeout(() => {
+      this.headForTarget();
+      this.reloadPage();
+    }, PlanetChangeComponent.WHITE_OUT_MS);
+  }
+
+  /** Only right before the reload: until then this page still talks to the old planet's server. */
+  private headForTarget(): void {
+    if (this.targetPath == null) {
+      return;
+    }
+    try {
+      setPlanetPath(this.targetPath);
+    } catch (e) {
+      // The old server sends the page on
+    }
+  }
+
+  /** Own method for the test. */
+  reloadPage(): void {
+    window.location.reload();
   }
 
   closeArrival(): void {

@@ -91,6 +91,16 @@ public class ServerGameEngineService extends AbstractConfigCrudService<ServerGam
     }
 
     /**
+     * The config of a planet, for the editors: they edit the planet the page plays, whichever server answers.
+     */
+    @Transactional
+    public ServerGameEngineConfig read4Planet(int planetId) {
+        return ((ServerGameEngineConfigRepository) getJpaRepository()).findFirstByPlanetEntity_IdOrderById(planetId)
+                .orElseThrow(() -> new IllegalArgumentException("No SERVER_GAME_ENGINE_CONFIG for planet " + planetId))
+                .toServerGameEngineConfig();
+    }
+
+    /**
      * The planet this server runs.
      */
     @Transactional

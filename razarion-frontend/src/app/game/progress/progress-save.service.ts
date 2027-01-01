@@ -20,9 +20,11 @@ export type ProgressLinkResult = 'SENT' | 'INVALID_EMAIL' | 'TOO_MANY' | 'REGIST
  * There 2026-12-15..18 10 of 53 stopped the moment it came (before 4 of 77), 419 went from 90 to 74 %.
  * And it brings little: since 2026-11-17 509 players got the offer, 131 gave an address, 32 opened
  * the link, 6 of them came back another day - mostly players far on (now level 11-17). So it comes to
- * those who stayed: once quest 492, the last of level 12, is passed, as level 13 begins.
+ * those who stayed: once quest 492 is passed. It was the last quest of level 12; since Nemesis
+ * (2026-12-29) it is the last of level 13, which begins with quest 417 (unlock an item) - and until
+ * 2027-01-01 the offer still came at level 13, over the unlock quest and its tip.
  */
-export const PROGRESS_OFFER_LEVEL = 13;
+export const PROGRESS_OFFER_LEVEL = 14;
 /** The last quest of the level before {@link PROGRESS_OFFER_LEVEL}: passing it opens that level. */
 export const PROGRESS_OFFER_AFTER_QUEST = 492;
 /** A page that opens on the level or later. */
@@ -129,8 +131,8 @@ export class ProgressSaveService {
   }
 
   /**
-   * Once per browser, and only once there is something to lose. Passing quest 492 opens level 13, and
-   * the offer comes as soon as the level-up splash is gone. A page that opens on level 13 or later
+   * Once per browser, and only once there is something to lose. Passing quest 492 opens level 14, and
+   * the offer comes as soon as the level-up splash is gone. A page that opens on level 14 or later
    * offers it a while after loading.
    */
   onLevel(levelNumber: number): void {

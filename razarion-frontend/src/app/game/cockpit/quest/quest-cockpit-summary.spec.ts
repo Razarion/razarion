@@ -17,6 +17,12 @@ describe('QuestCockpitComponent compactProgressSummary', () => {
     expect(cockpit.compactProgressSummary).toBe('Viper built 3 of 9');
   });
 
+  it('keeps the count when title and text do not fit', () => {
+    cockpit.title = 'Sail to the marked region';
+    cockpit.progressRows = [{text: 'Transporter with cargo on region 0 of 1', done: false, actual: 0, target: 1, name: 'Transporter'}];
+    expect(cockpit.compactProgressSummary).toBe('Transporter 0/1');
+  });
+
   it('says each item type by name and count when there are several', () => {
     cockpit.progressRows = [
       {text: 'Radar built 1 of 1', done: true, actual: 1, target: 1, name: 'Radar'},
@@ -38,6 +44,10 @@ describe('QuestCockpitComponent compactProgressSummary', () => {
 /** A quest against other players says who counts, and when bots count as well. */
 describe('QuestCockpitComponent quest against other players', () => {
   function rowText(playersOnly: boolean, botBasesInformation: string | null): string {
+    return setup(playersOnly, botBasesInformation).progressRows[0].text;
+  }
+
+  function setup(playersOnly: boolean, botBasesInformation: string | null): any {
     const cockpit = Object.create(QuestCockpitComponent.prototype);
     cockpit.conditionConfig = {
       getConditionTrigger: () => 'SYNC_ITEM_KILLED',
@@ -48,7 +58,7 @@ describe('QuestCockpitComponent quest against other players', () => {
     cockpit.questDescriptionConfig = {getConditionConfig: () => cockpit.conditionConfig};
     cockpit.questProgressInfo = {getCount: () => 1, getBotBasesInformation: () => botBasesInformation};
     cockpit.setupProgress();
-    return cockpit.progressRows[0].text;
+    return cockpit;
   }
 
   it('names the other players', () => {
@@ -57,6 +67,12 @@ describe('QuestCockpitComponent quest against other players', () => {
 
   it('says that bots count too', () => {
     expect(rowText(true, 'All bots')).toBe('Units or buildings destroyed (bots count too) 1 of 2');
+  });
+
+  it('keeps the count on the phone strip', () => {
+    const strip = (bots: string | null) => Object.assign(setup(true, bots), {title: 'Attack other players'}).compactProgressSummary;
+    expect(strip(null)).toBe('1 of 2 destroyed');
+    expect(strip('All bots')).toBe('1 of 2 (bots count too)');
   });
 
   it('leaves the other kill quests as they are', () => {

@@ -765,6 +765,7 @@ public class JsonDeserializer {
         r.setType(deserializeEnum(json, "type", LifecyclePacket.Type.class));
         r.setDialog(deserializeEnum(json, "dialog", LifecyclePacket.Dialog.class));
         r.setRestartInSeconds(json.getNullableInt("restartInSeconds"));
+        r.setPlanetPath(json.isNullOrUndefined("planetPath") ? null : json.getString("planetPath"));
         return r;
     }
 

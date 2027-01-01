@@ -40,6 +40,12 @@ export class CockpitDisplayService {
    */
   lastPassedQuest: string | null = null;
 
+  /** Whether the player has a dialog open - nothing else may open over it by itself. */
+  get dialogOpen(): boolean {
+    return this.showUnlock || this.showInventory || this.showQuestDialog || this.showTechTreeDialog || this.showSettingsDialog
+      || this.showInfoDialog || this.showLoginDialog || this.showUserDialog || this.showSetUserNameDialog;
+  }
+
   openInfoDialog(mode: InfoDialogMode = 'info'): void {
     this.infoDialogMode = mode;
     this.showInfoDialog = true;

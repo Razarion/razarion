@@ -13,6 +13,15 @@ export function getPlanetPath(): string {
   }
 }
 
+/** The next page starts at the server with this path, as PlanetPath.set does on the WASM side. */
+export function setPlanetPath(path: string): void {
+  if (path) {
+    localStorage.setItem('razarion.planetPath', path);
+  } else {
+    localStorage.removeItem('razarion.planetPath');
+  }
+}
+
 /**
  * The server a request is for, by its path; null: the one of the player's planet. For the backend page,
  * which asks the servers of all planets.

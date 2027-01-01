@@ -35,6 +35,8 @@ export interface QuestProgressRow {
   constructionTypeId?: number;
   /** The item type's name, for a row of a quest that counts several types (compactProgressSummary). */
   name?: string;
+  /** What the phone's quest strip says when title and text do not fit, see compactProgressSummary. */
+  short?: string;
 }
 
 @Component({
@@ -83,6 +85,11 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
   /** How often the meter reads the construction under way - a factory site takes 8 s. */
   private static readonly CONSTRUCTION_POLL_MS = 400;
   private constructionPoll: ReturnType<typeof setInterval> | null = null;
+  /**
+   * Title and text the phone's quest strip holds on a 360 px screen, next to the meter and the quest list
+   * button (about 4.7 px a character). What is longer lost its end, and that is the count.
+   */
+  private static readonly STRIP_CHARACTERS = 42;
   private questDescriptionConfig?: QuestDescriptionConfig;
   private conditionConfig?: ConditionConfig;
   private questProgressInfo?: QuestProgressInfo;
@@ -132,13 +139,18 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
    * The progress for the phone's quest strip, one line next to the title and the meters. A quest
    * with several item types says each by name and count only: "Radar built 0 of 1 · Power Plant
    * built 0 of 1" was cut off after the first on a phone and the second building never showed
-   * (playtest 2026-12-13, quest 396). One row keeps its full text.
+   * (playtest 2026-12-13, quest 396). One row keeps its full text as long as it fits: "Attack other
+   * players" + "Units or buildings of other players destroyed 0 of 2" ended at "other..." (2027-01-01).
    */
   get compactProgressSummary(): string {
-    if (this.progressRows.length < 2) {
+    if (this.progressRows.length < 2
+      && (this.title ?? '').length + this.progressSummary.length <= QuestCockpitComponent.STRIP_CHARACTERS) {
       return this.progressSummary;
     }
     const rows = this.progressRows.map(row => {
+      if (row.short) {
+        return (row.done ? '✓ ' : '') + row.short;
+      }
       if (!row.name) {
         return (row.done ? '✓ ' : '') + row.text;
       }
@@ -347,8 +359,10 @@ export class QuestCockpitComponent implements QuestCockpit, OnDestroy {
           this.specificOrCount("Units or buildings destroyed", "destroyed");
         } else if (this.questProgressInfo?.getBotBasesInformation()) {
           this.specificOrCount("Units or buildings destroyed (bots count too)", "destroyed (bots count too)");
+          this.progressRows.forEach(row => row.short = `${row.actual} of ${row.target} (bots count too)`);
         } else {
           this.specificOrCount("Units or buildings of other players destroyed", "of other players destroyed");
+          this.progressRows.forEach(row => row.short = `${row.actual} of ${row.target} destroyed`);
         }
         break;
       }

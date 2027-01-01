@@ -105,12 +105,12 @@ public class JsGwtAngularFacade {
     }
 
     // Without the dialog (not wired yet) the page goes straight on to the other planet
-    @JSBody(params = {"facade"}, script =
-            "if (facade.planetChangePresenter) { facade.planetChangePresenter.onPlanetChange(); } else { window.location.reload(); }")
-    private static native void callOnPlanetChange(JSObject facade);
+    @JSBody(params = {"facade", "planetPath"}, script =
+            "if (facade.planetChangePresenter) { facade.planetChangePresenter.onPlanetChange(planetPath); } else { window.location.reload(); }")
+    private static native void callOnPlanetChange(JSObject facade, String planetPath);
 
-    public void onPlanetChange() {
-        callOnPlanetChange(facade);
+    public void onPlanetChange(String planetPath) {
+        callOnPlanetChange(facade, planetPath);
     }
 
     // --- Adapter creation for Angular-provided interfaces ---

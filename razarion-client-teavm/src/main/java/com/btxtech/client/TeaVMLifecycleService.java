@@ -116,7 +116,7 @@ public class TeaVMLifecycleService {
                 break;
             case PLANET_CHANGE:
                 gameUiControl.onPlanetChange();
-                gwtAngularService.onPlanetChange();
+                gwtAngularService.onPlanetChange(lifecyclePacket.getPlanetPath());
                 break;
             case SERVER_RESTART_ANNOUNCEMENT:
                 onServerRestartAnnouncement(lifecyclePacket.getRestartInSeconds());

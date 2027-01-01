@@ -37,6 +37,16 @@ public class ServerGameEngineEditorController {
         return serverGameEngineService.read(id);
     }
 
+    @GetMapping(value = "read4Planet/{planetId}", produces = APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ServerGameEngineConfig read4Planet(@PathVariable("planetId") int planetId) {
+        try {
+            return serverGameEngineService.read4Planet(planetId);
+        } catch (Throwable e) {
+            logger.warn(e.getMessage(), e);
+            throw e;
+        }
+    }
 
     @PostMapping(value = "update/resourceRegionConfig/{serverGameEngineConfigId}", consumes = APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAuthority('ADMIN')")

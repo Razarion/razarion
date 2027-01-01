@@ -17,7 +17,7 @@ This pulls forward what [`progression.md`](progression.md) §6 plans for Phase 4
 - **Cut at L12.** Planet 1 = PvE, L1–L11. Planet 2 = PvP, from L12. By L12 the player knows fighting, building, harvesting, water, transporter, boxes and unlocks. Being scrapped may happen on planet 2.
 - **Planet 2 needs no registration.** A guest can fly to planet 2 and fight there.
 - **Guilds only for registered players.**
-- **"Save your progress" is not on planet 1.** Where on planet 2 it goes is open (§7).
+- **"Save your progress" is not on planet 1.** On planet 2 it comes once quest 492, the last of L13, is passed (until 2027-01-01 at the start of L13, over the unlock quest 417: 6 of 28 players stopped there). Whether a better place exists is open (§7).
 - **Protection rules and guild costs come later** (§7). They are not part of the first steps.
 - **Two pods** (2026-12-27, after the prototype §8): one server per planet, planet 2 under `/planet2`.
 - **Region 1 twice is accepted** for the first version (§4 option a).
@@ -110,7 +110,7 @@ Two servers of the same build on one database: planet 117 on 8081 at the root, a
 - `razarion.planet.paths=117:,118:/planet2`: where each planet's server is. Without it there is one planet and nobody is sent anywhere. `PlanetRouteService` resolves level → `GAME_UI_CONTEXT` → planet → path. Tests: `PlanetRouteServiceTest`.
 - Routing by path, because the GKE ingress (gce) routes by host and path only: the planet-2 server has `server.servlet.context-path=/planet2`. The client keeps the path in the localStorage (`razarion.planetPath`) and puts it in front of REST, the connection and the health poll - no extra request at start. A server asked by a player of another planet answers the cold context with `planetPath` only; the client stores it and reloads. Terrain and height maps are per planet id and come from any server.
 - **Departure since 2026-12-29:** the client first shows beams picking up the units (`departure-show.ts`, about 6 s, can be skipped), then the dialog; the server removes the base 10 s after the level-up (`ServerGameEngineControl.DEPARTURE_MILLIS`).
-- Planet change on level-up (also via the backend): the base goes (as surrendered), the client gets `PLANET_CHANGE` and shows a dialog (where he goes, that it is PvP, what comes with him); on "Take off" it reloads, is sent on and starts on the new planet, where a note welcomes him. Level, xp, unlocks and crystals are the user's and stay. Tried: guest on planet 1, then logged in as admin (L12) in the same browser - lands on planet 2.
+- Planet change on level-up (also via the backend): the base goes (as surrendered), the client gets `PLANET_CHANGE` and shows a dialog (where he goes, that it is PvP, what comes with him); on "Take off" it reloads straight to the path the packet names and starts on the new planet, where a note welcomes him. Level, xp, unlocks and crystals are the user's and stay. Tried: guest on planet 1, then logged in as admin (L12) in the same browser - lands on planet 2.
 - The cockpit shows the planet's name, and "PvP" in red on a PvP planet.
 - Backups: per planet id already; both planets write their own.
 
@@ -124,9 +124,9 @@ Two servers of the same build on one database: planet 117 on 8081 at the root, a
 
 - Chat, presence, emotes and the community ticker live in one JVM: players on different planets do not see each other there.
 - Scheduled jobs and everything that is not per planet (mails, alarms, statistics, social pipeline) would run twice; one server has to be the primary.
-- Editor, recorder, director and `razarion-ai-content` speak to one server.
+- Recorder, director and `razarion-ai-content` speak to one server. The editors edit the planet the page plays since 2027-01-01 (`read4Planet`; before, they always read and saved config 3).
 - Client assumptions of planet 117: `MiniFog.NOOB_AREA`, `renderer/paths/planet-117.json` (ground paths), the terrain prefetch of the start planet.
-- The level-up costs two reloads (old server, then new one); the flight itself (animation, loading screen) is still plain.
+- The level-up costs one reload since 2027-01-01: `PLANET_CHANGE` carries the path of the new planet's server, and "Take off" stores it before it reloads. A client or server without it still takes two (old server, then new one).
 - A second pod: `razarion-server-p2` deployment and service, an ingress rule `/planet2/*`, the two properties.
 
 **Assessment:** two pods work with small changes in the engine and client; the work is in what is shared between players (chat, presence) and in the tools. One JVM with several planets would keep chat and tools as they are but needs the engine (Spring singletons) once per planet - the larger change.

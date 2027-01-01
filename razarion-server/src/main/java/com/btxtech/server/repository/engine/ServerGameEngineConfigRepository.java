@@ -14,6 +14,8 @@ import java.util.Optional;
 @Repository
 public interface ServerGameEngineConfigRepository extends JpaRepository<ServerGameEngineConfigEntity, Integer> {
 
+    Optional<ServerGameEngineConfigEntity> findFirstByPlanetEntity_IdOrderById(int planetId);
+
     @Query("""
             SELECT e.quest
             FROM ServerGameEngineConfigEntity sg

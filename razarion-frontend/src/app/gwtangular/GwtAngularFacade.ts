@@ -1033,7 +1033,8 @@ export interface ModelDialogPresenter {
  * Shows where the player goes and reloads when he takes off.
  */
 export interface PlanetChangePresenter {
-  onPlanetChange(): void;
+  /** @param planetPath the path of the new planet's server ("" for the root), null if it is not known. */
+  onPlanetChange(planetPath: string | null): void;
 }
 
 /**

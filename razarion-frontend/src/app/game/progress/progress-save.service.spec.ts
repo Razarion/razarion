@@ -37,30 +37,32 @@ describe('ProgressSaveService offer', () => {
     localStorage.removeItem('raz.progressSaveOffered');
   });
 
-  it('is not offered on level 11 and 12, not after quest 405 any more', () => {
+  it('is not offered on level 11 to 13, not after quest 405 any more', () => {
     service.onLevel(10);
     service.onQuest(404);
     service.onLevel(11);
     service.onQuest(405);
     service.onQuest(419);
     service.onLevel(12);
+    service.onLevel(13);
+    service.onQuest(417);
     service.onQuest(491);
     jasmine.clock().tick(120000);
     expect(cockpit.showSaveProgressDialog).toBeFalse();
   });
 
-  it('is not offered during quest 492, the last of level 12', () => {
-    service.onLevel(12);
+  it('is not offered during quest 492, the last of level 13', () => {
+    service.onLevel(13);
     service.onQuest(492);
     jasmine.clock().tick(120000);
     expect(cockpit.showSaveProgressDialog).toBeFalse();
   });
 
   it('comes right after the level-up splash of passing quest 492', () => {
-    service.onLevel(12);
+    service.onLevel(13);
     service.onQuest(492);
     blocked = true;
-    service.onLevel(13);
+    service.onLevel(14);
     jasmine.clock().tick(4000);
     expect(cockpit.showSaveProgressDialog).toBeFalse();
     blocked = false;
@@ -69,14 +71,14 @@ describe('ProgressSaveService offer', () => {
     expect(posted).toEqual(['AFTER_QUEST_492']);
   });
 
-  it('comes a while after loading on level 13', () => {
-    service.onLevel(13);
+  it('comes a while after loading on level 14', () => {
+    service.onLevel(14);
     service.onQuest(421);
     jasmine.clock().tick(40000);
     expect(cockpit.showSaveProgressDialog).toBeFalse();
     jasmine.clock().tick(6000);
     expect(cockpit.showSaveProgressDialog).toBeTrue();
-    expect(posted).toEqual(['LEVEL_13']);
+    expect(posted).toEqual(['LEVEL_14']);
   });
 
   it('comes a while after loading on a later level', () => {
@@ -86,12 +88,12 @@ describe('ProgressSaveService offer', () => {
   });
 
   it('comes once per browser', () => {
-    service.onLevel(12);
-    service.onQuest(492);
     service.onLevel(13);
+    service.onQuest(492);
+    service.onLevel(14);
     jasmine.clock().tick(4000);
     cockpit.showSaveProgressDialog = false;
-    service.onLevel(14);
+    service.onLevel(15);
     jasmine.clock().tick(60000);
     expect(posted).toEqual(['AFTER_QUEST_492']);
   });

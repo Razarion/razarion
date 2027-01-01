@@ -144,13 +144,15 @@ public class TeaVMGwtAngularService {
 
     /**
      * The new level belongs to another planet: Angular tells the player and reloads when he takes off.
+     *
+     * @param planetPath the path of the new planet's server, null if the server did not say
      */
-    public void onPlanetChange() {
+    public void onPlanetChange(String planetPath) {
         if (facade == null) {
             JsWindow.reload();
             return;
         }
-        facade.onPlanetChange();
+        facade.onPlanetChange(planetPath);
     }
 
     public void onServerRestartCancelled() {

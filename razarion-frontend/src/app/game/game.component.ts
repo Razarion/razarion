@@ -232,8 +232,9 @@ export class GameComponent implements OnInit {
     this.gwtAngularService.gwtAngularFacade.babylonRenderServiceAccess = this.babylonRenderServiceAccessImpl;
     this.gwtAngularService.gwtAngularFacade.mainCockpit = this.mainCockpitComponent;
     this.gwtAngularService.gwtAngularFacade.questCockpit = this.questCockpitContainer;
-    // The offer to save one's progress that comes with level 11 waits for the level-up splash.
-    this.injector.get(ProgressSaveService).setBlocked(() => !!this.modelDialogPresenter.title || this.modelDialogPresenter.showNext);
+    // The offer to save one's progress waits for the level-up splash and for a dialog the player has open.
+    this.injector.get(ProgressSaveService).setBlocked(() => !!this.modelDialogPresenter.title || this.modelDialogPresenter.showNext
+      || this.cockpitDisplayService.dialogOpen);
     this.gwtAngularService.gwtAngularFacade.chatCockpit = this.chatCockpitComponent;
     this.gwtAngularService.gwtAngularFacade.serverRestartPresenter = this.serverRestartComponent;
     this.gwtAngularService.gwtAngularFacade.planetChangePresenter = this.planetChangeComponent;

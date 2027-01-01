@@ -23,10 +23,12 @@ export class UnlockTip {
   show(): void {
     // A dialog lies over everything else: only what is in it can be pointed at. The unlock dialog
     // with nothing to unlock says itself why (the crystals); any other dialog is not the tip's.
-    const dialogOpen = [...document.querySelectorAll('.p-dialog')].some(dialog => this.usable(dialog));
+    // With two open, only the upper one counts: "Save your progress" over the unlock dialog had the
+    // bubble on its own button (phone, 2027-01-01).
+    const dialog = UnlockTip.topmost([...document.querySelectorAll<HTMLElement>('.p-dialog')].filter(candidate => this.usable(candidate)));
     for (const anchor of UnlockTip.ANCHORS) {
       const target = [...document.querySelectorAll<HTMLElement>(anchor.selector)]
-        .find(candidate => this.usable(candidate) && (!dialogOpen || !!candidate.closest('.p-dialog')));
+        .find(candidate => this.usable(candidate) && (!dialog || dialog.contains(candidate)));
       if (target) {
         this.place(target, anchor.text(this.touch));
         return;
@@ -40,6 +42,13 @@ export class UnlockTip {
     this.element = null;
     this.currentTarget = null;
     this.shift = 0;
+  }
+
+  /** The dialog on top: PrimeNG gives the z-index to the mask around a dialog; of equal ones the later lies on top. */
+  static topmost(dialogs: HTMLElement[]): HTMLElement | null {
+    const zIndex = (dialog: HTMLElement) =>
+      Math.max(...[dialog, dialog.parentElement].map(element => element ? Number(getComputedStyle(element).zIndex) || 0 : 0));
+    return dialogs.reduce<HTMLElement | null>((top, dialog) => !top || zIndex(dialog) >= zIndex(top) ? dialog : top, null);
   }
 
   /** Laid out, on screen and not disabled. A closed phone panel may be hidden or moved off screen. */

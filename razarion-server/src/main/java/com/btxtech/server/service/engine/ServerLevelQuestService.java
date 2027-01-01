@@ -187,8 +187,8 @@ public class ServerLevelQuestService implements QuestListener {
 
     /**
      * The new level belongs to a planet another server runs (docs/game-design/planet-split.md):
-     * the client shows the departure and reloads - the server it asks then sends it on to the
-     * planet's server, which starts the player there. The base here goes once the departure is over.
+     * the client shows the departure and reloads, straight to the planet's server, whose path the
+     * packet carries. That server starts the player there. The base here goes once the departure is over.
      *
      * @return true if the player left this planet
      */
@@ -199,7 +199,9 @@ public class ServerLevelQuestService implements QuestListener {
         }
         logger.info("User {} reached level {} and leaves for the planet at '{}'", userId, newLevel.getNumber(), foreignPlanetPath);
         serverGameEngineControlInstance.get().leavePlanet(userId);
-        clientSystemConnectionService.sendLifecyclePacket(userId, new LifecyclePacket().setType(LifecyclePacket.Type.PLANET_CHANGE));
+        clientSystemConnectionService.sendLifecyclePacket(userId, new LifecyclePacket()
+                .setType(LifecyclePacket.Type.PLANET_CHANGE)
+                .setPlanetPath(foreignPlanetPath));
         return true;
     }
 

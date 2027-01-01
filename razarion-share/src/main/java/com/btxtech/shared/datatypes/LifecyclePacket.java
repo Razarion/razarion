@@ -27,6 +27,8 @@ public class LifecyclePacket {
     private Dialog dialog;
     // Only set for SERVER_RESTART_ANNOUNCEMENT: seconds left until the server goes down.
     private Integer restartInSeconds;
+    // Only set for PLANET_CHANGE: the path of the server that runs the new planet, "" for the root.
+    private String planetPath;
 
     public Type getType() {
         return type;
@@ -52,6 +54,15 @@ public class LifecyclePacket {
 
     public LifecyclePacket setRestartInSeconds(Integer restartInSeconds) {
         this.restartInSeconds = restartInSeconds;
+        return this;
+    }
+
+    public String getPlanetPath() {
+        return planetPath;
+    }
+
+    public LifecyclePacket setPlanetPath(String planetPath) {
+        this.planetPath = planetPath;
         return this;
     }
 }

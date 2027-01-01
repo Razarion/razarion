@@ -34,7 +34,6 @@ export class ServerCommand {
   providedIn: 'root',
 })
 export class EditorService {
-  static readonly SERVER_GAME_ENGINE_ID = 3; // TODO read from game engine
   static RESTART_BOTS: ServerCommand = new ServerCommand("Restart Bots", (client) => client.restartBots());
   static RELOAD_STATIC: ServerCommand = new ServerCommand("Reload Static", (client) => client.reloadStatic());
   static RESTART_RESOURCE_REGIONS: ServerCommand = new ServerCommand("Restart Resource Regions", (client) => client.restartResourceRegions());
@@ -45,6 +44,8 @@ export class EditorService {
   private serverGameEngineEditorControllerClient: ServerGameEngineEditorControllerClient;
   private levelEditorControllerClient: LevelEditorControllerClient;
   private planetMgmtControllerClient: PlanetMgmtControllerClient;
+  /** The SERVER_GAME_ENGINE_CONFIG row of the planet this page plays, known once it was read */
+  private loadedServerGameEngineConfigId: number | null = null;
 
   public static ALL_SERVER_COMMANDS: ServerCommand[] = [
     EditorService.RESTART_BOTS,
@@ -83,7 +84,8 @@ export class EditorService {
 
   readServerGameEngineConfig(): Promise<ServerGameEngineConfig> {
     return new Promise((resolve) => {
-      this.serverGameEngineEditorControllerClient.read(EditorService.SERVER_GAME_ENGINE_ID).then(serverGameEngineConfig => {
+      this.serverGameEngineEditorControllerClient.read4Planet(this.getPlanetId()).then(serverGameEngineConfig => {
+        this.loadedServerGameEngineConfigId = serverGameEngineConfig.id;
         resolve(serverGameEngineConfig);
       }).catch(err => {
         this.messageService.add({
@@ -96,9 +98,17 @@ export class EditorService {
     });
   }
 
+  /** Every planet has its own config: saving to another planet's would overwrite its quests, bots and regions. */
+  private serverGameEngineConfigId(): number {
+    if (this.loadedServerGameEngineConfigId === null) {
+      throw new Error('Nothing to save: the config of this planet was not read');
+    }
+    return this.loadedServerGameEngineConfigId;
+  }
+
   updateResourceRegionConfig(resourceRegionConfigs: ResourceRegionConfig[]) {
     return new Promise((resolve) => {
-      this.serverGameEngineEditorControllerClient.updateResourceRegionConfig(EditorService.SERVER_GAME_ENGINE_ID, resourceRegionConfigs).then(serverGameEngineConfig => {
+      this.serverGameEngineEditorControllerClient.updateResourceRegionConfig(this.serverGameEngineConfigId(), resourceRegionConfigs).then(serverGameEngineConfig => {
         resolve(serverGameEngineConfig);
       }).catch(err => {
         this.messageService.add({
@@ -113,7 +123,7 @@ export class EditorService {
 
   updateStartRegionConfig(startRegionConfigs: StartRegionConfig[]) {
     return new Promise((resolve) => {
-      this.serverGameEngineEditorControllerClient.updateStartRegionConfig(EditorService.SERVER_GAME_ENGINE_ID, startRegionConfigs).then(serverGameEngineConfig => {
+      this.serverGameEngineEditorControllerClient.updateStartRegionConfig(this.serverGameEngineConfigId(), startRegionConfigs).then(serverGameEngineConfig => {
         resolve(serverGameEngineConfig);
       }).catch(err => {
         this.messageService.add({
@@ -128,7 +138,7 @@ export class EditorService {
 
   updateBotConfig(botConfigs: BotConfig[]) {
     return new Promise((resolve) => {
-      this.serverGameEngineEditorControllerClient.updateBotConfig(EditorService.SERVER_GAME_ENGINE_ID, botConfigs).then(serverGameEngineConfig => {
+      this.serverGameEngineEditorControllerClient.updateBotConfig(this.serverGameEngineConfigId(), botConfigs).then(serverGameEngineConfig => {
         resolve(serverGameEngineConfig);
       }).catch(err => {
         this.messageService.add({
@@ -143,7 +153,7 @@ export class EditorService {
 
   updateServerLevelQuestConfig(serverLevelQuestConfigs: ServerLevelQuestConfig[]): Promise<void> {
     return new Promise((resolve) => {
-      this.serverGameEngineEditorControllerClient.updateServerLevelQuestConfig(EditorService.SERVER_GAME_ENGINE_ID, serverLevelQuestConfigs).then(() => {
+      this.serverGameEngineEditorControllerClient.updateServerLevelQuestConfig(this.serverGameEngineConfigId(), serverLevelQuestConfigs).then(() => {
         resolve();
       }).catch(err => {
         this.messageService.add({
@@ -158,7 +168,7 @@ export class EditorService {
 
   updateBoxRegionConfig(boxRegionConfigs: BoxRegionConfig[]) {
     return new Promise((resolve) => {
-      this.serverGameEngineEditorControllerClient.updateBoxRegionConfig(EditorService.SERVER_GAME_ENGINE_ID, boxRegionConfigs).then(serverGameEngineConfig => {
+      this.serverGameEngineEditorControllerClient.updateBoxRegionConfig(this.serverGameEngineConfigId(), boxRegionConfigs).then(serverGameEngineConfig => {
         resolve(serverGameEngineConfig);
       }).catch(err => {
         this.messageService.add({
