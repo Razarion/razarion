@@ -1,0 +1,8 @@
+// The controls of the forms in the Planet tab, shared by the fields and the forms around them
+input, select, button {
+  box-sizing: border-box; font: inherit; color: #ddd; background: #262a31; border: 1px solid #3a3f48; border-radius: 4px; padding: 4px 6px;
+  &:focus-visible { outline: 2px solid #4a9eff; outline-offset: 1px; }
+  &:disabled { opacity: 0.45; }
+}
+button { cursor: pointer; padding: 4px 10px; &:hover:not(:disabled) { background: #323843; } &.on { background: #2b6cb8; border-color: #4a9eff; color: #fff; } }
+input[type=checkbox] { padding: 0; margin: 0; accent-color: #4a9eff; }

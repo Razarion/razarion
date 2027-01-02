@@ -1,4 +1,4 @@
-import {miniMapRampRgb, miniMapRgb, shadeMiniMap} from './mini-map-shading';
+import {miniMapHeights, miniMapRampRgb, miniMapRgb, shadeMiniMap} from './mini-map-shading';
 
 describe('mini-map-shading', () => {
   it('colours deep water blue, low land green and peaks light', () => {
@@ -38,5 +38,18 @@ describe('mini-map-shading', () => {
     const middle = (1 * w + 1) * 4;
     const flat = miniMapRgb(5, 0, 0);
     expect(rgba[middle + 1]).toBeGreaterThan(flat[1]);
+  });
+});
+
+describe('miniMapHeights', () => {
+  it('takes the mean of the nodes under a pixel, north at the top', () => {
+    const heights = miniMapHeights((x, y) => x + 10 * y, 4, 4, 2, 2);
+    expect([...heights]).toEqual([25.5, 27.5, 5.5, 7.5]);
+  });
+
+  it('runs smoothly between the nodes if there are fewer of them than pixels', () => {
+    const heights = miniMapHeights((x, y) => x + 10 * y, 2, 2, 4, 4);
+    expect([...heights.slice(0, 4)]).toEqual([10.25, 10.75, 11, 11]);
+    expect([...heights.slice(12)]).toEqual([2.75, 3.25, 3.5, 3.5]);
   });
 });

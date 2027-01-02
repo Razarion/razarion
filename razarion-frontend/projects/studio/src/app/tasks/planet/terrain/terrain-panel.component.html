@@ -1,0 +1,149 @@
+<div class="tools">
+  <button type="button" [class.on]="tab() === 'objects'" (click)="openTab('objects')">Objects</button>
+  <button type="button" [class.on]="tab() === 'ground'" (click)="openTab('ground')">Ground</button>
+</div>
+
+@if (tab() === 'objects') {
+  <h4>Tool</h4>
+  <div class="tools">
+    @for (t of objectTools; track t.tool) {
+      <button type="button" [class.on]="terrain.tool() === t.tool" (click)="terrain.setTool(t.tool)">{{ t.label }}</button>
+    }
+  </div>
+
+  @switch (terrain.tool()) {
+    @case ('select') {
+      @if (common(); as c) {
+        <h4>{{ terrain.selected().length === 1 ? 'Selected object' : terrain.selected().length + ' objects selected' }}</h4>
+        <label class="row"><span>Type</span><pick-field label="Type" empty="different types" [options]="typeOptions()" [value]="c.type" (valueChange)="setType($event)"/></label>
+        <label class="row"><span>Scale</span><num-field label="Scale" [integer]="false" [min]="0.05" [value]="c.scale" (valueChange)="setScale($event)"/></label>
+        <label class="row"><span>Turned by (°)</span><num-field label="Turned by" [integer]="false" [value]="c.turn" (valueChange)="setTurn($event)"/></label>
+        @if (terrain.selected().length === 1) {
+          @let o = terrain.selected()[0];
+          <label class="row"><span>x</span><num-field label="x" [integer]="false" [value]="o.position.x" (valueChange)="setPosition(o, $event, o.position.y)"/></label>
+          <label class="row"><span>y</span><num-field label="y" [integer]="false" [value]="o.position.y" (valueChange)="setPosition(o, o.position.x, $event)"/></label>
+        }
+        <div class="actions">
+          <button type="button" (click)="done(terrain.copySelected())" [disabled]="busy()">Copy</button>
+          <button type="button" (click)="done(terrain.deleteSelected())" [disabled]="busy()">Delete</button>
+          <button type="button" (click)="terrain.clearSelection()">Select none</button>
+        </div>
+      } @else {
+        <p class="hint">Nothing selected. There are {{ terrain.objects().length | number }} objects on this planet.</p>
+      }
+    }
+    @case ('push') {
+      <h4>Brush</h4>
+    }
+    @default {
+      <h4>{{ terrain.tool() === 'erase' ? 'What to erase' : 'What to put down' }}</h4>
+      @if (terrain.tool() !== 'erase') {
+        <div class="row"><span>Preset</span><pick-field label="Preset" empty="none" [options]="presetOptions()" [value]="terrain.preset()" (valueChange)="terrain.usePreset($event)"/></div>
+        <div class="actions">
+          <button type="button" (click)="savePreset(false)" [disabled]="busy() || terrain.preset() === null">Save preset</button>
+          <button type="button" (click)="savePreset(true)" [disabled]="busy()">Save as new…</button>
+          <button type="button" (click)="deletePreset()" [disabled]="busy() || terrain.preset() === null">Delete</button>
+        </div>
+      }
+    }
+  }
+
+  @if (terrain.tool() === 'erase' || terrain.tool() === 'push') {
+    <label class="check"><input type="checkbox" [checked]="terrain.onlyChecked()" (change)="terrain.onlyChecked.set(!terrain.onlyChecked())"> Only the checked types</label>
+  }
+  @if (terrain.tool() !== 'select' && terrain.tool() !== 'place') {
+    <label class="slider"><span>Radius (m)</span>
+      <input type="range" min="1" max="150" [value]="terrain.objectRadius()" (input)="terrain.objectRadius.set(+$any($event.target).value)">
+      <num-field label="Radius" [min]="1" [value]="terrain.objectRadius()" (valueChange)="terrain.objectRadius.set($event)"/></label>
+  }
+  @if (terrain.tool() === 'scatter' || terrain.tool() === 'place') {
+    @let s = terrain.scatter();
+    @if (terrain.tool() === 'scatter') {
+      <div class="pair">
+        <label>Tries per dab<num-field label="Tries per dab" [min]="1" [value]="s.countPerDab" (valueChange)="terrain.setScatter('countPerDab', $event)"/></label>
+        <label>Distance (m)<num-field label="Distance" [integer]="false" [min]="0" [value]="s.minDistance" (valueChange)="terrain.setScatter('minDistance', $event)"/></label>
+      </div>
+    }
+    <div class="pair">
+      <label>Scale from<num-field label="Scale from" [integer]="false" [min]="0.05" [value]="s.minScale" (valueChange)="terrain.setScatter('minScale', $event)"/></label>
+      <label>to<num-field label="Scale to" [integer]="false" [min]="0.05" [value]="s.maxScale" (valueChange)="terrain.setScatter('maxScale', $event)"/></label>
+    </div>
+    <label class="slider"><span>Turned up to</span>
+      <input type="range" min="0" max="180" step="5" [value]="s.yawJitterDeg" (input)="terrain.setScatter('yawJitterDeg', +$any($event.target).value)"><span>{{ s.yawJitterDeg }}°</span></label>
+    @if (terrain.tool() === 'scatter') {
+      <label class="check"><input type="checkbox" [checked]="s.slopeFilterEnabled" (change)="terrain.setScatter('slopeFilterEnabled', !s.slopeFilterEnabled)"> Only where the slope is</label>
+      @if (s.slopeFilterEnabled) {
+        <div class="pair">
+          <select aria-label="Slope" (change)="terrain.setScatter('slopeAbove', $any($event.target).value === 'true')">
+            <option value="false" [selected]="!s.slopeAbove">flatter than</option><option value="true" [selected]="s.slopeAbove">steeper than</option>
+          </select>
+          <num-field label="Slope (m per m)" [integer]="false" [min]="0" [value]="s.slopeThreshold" (valueChange)="terrain.setScatter('slopeThreshold', $event)"/>
+        </div>
+      }
+      <label class="check"><input type="checkbox" [checked]="s.waterFilterEnabled" (change)="terrain.setScatter('waterFilterEnabled', !s.waterFilterEnabled)"> Only where the ground is</label>
+      @if (s.waterFilterEnabled) {
+        <div class="pair">
+          <select aria-label="Height" (change)="terrain.setScatter('waterAbove', $any($event.target).value === 'true')">
+            <option value="true" [selected]="s.waterAbove">higher than (m)</option><option value="false" [selected]="!s.waterAbove">lower than (m)</option>
+          </select>
+          <num-field label="Height (m)" [integer]="false" [value]="s.waterLevel" (valueChange)="terrain.setScatter('waterLevel', $event)"/>
+        </div>
+      }
+    }
+  }
+  @if (terrain.tool() !== 'select') {
+    <div class="types">
+      @for (g of typeGroups(); track g.name) {
+        <b>{{ g.name }}<span><button type="button" (click)="checkAll(g.types, true)">all</button> <button type="button" (click)="checkAll(g.types, false)">none</button></span></b>
+        @for (t of g.types; track t.id) {
+          <label><input type="checkbox" [checked]="terrain.checkedTypes().has(t.id)" (change)="terrain.toggleType(t.id)">
+            <span>{{ typeName(t) }}</span><small>{{ t.radius }} m · {{ terrain.counts().get(t.id) ?? 0 }}×</small></label>
+        }
+      }
+    </div>
+  }
+} @else if (heightTool(); as h) {
+  <h4>Tool</h4>
+  <div class="tools">
+    @for (t of heightTools; track t.tool) {
+      <button type="button" [class.on]="t.tool === h.tool" (click)="terrain.setTool(t.tool)">{{ t.label }}</button>
+    }
+  </div>
+  <p class="hint">{{ h.about }}</p>
+  @if (h.tool === 'mountain') {
+    <label class="row"><span>Shape</span>
+      <select (change)="terrain.setHeightBrush('mountain', 'preset', $any($event.target).value)">
+        @for (p of mountainPresets; track p.value) {
+          <option [value]="p.value" [selected]="p.value === heightValues()['preset']">{{ p.label }}</option>
+        }
+      </select></label>
+  }
+  @for (f of h.fields; track f) {
+    <label class="slider"><span>{{ f.label }}</span>
+      <input type="range" [min]="f.min" [max]="f.max" [step]="f.step" [value]="heightValues()[f.key]" (input)="onSlider(f.key, $event)">
+      <num-field [label]="f.label" [integer]="false" [min]="f.key === 'rotation' ? 0 : f.min" [value]="heightValues()[f.key]" (valueChange)="terrain.setHeightBrush(h.tool, f.key, $event)"/></label>
+  }
+  @if (h.tool === 'terrace') {
+    <label class="check"><input type="checkbox" [checked]="heightValues()['round']" (change)="terrain.setHeightBrush('terrace', 'round', !heightValues()['round'])"> Ramps between the steps</label>
+  }
+  @if (h.tool === 'level') {
+    <div class="row"><span>To height (m)</span><num-field label="To height" [integer]="false" [nullable]="true" [value]="heightValues()['height']" (valueChange)="terrain.setHeightBrush('level', 'height', $event)"/></div>
+    <div class="actions">
+      <button type="button" [class.on]="terrain.picking()" (click)="terrain.picking.set(!terrain.picking())">Pick from the map</button>
+      <button type="button" (click)="terrain.setHeightBrush('level', 'height', null)" [disabled]="heightValues()['height'] === null">Use where I begin</button>
+    </div>
+    @if (heightValues()['height'] === null) {
+      <p class="hint">Empty: the height where the stroke begins. Water is below 0, land for bases lies at about 0.5.</p>
+    }
+  }
+  <h4>Whole planet</h4>
+  <div class="actions">
+    <button type="button" title="Nodes at the shore go to 0 m, so that the waterline runs along them" (click)="fixWaterLevel()" [disabled]="busy()">Fix water level</button>
+    <button type="button" title="The ground as it is here, with what is unsaved" (click)="download()" [disabled]="busy()">Download</button>
+    <button type="button" title="Takes the ground from a file, to look at and to save" (click)="file.click()" [disabled]="busy()">Import…</button>
+    <input #file type="file" hidden aria-label="Height map file" (change)="import($event)">
+  </div>
+  <h4>Minimap</h4>
+  <p class="hint">Saving the ground draws it anew.</p>
+  <button type="button" (click)="updateMiniMap.emit()" [disabled]="busy() || terrain.changedTiles().length > 0">Draw the minimap now</button>
+}

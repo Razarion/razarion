@@ -98,14 +98,6 @@ describe('region-map-model', () => {
     expect(featureBounds([])).toBeNull();
   });
 
-  it('makes only the polygons of start, resource and box regions editable', () => {
-    expect(byName('Phase 2 region 2').editable).toBeTrue();
-    expect(byName('res').editable).toBeTrue();
-    expect(byName('box').editable).toBeFalse(); // a circle
-    expect(byName('outpost').editable).toBeFalse();
-    expect(byName('Land').editable).toBeFalse();
-  });
-
   it('keeps the config place object, so an edit can be written back', () => {
     expect(byName('Phase 2 region 1').place).toBe(config.startRegionConfigs[1].region!);
   });

@@ -38,7 +38,7 @@ All under `razarion-frontend/src/app/game/tip/`.
 
 `TipConfig` on the quest: `tipString` (BUILD, FABRICATE, HARVEST, ATTACK, and LOAD, SAIL, UNLOAD for crossing the water - see the TRN cases), `actorItemTypeId`, and
 `group` - whether the attack tip asks for a group first (set on 379, not on the first attack 365).
-Edited in the server quest editor, stored in `QUEST.tipString`, `tipActorItemType_id`, `tipGroup`.
+Edited in the studio (tab *Planet*), stored in `QUEST.tipString`, `tipActorItemType_id`, `tipGroup`.
 
 ## Testing
 

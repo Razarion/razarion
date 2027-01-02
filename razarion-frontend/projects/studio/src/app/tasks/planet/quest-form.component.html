@@ -1,0 +1,87 @@
+<fieldset [disabled]="busy()">
+  <label class="row"><span>Note</span>
+    <input type="text" [value]="quest().internalName" (change)="set('internalName', text($event))"></label>
+  <label class="row"><span>Task</span>
+    <select aria-label="Task" (change)="setTrigger($event)">
+      <option value="" [selected]="!quest().conditionConfig.conditionTrigger">choose…</option>
+      @for (t of triggers; track t) {
+        <option [value]="t" [selected]="t === quest().conditionConfig.conditionTrigger">{{ triggerNames[t] }}</option>
+      }
+    </select></label>
+
+  @if (shows('typeCount')) {
+    <div class="row top"><span>Units</span><div>
+      @for (t of types(); track t.id) {
+        <div class="line">
+          <num-field label="Number of units" [min]="1" [value]="t.count" (valueChange)="setType(t.id, $event)"/>
+          <pick-field label="Unit" empty="choose…" [options]="typesFor(t.id)" [value]="t.id" (valueChange)="changeType(t.id, $event)"/>
+          <button type="button" aria-label="Remove unit" (click)="setType(t.id, null)">✕</button>
+        </div>
+      }
+      <pick-field label="Add unit" empty="+ Add unit…" [reset]="true" [options]="newTypes()" (valueChange)="$event !== null && setType($event, 1)"/>
+      @if (!uses('typeCount')) {
+        <p class="hint">This task does not look at the units.</p>
+      }
+    </div></div>
+  }
+  @if (shows('count')) {
+    <div class="row"><span>{{ uses('typeCount') ? 'Any, count' : 'Count' }}</span>
+      <num-field label="Count" [nullable]="true" [min]="1" [value]="comparison().count" (valueChange)="setComparison('count', $event)"/></div>
+    @if (types().length && comparison().count && uses('typeCount')) {
+      <p class="hint">Only the units above count, not this number.</p>
+    }
+    @if (!uses('count')) {
+      <p class="hint">This task does not look at the count.</p>
+    }
+  }
+  @if (shows('includeExisting')) {
+    <label class="check"><input type="checkbox" [checked]="comparison().includeExisting" (change)="setComparison('includeExisting', checked($event))">
+      What the player already has counts</label>
+  }
+  @if (shows('botIds')) {
+    <div class="row top"><span>Only of bots</span><div>
+      @for (id of comparison().botIds; track id) {
+        <div class="named">{{ nameOf(bots(), id) }} <button type="button" aria-label="Remove bot" (click)="removeBot(id)">✕</button></div>
+      }
+      <pick-field label="Add bot" empty="+ Add bot…" [reset]="true" [options]="newBots()" (valueChange)="addBot($event)"/>
+    </div></div>
+  }
+  @if (shows('playersOnly')) {
+    <label class="check" title="Bots count too while there is no such base, and after 10 minutes">
+      <input type="checkbox" [checked]="comparison().playersOnly" (change)="setComparison('playersOnly', checked($event))">
+      Only of other players</label>
+  }
+  @if (shows('timeSeconds')) {
+    <div class="row"><span>Hold [s]</span>
+      <num-field label="Seconds" [nullable]="true" [min]="0" [value]="comparison().timeSeconds" (valueChange)="setComparison('timeSeconds', $event)"/></div>
+  }
+  <div class="row top"><span>Place</span>
+    <place-field label="Place" [place]="comparison().placeConfig" [active]="isOnMap()" (placeChange)="setPlace($event)"
+                 (toggleMap)="toggleMap.emit(placeRef())" (create)="createPlace.emit({ref: placeRef(), kind: $event})"/></div>
+  <div class="row"><span>Start region</span>
+    <pick-field label="Start region" [options]="startRegions()" [value]="comparison().startRegionId" (valueChange)="setComparison('startRegionId', $event)"/></div>
+
+  <h4>Reward</h4>
+  <div class="row"><span>XP</span><num-field label="XP" [min]="0" [value]="quest().xp" (valueChange)="set('xp', $event)"/></div>
+  <div class="row"><span>Razarion</span><num-field label="Razarion" [min]="0" [value]="quest().razarion" (valueChange)="set('razarion', $event)"/></div>
+  <div class="row"><span>Crystals</span><num-field label="Crystals" [min]="0" [value]="quest().crystal" (valueChange)="set('crystal', $event)"/></div>
+
+  <h4>Guidance</h4>
+  <label class="check" title="Off: while this quest runs the player gets no quest list and cannot switch to another quest">
+    <input type="checkbox" [checked]="quest().switchable" (change)="set('switchable', checked($event))">
+    The player may switch to another quest</label>
+  <label class="row"><span>Tip</span>
+    <select aria-label="Tip" (change)="setTip($event)">
+      <option value="" [selected]="!quest().tipConfig">none</option>
+      @for (t of tips; track t) {
+        <option [value]="t" [selected]="t === quest().tipConfig?.tipString">{{ t }}</option>
+      }
+    </select></label>
+  @if (quest().tipConfig; as tip) {
+    <div class="row"><span>Done by</span>
+      <pick-field label="Tip unit" empty="choose…" [options]="itemTypes()" [value]="tip.actorItemTypeId" (valueChange)="setTipField('actorItemTypeId', $event)"/></div>
+    <label class="check" title="Ask for a group of the unit before the command. Not on the first attack.">
+      <input type="checkbox" [checked]="tip.group" (change)="setTipField('group', checked($event))">
+      Ask for a group first</label>
+  }
+</fieldset>

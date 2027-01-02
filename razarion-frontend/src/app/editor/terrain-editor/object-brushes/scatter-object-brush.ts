@@ -1,12 +1,12 @@
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
-import {AbstractObjectBrush, ObjectBrushContext} from "./abstract-object-brush";
+import {AbstractObjectBrush, BrushObject, ObjectBrushContext} from "./abstract-object-brush";
 
 /**
  * Randomly scatters the selected terrain object inside the brush disc while dragging, with per-object
  * scale and yaw jitter. `minDistance` (Poisson-style rejection against already-placed objects) throttles
  * the density so repeated dabs over the same spot don't pile objects on top of each other.
  */
-export class ScatterObjectBrush extends AbstractObjectBrush {
+export class ScatterObjectBrush<O extends BrushObject> extends AbstractObjectBrush<O> {
   /** Placement attempts per dab (each may be rejected by ground / slope / min-distance). */
   countPerDab = 5;
   /** Minimum spacing between objects in meters; 0 disables the spacing check (free overlap). */
@@ -31,7 +31,7 @@ export class ScatterObjectBrush extends AbstractObjectBrush {
   /** Sampling half-step in meters for the local finite-difference slope. */
   private static readonly SLOPE_SAMPLE = 1;
 
-  constructor(ctx: ObjectBrushContext) {
+  constructor(ctx: ObjectBrushContext<O>) {
     super(ctx);
   }
 
@@ -113,14 +113,7 @@ export class ScatterObjectBrush extends AbstractObjectBrush {
   }
 
   private nearbyPositions(center: Vector3): { x: number, z: number }[] {
-    const reach = this.radius + this.minDistance;
-    const reach2 = reach * reach;
-    return this.ctx.terrainObjectNodes()
-      .filter(node => {
-        const dx = node.position.x - center.x;
-        const dz = node.position.z - center.z;
-        return dx * dx + dz * dz <= reach2;
-      })
+    return this.ctx.objectsNear(center.x, center.z, this.radius + this.minDistance)
       .map(node => ({x: node.position.x, z: node.position.z}));
   }
 

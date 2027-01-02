@@ -58,6 +58,50 @@ export function miniMapRgb(height: number, slopeX: number, slopeY: number): [num
   return [clampByte(c[0] * k), clampByte(c[1] * k), clampByte(c[2] * k)];
 }
 
+/** At most so many nodes per axis are read for one pixel */
+const MAX_SAMPLES = 4;
+
+/**
+ * The mean height of the nodes under each pixel (a pixel covers 2.5 x 2.5 nodes of a 5120 m planet at 2048 px),
+ * row-major, row 0 is the north edge. With fewer nodes than pixels the height runs smoothly from node to node,
+ * otherwise the nodes show as a grid in the hill shade.
+ */
+export function miniMapHeights(nodeHeight: (nodeX: number, nodeY: number) => number, nodesX: number, nodesY: number,
+                               width: number, height: number): Float32Array {
+  const heights = new Float32Array(width * height);
+  if (nodesX < width || nodesY < height) {
+    for (let py = 0; py < height; py++) {
+      const y = Math.min(nodesY - 1, (height - py - 0.5) * nodesY / height), ny = Math.floor(y), nextY = Math.min(nodesY - 1, ny + 1), ty = y - ny;
+      for (let px = 0; px < width; px++) {
+        const x = Math.min(nodesX - 1, (px + 0.5) * nodesX / width), nx = Math.floor(x), nextX = Math.min(nodesX - 1, nx + 1), tx = x - nx;
+        const south = nodeHeight(nx, ny) * (1 - tx) + nodeHeight(nextX, ny) * tx;
+        const north = nodeHeight(nx, nextY) * (1 - tx) + nodeHeight(nextX, nextY) * tx;
+        heights[py * width + px] = south * (1 - ty) + north * ty;
+      }
+    }
+    return heights;
+  }
+  for (let py = 0; py < height; py++) {
+    const y0 = Math.floor((height - 1 - py) * nodesY / height);
+    const y1 = Math.max(y0 + 1, Math.floor((height - py) * nodesY / height));
+    const yStep = Math.max(1, Math.ceil((y1 - y0) / MAX_SAMPLES));
+    for (let px = 0; px < width; px++) {
+      const x0 = Math.floor(px * nodesX / width);
+      const x1 = Math.max(x0 + 1, Math.floor((px + 1) * nodesX / width));
+      const xStep = Math.max(1, Math.ceil((x1 - x0) / MAX_SAMPLES));
+      let sum = 0, n = 0;
+      for (let ny = y0; ny < y1; ny += yStep) {
+        for (let nx = x0; nx < x1; nx += xStep) {
+          sum += nodeHeight(nx, ny);
+          n++;
+        }
+      }
+      heights[py * width + px] = sum / n;
+    }
+  }
+  return heights;
+}
+
 /**
  * Fills RGBA pixels for a height field of width x height pixels (row 0 = north edge).
  * @param heights mean height per pixel, row-major, row 0 at the top (north)

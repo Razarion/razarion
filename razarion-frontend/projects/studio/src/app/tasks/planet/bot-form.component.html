@@ -1,0 +1,107 @@
+<fieldset [disabled]="busy()">
+  <label class="row"><span>Internal name</span>
+    <input type="text" [value]="bot().internalName" (change)="set('internalName', text($event))"></label>
+  <label class="row"><span>Name in game</span>
+    <input type="text" [value]="bot().name" (change)="set('name', text($event))"></label>
+  <label class="row"><span>Type</span>
+    <select aria-label="Type" (change)="setType(text($event) === 'region')">
+      <option value="outpost" [selected]="!isRegion()">Outpost: one fixed place</option>
+      <option value="region" [selected]="isRegion()">Region: camps spread over a region</option>
+    </select></label>
+  <div class="row"><span>Action delay [ms]</span>
+    <num-field label="Action delay" [min]="0" [value]="bot().actionDelay" (valueChange)="set('actionDelay', $event)"/></div>
+  <div class="checks">
+    <label class="check"><input type="checkbox" [checked]="bot().autoAttack" (change)="set('autoAttack', checked($event))">Auto attack</label>
+    <label class="check" title="Its units drop no boxes, whatever their item type says">
+      <input type="checkbox" [checked]="bot().noBoxDrop" (change)="set('noBoxDrop', checked($event))">No box drop</label>
+  </div>
+
+  @if (isRegion()) {
+    <h4>Camps</h4>
+    <p class="hint">Realm and unit places are relative to the camp centre (0/0). The map shows them with a camp in the middle of the region.</p>
+    <div class="row top"><span>Camp region</span>
+      <place-field label="Camp region" [place]="bot().campRegion" [active]="isOnMap(ref('campRegion'))" (placeChange)="set('campRegion', $event)"
+                   (toggleMap)="toggleMap.emit(ref('campRegion'))" (create)="createPlace.emit({ref: ref('campRegion'), kind: $event})"/></div>
+    <div class="row"><span>Camps</span>
+      <num-field label="Camp count" [nullable]="true" [min]="0" [value]="bot().campCount" (valueChange)="set('campCount', $event)"/></div>
+    <div class="row" title="A camp is placed where nothing stands within its realm and this many metres around it. Empty: does not matter."><span>Clearance [m]</span>
+      <num-field label="Clearance" [nullable]="true" [integer]="false" [min]="0" [value]="bot().campClearance" (valueChange)="set('campClearance', $event)"/></div>
+    <label class="check" title="A destroyed camp is set up anew elsewhere after the longest re-pop time of its units. Off: the units come back where it stands.">
+      <input type="checkbox" [checked]="bot().campMoveOn" (change)="set('campMoveOn', checked($event))">A destroyed camp moves on</label>
+  }
+  <div class="row top"><span>Realm</span>
+    <place-field label="Realm" [place]="bot().realm" [active]="isOnMap(ref('realm'))" (placeChange)="set('realm', $event)"
+                 (toggleMap)="toggleMap.emit(ref('realm'))" (create)="createPlace.emit({ref: ref('realm'), kind: $event})">
+      @if (!isRegion() && boxes()) {
+        <button type="button" title="The outline of the ground boxes" (click)="realmFromGround()">From ground</button>
+      }
+    </place-field></div>
+
+  <h4>Units</h4>
+  @for (state of bot().botEnragementStateConfigs; track $index; let si = $index) {
+    <div class="state">
+      <label class="row"><span>{{ si === 0 ? 'First state' : 'Rage state' }}</span>
+        <input type="text" aria-label="State name" [value]="state.name" (change)="setState(si, 'name', text($event))"></label>
+      <div class="row" title="Kills that bring the next state"><span>Kills to next</span>
+        <num-field label="Kills to next state" [nullable]="true" [min]="0" [value]="state.enrageUpKills" (valueChange)="setState(si, 'enrageUpKills', $event)"/></div>
+      @for (item of state.botItems; track $index; let ii = $index) {
+        <details>
+          <summary>{{ item.count }} × {{ itemName(item) }} <small>{{ itemInfo(item) }}</small></summary>
+          <div class="body">
+            <div class="line">
+              <num-field label="Number of units" [min]="0" [value]="item.count" (valueChange)="setItem(si, ii, 'count', $event)"/>
+              <pick-field label="Unit" empty="choose…" [options]="itemTypes()" [value]="item.baseItemTypeId" (valueChange)="setItem(si, ii, 'baseItemTypeId', $event)"/>
+              <span><button type="button" (click)="copyItem(si, ii)">Copy</button> <button type="button" aria-label="Delete unit" (click)="deleteItem(si, ii)">✕</button></span>
+            </div>
+            <div class="pair">
+              <label>Re-pop [ms] <num-field label="Re-pop" [min]="0" [value]="item.rePopTime" (valueChange)="setItem(si, ii, 'rePopTime', $event)"/></label>
+              <label>Removed when idle [ms] <num-field label="Idle time" [nullable]="true" [min]="0" [value]="item.idleTtl" (valueChange)="setItem(si, ii, 'idleTtl', $event)"/></label>
+              <label>Angle [rad] <num-field label="Angle" [integer]="false" [value]="item.angle" (valueChange)="setItem(si, ii, 'angle', $event)"/></label>
+            </div>
+            <div class="checks">
+              @for (f of itemFlags; track f.field) {
+                <label class="check" [title]="f.title"><input type="checkbox" [checked]="item[f.field]" (change)="setItem(si, ii, f.field, checked($event))">{{ f.label }}</label>
+              }
+            </div>
+            <div class="row top"><span>Spawn place</span>
+              <place-field label="Spawn place" [place]="item.place" [active]="isOnMap(itemRef(si, ii, 'place'))" (placeChange)="setItem(si, ii, 'place', $event)"
+                           (toggleMap)="toggleMap.emit(itemRef(si, ii, 'place'))" (create)="createPlace.emit({ref: itemRef(si, ii, 'place'), kind: $event})"/></div>
+            <div class="row top"><span>Spread place</span>
+              <place-field label="Spread place" [place]="item.spreadPlace" [active]="isOnMap(itemRef(si, ii, 'spreadPlace'))" (placeChange)="setItem(si, ii, 'spreadPlace', $event)"
+                           (toggleMap)="toggleMap.emit(itemRef(si, ii, 'spreadPlace'))" (create)="createPlace.emit({ref: itemRef(si, ii, 'spreadPlace'), kind: $event})"/></div>
+          </div>
+        </details>
+      }
+      <button type="button" (click)="addItem(si)">+ Add unit</button>
+      <button type="button" (click)="deleteState(si)">Delete state</button>
+    </div>
+  }
+  <button type="button" (click)="addState()">+ Add {{ bot().botEnragementStateConfigs.length ? 'rage state' : 'first state' }}</button>
+
+  @if (!isRegion()) {
+    <h4>Ground</h4>
+    <label class="check"><input type="checkbox" [checked]="bot().groundBoxEnabled" (change)="set('groundBoxEnabled', checked($event))">Stands on ground boxes</label>
+    <div class="row"><span>Height</span>
+      <num-field label="Ground height" [nullable]="true" [integer]="false" [value]="bot().groundBoxHeight" (valueChange)="set('groundBoxHeight', $event)"/></div>
+    <p class="hint">{{ bot().groundBoxPositions.length }} boxes, {{ bot().botGroundSlopeBoxes.length }} slopes.</p>
+    <div class="buttons">
+      @for (t of tools; track t.tool) {
+        <button type="button" [class.on]="brush()?.tool === t.tool" (click)="setTool(t.tool)">{{ t.label }}</button>
+      }
+    </div>
+    @if (brush()?.tool === 'slope') {
+      <div class="row"><span>Leads up to the</span>
+        <select aria-label="Slope leads up to" (change)="setUp($event)">
+          @for (up of slopeUps; track up) { <option [value]="up" [selected]="brush()!.up === up">{{ up }}</option> }
+        </select></div>
+    }
+    <button type="button" [disabled]="!bot().realm" title="Replaces the boxes, the slopes stay" (click)="groundFromRealm()">Fill from realm</button>
+  }
+
+  <details [open]="hasInterval()"><summary>Comes and goes <small>{{ hasInterval() ? 'on' : 'off' }}</small></summary>
+    <div class="body pair">
+      @for (i of intervals; track i.field) {
+        <label>{{ i.label }} <num-field [label]="i.label" [nullable]="true" [min]="0" [value]="bot()[i.field]" (valueChange)="set(i.field, $event)"/></label>
+      }
+    </div></details>
+</fieldset>

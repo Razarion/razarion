@@ -2,7 +2,8 @@
 
 This document analyzes why the current height-map editor brushes produce poor terrain
 shapes (especially **large mountains**) and proposes a shape- and validity-aware redesign.
-It is a planning/reference document — no code has been changed yet.
+It is a planning/reference document about the editor that was in the game until 2027-01-01. The
+terrain is edited in the studio now, see "Editing in the studio" in [terrain-system.md](terrain-system.md).
 
 Companion reference: [terrain-system.md](terrain-system.md) (heightmap format, classification, REST).
 

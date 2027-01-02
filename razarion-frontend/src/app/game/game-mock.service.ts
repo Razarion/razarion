@@ -57,8 +57,6 @@ import {BabylonTerrainTileImpl} from './renderer/babylon-terrain-tile.impl';
 import {HttpClient} from '@angular/common/http';
 import {BabylonModelService} from './renderer/babylon-model.service';
 import {GameComponent} from './game.component';
-import {EditorModel} from '../editor/editor-model';
-import {TerrainEditorComponent} from '../editor/terrain-editor/terrain-editor.component';
 import {CockpitDisplayService} from './cockpit/cockpit-display.service';
 import {BabylonBaseItemImpl} from './renderer/babylon-base-item.impl';
 import {BabylonImpact} from './renderer/babylon-impact';
@@ -110,7 +108,6 @@ export class GameMockService {
           // Some very strange babylon behavior, _projectionMatrix is zero matrixd
           this.babylonRenderServiceAccessImpl.setViewFieldCenter(74, 40);
           this.gwtAngularService.gwtAngularFacade.screenCover.removeLoadingCover();
-          // this.gameComponent.addEditorModel(new EditorModel("Mock Bot Editor", ServerBotEditorComponent));
           // this.gameComponent.addEditorModel(new EditorModel("Mock Particle System Editor", GeneratedCrudContainerComponent, ParticleSystemEditorComponent));
         }, 100);
         // this.loadingCover!.hide();
@@ -459,7 +456,6 @@ export class GameMockService {
     // }, 3000)
     // this.showUi();
 
-    // this.showEditor();
   }
 
   private showUserDialog() {
@@ -1322,16 +1318,6 @@ export class GameMockService {
         console.info("GameCommandService.setMoveCommandAckCallback");
       }
     }
-  }
-
-  private showEditor() {
-    setTimeout(() => {
-      this.fakeRenderImageRemoveLoadingCover();
-      // this.gameComponent.addEditorModel(new EditorModel("Level editor", LevelEditorComponent));
-      // this.gameComponent.addEditorModel(new EditorModel("Start region editor", ServerStartRegionComponent));
-      // this.gameComponent.addEditorModel(new EditorModel("???", GeneratedCrudContainerComponent, GltfEditorComponent));
-      this.gameComponent.addEditorModel(new EditorModel("Terrain Editor", TerrainEditorComponent));
-    }, 100);
   }
 }
 

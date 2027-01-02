@@ -1,0 +1,256 @@
+<div class="top">
+  <select aria-label="Planet" [ngModel]="planet()" (ngModelChange)="onPlanet($event)" [disabled]="!!busy()">
+    @for (p of planets(); track p.planetId) {
+      <option [ngValue]="p">{{ p.name }} (#{{ p.planetId }})</option>
+    }
+  </select>
+  <div class="modes">
+    <button [class.on]="mode() === 'content'" (click)="setMode('content')" [disabled]="!!busy()">Quests, bots and regions</button>
+    <button [class.on]="mode() === 'terrain'" (click)="setMode('terrain')" [disabled]="!planet() || !!busy()">Terrain</button>
+  </div>
+  <div class="levels">
+    <button [class.on]="level() === null" (click)="onLevel(null)">All levels</button>
+    @for (l of levels(); track l.level) {
+      <button [class.on]="level() === l.level" (click)="onLevel(l.level)">
+        {{ l.level ? 'L' + l.level : 'No level' }} <small>{{ l.count }}</small>
+      </button>
+    }
+  </div>
+  <select class="rates" aria-label="Pass rates" title="How many players passed a quest of those who got it. Who got it within the last hour is left out." [disabled]="!planet() || !!busy()" (change)="onPassRateDays($event)">
+    <option value="0">Pass rates: off</option>
+    <option value="7">Pass rates: 7 days</option>
+    <option value="30">Pass rates: 30 days</option>
+    <option value="90">Pass rates: 90 days</option>
+  </select>
+</div>
+
+<div class="middle">
+  <div class="map" #mapBox>
+    <canvas #canvas
+            [class.moving]="dragging()"
+            (wheel)="onWheel($event)"
+            (pointerdown)="onPointerDown($event)"
+            (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp($event)"
+            (pointercancel)="onPointerCancel()"
+            (contextmenu)="(brush() || mode() === 'terrain') && $event.preventDefault()"
+            (pointerleave)="onPointerLeave()"
+            (dblclick)="onDoubleClick($event)"></canvas>
+    <div class="layers">
+      <label><input type="checkbox" [checked]="showRoute()" (change)="toggleRoute()"> <i style="background:#ff5a4e"></i>Quest route</label>
+      @for (l of layers; track l.layer) {
+        <label><input type="checkbox" [checked]="visible()[l.layer]" (change)="toggleLayer(l.layer)">
+          <i [style.background]="l.color"></i>{{ l.label }}</label>
+      }
+      @if (mode() === 'terrain') {
+        <label><input type="checkbox" [checked]="terrain.showPlants()" (change)="terrain.showPlants.set(!terrain.showPlants())"> <i style="background:#0c5a26"></i>Plants</label>
+        <label><input type="checkbox" [checked]="terrain.showRocks()" (change)="terrain.showRocks.set(!terrain.showRocks())"> <i style="background:#f3e7cf"></i>Trees and rocks</label>
+        <label><input type="checkbox" [checked]="terrain.showSteep()" (change)="terrain.showSteep.set(!terrain.showSteep())"> <i style="background:#961e14"></i>Too steep to drive</label>
+      }
+      <div class="buttons">
+        <button (click)="fitLevel()">Fit</button>
+        <button (click)="fitPlanet()">Whole planet</button>
+      </div>
+    </div>
+    @if (mapHint()) {
+      <div class="map-hint">{{ mapHint() }}
+        @if (mapEditCrossings(); as n) {
+          <span class="error">{{ n }} crossing edges: the polygon is not simple.</span>
+        }
+      </div>
+    }
+    @if (hoverPoint(); as p) {
+      <div class="coordinates">{{ p.x | number:'1.0-0' }}, {{ p.y | number:'1.0-0' }}@if (mode() === 'terrain') { · {{ terrain.groundText(p) }} }</div>
+    }
+    @if (busy()) {
+      <div class="loading">{{ busy() }}</div>
+    }
+  </div>
+
+  <aside [class.wide]="formOpen()">
+    @if (mode() === 'terrain') {
+      @if (planet() && terrain.map()) {
+        <terrain-panel [planet]="planet()!" [busy]="!!busy()" (edited)="remember($event)" (action)="run($event.text, $event.run)" (updateMiniMap)="updateMiniMap()"/>
+      }
+    } @else {
+      <div class="detail" [class.full]="formOpen()">
+        @if (selectedStep(); as s) {
+          <h3>L{{ s.level }} · {{ s.title }}</h3>
+          @if (formOpen()) {
+            <div class="buttons sticky">
+              <button class="primary" (click)="closeForm()">Done</button>
+              <button (click)="shiftQuest(s.quest, -1)" [disabled]="!canShift(s.quest, -1)">Earlier</button>
+              <button (click)="shiftQuest(s.quest, 1)" [disabled]="!canShift(s.quest, 1)">Later</button>
+              <button (click)="copyQuest(s.quest)">Copy</button>
+              <button (click)="removeQuest(s.quest)">Delete</button>
+            </div>
+            <quest-form [quest]="s.quest" [itemTypes]="itemTypes()" [bots]="botOptions()" [startRegions]="startRegions()" [mapEdit]="mapEdit()" [busy]="!!busy()"
+                        (edit)="editSelectedQuest($event)" (toggleMap)="toggleMapEdit($event)" (createPlace)="createPlace($event.ref, $event.kind)"/>
+          } @else {
+            <dl>
+              <dt>Quest</dt><dd>{{ s.quest.id > 0 ? '#' + s.quest.id : 'new' }} {{ s.quest.internalName }}</dd>
+              <dt>Where</dt><dd>{{ s.where }}@if (s.position; as p) { ({{ p.x | number:'1.0-0' }}, {{ p.y | number:'1.0-0' }}) }</dd>
+              <dt>Reward</dt><dd>{{ s.quest.xp }} XP@if (s.quest.razarion) {, {{ s.quest.razarion }} razarion}@if (s.quest.crystal) {, {{ s.quest.crystal }} crystals}</dd>
+              @if (passRateDays()) {
+                <dt>Passed</dt>
+                <dd>@if (passRate(s.quest); as r) { <b [class.low]="r.low">{{ r.percent }} %</b> {{ r.text }} } @else { nobody got it in {{ passRateDays() }} days }</dd>
+              }
+              <dt>Tip</dt><dd>{{ s.quest.tipConfig?.tipString || 'none' }}</dd>
+              @for (b of botsOf(s); track b.id) {
+                <dt>Bot</dt><dd><button class="link" (click)="selectBot(b.id)">{{ b.internalName }}</button> {{ botText(b) }}</dd>
+              }
+            </dl>
+            <div class="buttons">
+              <button class="primary" (click)="formOpen.set(true)">Edit quest</button>
+              <button (click)="stepBy(-1)" [disabled]="!canStep(-1)">Previous</button>
+              <button (click)="stepBy(1)" [disabled]="!canStep(1)">Next</button>
+            </div>
+          }
+        } @else if (selectedBot(); as b) {
+          <h3 [style.color]="colorOf('bot')">{{ b.internalName || 'No name' }}</h3>
+          @if (formOpen()) {
+            <div class="buttons sticky">
+              <button class="primary" (click)="closeForm()">Done</button>
+              <button (click)="fitSelected()" [disabled]="!selectedFeature()">Zoom to</button>
+              <button (click)="copyBot(b)">Copy</button>
+              <button (click)="removeBot(b)">Delete</button>
+            </div>
+            <bot-form [bot]="b" [itemTypes]="itemTypes()" [mapEdit]="mapEdit()" [brush]="brush()" (brushChange)="setBrush($event)" [busy]="!!busy()"
+                      (edit)="editSelectedBot($event)" (toggleMap)="toggleMapEdit($event)" (createPlace)="createPlace($event.ref, $event.kind)"/>
+          } @else {
+            <dl>
+              <dt>Id</dt><dd>{{ b.id > 0 ? '#' + b.id : 'new' }}</dd>
+              <dt>Info</dt><dd>{{ selectedFeature()?.info ?? 'no place on the map' }}</dd>
+              <dt>Units</dt><dd>{{ botText(b) }}</dd>
+              @if (questsOfBot(b).length) {
+                <dt>Quests</dt>
+                <dd>@for (q of questsOfBot(b); track q.quest.id) {
+                  <button class="link" (click)="selectStep(q)">L{{ q.level }} {{ q.title }}</button>
+                }</dd>
+              }
+            </dl>
+            <div class="buttons">
+              <button class="primary" (click)="formOpen.set(true)">Edit bot</button>
+              <button (click)="fitSelected()" [disabled]="!selectedFeature()">Zoom to</button>
+            </div>
+          }
+        } @else if (selectedRegion(); as r) {
+          <h3 [style.color]="colorOf(r.layer)">{{ r.entry.internalName || 'No name' }}</h3>
+          @if (formOpen()) {
+            <div class="buttons sticky">
+              <button class="primary" (click)="closeForm()">Done</button>
+              <button (click)="fitSelected()" [disabled]="!selectedFeature()">Zoom to</button>
+              <button (click)="copyRegion(r)">Copy</button>
+              <button (click)="removeRegion(r)">Delete</button>
+            </div>
+            <region-form [region]="r" [levels]="levelOptions()" [resourceTypes]="resourceTypes()" [boxTypes]="boxTypes()" [mapEdit]="mapEdit()" [busy]="!!busy()"
+                         (edit)="editSelectedRegion($event)" (toggleMap)="toggleMapEdit($event)" (createPlace)="createPlace($event.ref, $event.kind)"/>
+          } @else {
+            <dl>
+              <dt>Id</dt><dd>{{ r.entry.id! > 0 ? '#' + r.entry.id : 'new' }}</dd>
+              <dt>Type</dt><dd>{{ labelOf(r.layer) }}</dd>
+              <dt>Info</dt><dd>{{ regionText(r) }}</dd>
+              @if (questsOfRegion(r).length) {
+                <dt>Quests</dt>
+                <dd>@for (q of questsOfRegion(r); track q.quest.id) {
+                  <button class="link" (click)="selectStep(q)">L{{ q.level }} {{ q.title }}</button>
+                }</dd>
+              }
+            </dl>
+            <div class="buttons">
+              <button class="primary" (click)="formOpen.set(true)">Edit region</button>
+              <button (click)="fitSelected()" [disabled]="!selectedFeature()">Zoom to</button>
+            </div>
+          }
+        } @else {
+          <p class="hint">Click a quest, a bot or a region. The wheel zooms, dragging moves the map.</p>
+        }
+        @if (underPoint().length > 1 && !formOpen()) {
+          <div class="under"><span>Here:</span>
+            @for (f of underPoint(); track f.layer + f.id) {
+              <button class="link" [class.current]="f.layer === selected()?.layer && f.id === selected()?.id" [style.color]="colorOf(f.layer)" (click)="selectFeature(f)">{{ f.name }}</button>
+            }
+          </div>
+        }
+      </div>
+
+      @if (!formOpen()) {
+        <div class="tabs">
+          <button [class.on]="listTab() === 'quests'" (click)="listTab.set('quests')">Quests</button>
+          <button [class.on]="listTab() === 'bots'" (click)="listTab.set('bots')">Bots</button>
+          <button [class.on]="listTab() === 'regions'" (click)="listTab.set('regions')">Regions</button>
+        </div>
+        <div class="list">
+          @if (listTab() === 'quests') {
+            @for (g of shownGroups(); track g.group.id) {
+              <div class="level">{{ g.level ? 'Level ' + g.level : 'No level' }}
+                <span>
+                  @if (!g.steps.length) {
+                    <button (click)="removeLevel(g.group)">Remove level</button>
+                  }
+                  <button (click)="addQuestTo(g.group)" [disabled]="!!busy()">+ Quest</button>
+                </span></div>
+              @for (s of g.steps; track s.quest.id) {
+                <button class="step" [class.selected]="s === selectedStep()" [attr.data-quest]="s.quest.id" (click)="selectStep(s)">
+                  <span class="number" [class.base]="s.kind === 'base'" [class.unknown]="!s.position">{{ s.number }}</span>
+                  <span class="text">{{ s.title }}<small>{{ s.quest.id > 0 ? '#' + s.quest.id : 'new' }} · {{ s.where }}</small></span>
+                  <span class="xp">{{ s.quest.xp }} XP
+                    @if (passRate(s.quest); as r) { <small class="rate" [class.low]="r.low" [class.few]="r.few" [title]="r.text">{{ r.percent }} %</small> }</span>
+                </button>
+              }
+            } @empty {
+              <p class="hint">No quests here.</p>
+            }
+            @if (draft() && level() === null && freeLevels().length) {
+              <select class="add" aria-label="Add a level" (change)="addLevel($event)" [disabled]="!!busy()">
+                <option value="">+ Level…</option>
+                @for (l of freeLevels(); track l.id) {
+                  <option [value]="l.id">Level {{ l.number }}</option>
+                }
+              </select>
+            }
+          } @else if (listTab() === 'regions') {
+            @for (l of regionLists(); track l.layer) {
+              <div class="level">{{ l.label }} <span><button (click)="addRegion(l.layer)" [disabled]="!draft() || !!busy()">+ Region</button></span></div>
+              @for (r of l.regions; track r.entry.id) {
+                <button class="step bot" [class.selected]="r.entry === selectedRegion()?.entry" [attr.data-region]="l.layer + r.entry.id" (click)="selectRegion(r)">
+                  <span class="text">{{ r.entry.internalName || 'No name' }}<small>{{ regionText(r) }}</small></span>
+                </button>
+              } @empty {
+                <p class="hint">None on this planet.</p>
+              }
+            }
+          } @else {
+            <div class="level">{{ bots().length }} bots <span><button (click)="addBot()" [disabled]="!draft() || !!busy()">+ Bot</button></span></div>
+            @for (b of bots(); track b.id) {
+              <button class="step bot" [class.selected]="b.id === selectedBot()?.id" [attr.data-bot]="b.id" (click)="selectBot(b.id)">
+                <span class="text">{{ b.internalName || 'No name' }}<small>{{ botText(b) }}</small></span>
+                <span class="xp">{{ b.type === 'REGION' ? (b.campCount ?? 0) + ' camps' : 'outpost' }}</span>
+              </button>
+            }
+          }
+        </div>
+      }
+    }
+  </aside>
+</div>
+
+<div class="bottom">
+  @if (unsaved()) {
+    <span class="changed">Not saved: {{ unsaved() }}</span>
+  } @else {
+    <span class="hint">No unsaved changes</span>
+  }
+  <button (click)="undo()" [disabled]="!undoStack().length || !!busy()">Undo</button>
+  <button class="primary" (click)="save()" [disabled]="!unsaved() || !!busy()">Save</button>
+  <button (click)="reload()" [disabled]="!!busy()">Reload</button>
+  @for (layer of restartsDue(); track layer) {
+    <button class="restart" (click)="restart(layer)" [disabled]="!!busy()">{{ restarts[layer].label }}</button>
+  }
+  @if (restartsDue().length) {
+    <span class="hint">Saved, but not live on {{ planet()?.name }} until this is done.</span>
+  }
+  @if (message(); as m) {
+    <span [class.error]="m.error" [class.done]="!m.error" role="status">{{ m.text }}</span>
+  }
+</div>

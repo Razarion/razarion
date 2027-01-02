@@ -22,6 +22,7 @@ const LAST_EMAIL_KEY = 'razarion.studio.lastLoginEmail';
     <header>
       <h1>Razarion Studio</h1>
       <nav class="tabs">
+        <a routerLink="/planet" routerLinkActive="active">Planet</a>
         <a routerLink="/thumbnails" routerLinkActive="active">Thumbnails</a>
         <a routerLink="/scenes" routerLinkActive="active">Scenes</a>
         <a routerLink="/radius" routerLinkActive="active">Radius</a>

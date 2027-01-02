@@ -7,6 +7,7 @@ import com.btxtech.server.model.engine.TerrainObjectPositionEntity;
 import com.btxtech.server.repository.engine.PlanetRepository;
 import com.btxtech.server.service.ContentDigest;
 import com.btxtech.shared.datatypes.DecimalPosition;
+import com.btxtech.shared.dto.TerrainEditorUpdate;
 import com.btxtech.shared.dto.TerrainObjectPosition;
 import com.btxtech.shared.gameengine.datatypes.config.PlanetConfig;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -73,6 +74,23 @@ public class PlanetCrudService extends AbstractConfigCrudService<PlanetConfig, P
                 .stream()
                 .map(TerrainObjectPositionEntity::toTerrainObjectPosition)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * All of it or nothing: what was created before a later part failed would be there twice after the next try.
+     */
+    @Transactional
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public void updateTerrainObjectPositions(int planetId, TerrainEditorUpdate update) {
+        if (update.getCreatedTerrainObjects() != null && !update.getCreatedTerrainObjects().isEmpty()) {
+            createTerrainObjectPositions(planetId, update.getCreatedTerrainObjects());
+        }
+        if (update.getUpdatedTerrainObjects() != null && !update.getUpdatedTerrainObjects().isEmpty()) {
+            updateTerrainObjectPositions(planetId, update.getUpdatedTerrainObjects());
+        }
+        if (update.getDeletedTerrainObjectsIds() != null && !update.getDeletedTerrainObjectsIds().isEmpty()) {
+            deleteTerrainObjectPositionIds(planetId, update.getDeletedTerrainObjectsIds());
+        }
     }
 
     @Transactional

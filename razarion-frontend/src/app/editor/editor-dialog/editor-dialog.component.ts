@@ -6,11 +6,6 @@ import {ServerPanelComponent} from "../server-panel/server-panel.component";
 import {BackupRestoreComponent} from "../backup-restore/backup-restore.component";
 import {ImageEditorComponent} from "../image-editor/image-editor.component";
 import {BabylonRenderServiceAccessImpl} from "../../game/renderer/babylon-render-service-access-impl.service";
-import {ServerQuestEditorComponent} from "../server-quest-editor/server-quest-editor.component";
-import {ServerBotEditorComponent} from "../server-bot-editor/server-bot-editor.component";
-import {ServerStartRegionComponent} from "../server-start-region/server-start-region.component";
-import {ServerResourceRegionComponent} from "../server-resource-region/server-resource-region.component";
-import {EditorService} from "../editor-service";
 import {LevelEditorComponent} from "../crud-editors/level-editor/level-editor.component";
 import {GeneratedCrudContainerComponent} from "../crud-editors/crud-container/generated-crud-container.component";
 import {BaseItemTypeEditorComponent} from "../crud-editors/base-item-type-editor/base-item-type-editor.component";
@@ -19,11 +14,8 @@ import {BaseMgmtComponent} from "../base-mgmt/base-mgmt.component";
 import {BoxItemTypeEditorComponent} from "../crud-editors/box-item-type-editor/box-item-type-editor.component";
 import {InventoryItemEditorComponent} from "../crud-editors/inventory-item-editor/inventory-item-editor.component";
 import {InventoryArtifactEditorComponent} from "../crud-editors/inventory-artifact-editor/inventory-artifact-editor.component";
-import {BoxRegionComponent} from "../box-region/box-region.component";
-import {RegionMapComponent} from "../region-map/region-map.component";
 import {UserMgmtComponent} from "../user-mgmt/user-mgmt.component";
 import {OpenConnectionsComponent} from "../open-connections/open-connections.component";
-import {TerrainEditorComponent} from "../terrain-editor/terrain-editor.component";
 import {ParticleSystemEditorComponent} from "../crud-editors/particle-system-editor/particle-system-editor.component";
 import {AudioEditorComponent} from "../crud-editors/audio-editor/audio-editor.component";
 import {
@@ -67,8 +59,7 @@ export class EditorDialogComponent {
   mainCockpitComponent!: MainCockpitComponent;
 
   constructor(private renderService: BabylonRenderServiceAccessImpl,
-              private cockpitDisplayService: CockpitDisplayService,
-              private editorService: EditorService) {
+              private cockpitDisplayService: CockpitDisplayService) {
     this.editors.set("Server Control", ServerPanelComponent)
     this.editors.set("Backup Restore", BackupRestoreComponent)
   }
@@ -94,44 +85,9 @@ export class EditorDialogComponent {
     window.open(url, "_blank");
   }
 
-  openStudio() {
+  openStudio(task = '') {
     this.mainCockpitComponent.editorDialog = false;
-    window.open('/studio/', "_blank");
-  }
-
-  openTerrainEditor() {
-    this.mainCockpitComponent.editorDialog = false;
-    this.gameComponent.addEditorModel(new EditorModel("Terrain editor", TerrainEditorComponent));
-  }
-
-  openQuestEditor() {
-    this.mainCockpitComponent.editorDialog = false;
-    this.gameComponent.addEditorModel(new EditorModel("Quest editor", ServerQuestEditorComponent));
-  }
-
-  openBotEditor() {
-    this.mainCockpitComponent.editorDialog = false;
-    this.gameComponent.addEditorModel(new EditorModel("Bot editor", ServerBotEditorComponent));
-  }
-
-  openStartRegionEditor() {
-    this.mainCockpitComponent.editorDialog = false;
-    this.gameComponent.addEditorModel(new EditorModel("Start region editor", ServerStartRegionComponent));
-  }
-
-  openResourceRegionEditor() {
-    this.mainCockpitComponent.editorDialog = false;
-    this.gameComponent.addEditorModel(new EditorModel("Resource region editor", ServerResourceRegionComponent));
-  }
-
-  openBoxRegionEditor() {
-    this.mainCockpitComponent.editorDialog = false;
-    this.gameComponent.addEditorModel(new EditorModel("Box region editor", BoxRegionComponent));
-  }
-
-  openRegionMap() {
-    this.mainCockpitComponent.editorDialog = false;
-    this.gameComponent.addEditorModel(new EditorModel("Region map", RegionMapComponent));
+    window.open('/studio/' + task, "_blank");
   }
 
   openImageEditor() {

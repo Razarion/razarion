@@ -38,12 +38,7 @@ export interface RegionFeature {
   minimalLevel?: number | null;
   /** The config's own place object, written back when the polygon is edited */
   place: PlaceConfig;
-  /** A polygon of a start, resource or box region: these can be edited and saved on the map */
-  editable: boolean;
 }
-
-/** Layers whose polygons the map can edit and save (each has its own update endpoint) */
-export const EDITABLE_LAYERS: RegionLayer[] = ['start', 'resource', 'box'];
 
 /**
  * All regions of the config. levelNumbers maps a level id to its level number (start regions and quest
@@ -106,8 +101,7 @@ function pushFeature(features: RegionFeature[], layer: RegionLayer, id: number |
     return;
   }
   const feature: RegionFeature = {
-    layer, id, name: name || '', info, polygons, circles, place,
-    editable: polygons.length > 0 && EDITABLE_LAYERS.includes(layer)
+    layer, id, name: name || '', info, polygons, circles, place
   };
   if (layer === 'start') {
     feature.minimalLevel = minimalLevel ?? null;

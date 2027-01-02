@@ -110,13 +110,11 @@ import {BaseItemPlacerPresenterEvent, BaseItemPlacerPresenterImpl} from "./base-
 import {UiConfigCollectionService} from "../ui-config-collection.service";
 import {UiSettingsService} from "../ui-settings.service";
 import {BabylonAudioService} from "./babylon-audio.service";
-import {TerrainObjectPosition} from "../../generated/razarion-share";
 import earcut from 'earcut';
 import {ViewField, ViewFieldListener} from './view-field';
 import {isTouchDevice, LONGEST_PROMPT_TEXT, promptAssemblyWidthPx, promptFitsAt} from './prompt-geometry';
 import {CombatTracker} from './combat-tracker';
 import {DriveDust} from './drive-dust';
-import {PlaceConfigComponent} from '../../editor/common/place-config/place-config.component';
 import {buildQuestPlaceVisualizationMaterial} from './quest-place-visualization-material';
 import {CommandTargetKind, CommandTargetMarker} from './command-target-marker';
 import {StartupPayloadProbe} from '../tracking/startup-payload';
@@ -127,7 +125,6 @@ export interface RazarionMetadata {
   type: RazarionMetadataType;
   id: number | undefined;
   configId: number | undefined;
-  editorHintTerrainObjectPosition: TerrainObjectPosition | undefined;
   botGroundNorm: Vector3 | undefined;
 }
 
@@ -234,11 +231,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
   private lastTerrainCursorCheck = 0;
   private readonly ordinalTilesRequested = new Set<string>();
   private readonly ordinalTilesReady = new Set<string>();
-  private editorTerrainTileContainer: BabylonTerrainTileImpl[] = [];
-  private editorTerrainTileCreationCallback: ((babylonTerrainTile: BabylonTerrainTileImpl) => undefined) | undefined;
-  // Editor water toggle: applied to every existing tile and remembered so tiles streamed in later
-  // (createTerrainTile) inherit the current state.
-  private waterVisible: boolean = true;
   private interpolationListeners: BabylonBaseItemImpl[] = [];
   /** How far beside an item a finger may land and still mean it: about 7 mm on a phone. */
   private static readonly TOUCH_SLOP_CSS_PX = 28;
@@ -1031,14 +1023,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     }, 2000);
   }
 
-  /**
-   * Whether a new terrain tile must have its ground mesh the moment it exists. The editor reads the
-   * mesh's positions as soon as it is handed the tile; the game waits for the terrain helper.
-   */
-  needsGroundMeshAtOnce(): boolean {
-    return !!this.editorTerrainTileCreationCallback;
-  }
-
   /** The size of the planet on screen in metres, null while the game does not know it. */
   getPlanetSize(): { x: number, y: number } | null {
     const size = this.gwtAngularService.gwtAngularFacade.gameUiControl?.getPlanetConfig()?.getSize?.();
@@ -1054,19 +1038,11 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       // every one of them ended in a change detection run over the whole cockpit: 40 % of the main
       // thread on a Pixel 7 while an area loaded (2026-10-12). Nothing a tile builds is shown by an
       // Angular template; whoever waits for it (whenBuildsSettled) resumes in their own zone.
-      let babylonTerrainTileImpl = this.zone.runOutsideAngular(() => new BabylonTerrainTileImpl(terrainTile,
+      return this.zone.runOutsideAngular(() => new BabylonTerrainTileImpl(terrainTile,
         this.gwtAngularService,
         this,
         this.babylonModelService,
         this.threeJsWaterRenderService));
-      if (this.editorTerrainTileCreationCallback) {
-        this.editorTerrainTileCreationCallback(babylonTerrainTileImpl);
-      }
-      if (!this.waterVisible) {
-        babylonTerrainTileImpl.setWaterVisible(false);
-      }
-      this.editorTerrainTileContainer.push(babylonTerrainTileImpl);
-      return babylonTerrainTileImpl;
     } catch (e) {
       console.error(`Error createTerrainTile() with index ${terrainTile.getIndex()}`)
       console.error(e);
@@ -1637,15 +1613,11 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
 
   /**
    * Bookkeeping cleanup when a terrain tile is disposed (evicted from the terrain cache or on
-   * teardown). Removes it from the two accumulators that otherwise grew unbounded for the lifetime
-   * of the session: the loaded-tiles set and the editor tile container.
+   * teardown). Removes it from the loaded-tiles set, which otherwise grew unbounded for the lifetime
+   * of the session.
    */
   onTerrainTileDisposed(terrainTile: BabylonTerrainTileImpl): void {
     this.loadedTerrainTiles.delete(terrainTile);
-    const idx = this.editorTerrainTileContainer.indexOf(terrainTile);
-    if (idx !== -1) {
-      this.editorTerrainTileContainer.splice(idx, 1);
-    }
     // The TerrainType ordinals live on the UiTerrainTile the worker answered for. Once that tile is
     // evicted a later reload arrives without them, so the no-go cursor has to ask again instead of
     // trusting a stale "ready" and reading the object-blind client-side fallback.
@@ -1850,7 +1822,7 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
 
   private createPlacePolygonMarker(placeConfig: PlaceConfig): Mesh {
     const positions2d = placeConfig.getPolygon2D()?.toCornersAngular()!;
-    const polygon = PlaceConfigComponent.toVertex2ArrayAngular(positions2d);
+    const polygon = positions2d.map(position => new Vector2(position.getX(), position.getY()));
     return this.createDrapedMarkerMesh(polygon);
   }
 
@@ -2661,16 +2633,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     }
   }
 
-  public setupPointerZeroLevelPosition(): Vector3 {
-    // Convert pointer position to NDC. The pointer counts CSS pixels, so it is measured against the
-    // canvas, not the back buffer - the two differ as soon as the hardware scaling is not 1.
-    const ndcX = (this.scene.pointerX / this.cssWidth()) * 2 - 1;
-    const ndcY = 1 - (this.scene.pointerY / this.cssHeight()) * 2;
-    this.camera.getViewMatrix();
-    const invertCameraViewProj = Matrix.Invert(this.camera.getTransformationMatrix());
-    return this.setupZeroLevelPosition(ndcX, ndcY, invertCameraViewProj);
-  }
-
   public setupPickInfoFromNDC(ndcX: number, ndcY: number): PickingInfo {
     // scene.pick takes CSS pixels and applies the hardware scaling itself
     const x = (ndcX + 1) / 2 * this.cssWidth();
@@ -2954,10 +2916,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
     this.baseItemPlacerPresenterImpl.setBaseItemPlacerCallback(callback);
   }
 
-  setEditorTerrainTileCreationCallback(callback: ((babylonTerrainTile: BabylonTerrainTileImpl) => undefined) | undefined) {
-    this.editorTerrainTileCreationCallback = callback;
-  }
-
   public static setRazarionMetadata(node: Node, razarionMetadata: RazarionMetadata) {
     if (!node.metadata) {
       node.metadata = {};
@@ -2970,7 +2928,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       type = razarionMetadataType;
       id = GwtHelper.gwtIssueNumber(id);
       configId = GwtHelper.gwtIssueNumber(configId);
-      editorHintTerrainObjectPosition = undefined;
       botGroundNorm = undefined;
     });
   }
@@ -3366,20 +3323,6 @@ export class BabylonRenderServiceAccessImpl implements BabylonRenderServiceAcces
       return null;
     }
     return nodeParticleSystemSet.buildAsync(this.scene);
-  }
-
-  getAllBabylonTerrainTile(): BabylonTerrainTileImpl[] {
-    return this.editorTerrainTileContainer;
-  }
-
-  setWaterVisible(visible: boolean): void {
-    this.waterVisible = visible;
-    this.threeJsWaterRenderService.setSurroundingSeaVisible(visible);
-    this.editorTerrainTileContainer.forEach(tile => tile.setWaterVisible(visible));
-  }
-
-  isWaterVisible(): boolean {
-    return this.waterVisible;
   }
 
   /** Ids of the player's own items selected right now, of those in view. */

@@ -1,0 +1,20 @@
+@use './form-fields';
+:host { display: block; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+h4 { margin: 16px 0 6px; padding-top: 10px; border-top: 1px solid #2a2e35; font-size: 13px; color: #fff; }
+.row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 8px; align-items: center; margin: 6px 0;
+  &.top { align-items: start; }
+  > span:first-child { color: #9aa0a8; }
+  input[type=text] { width: 100%; }
+  select { width: 100%; }
+}
+.check { display: flex; align-items: center; gap: 7px; margin: 6px 0; cursor: pointer; }
+.hint { color: #9aa0a8; margin: 6px 0; }
+.line { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 5px; }
+.named { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin-bottom: 4px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; label { display: grid; gap: 3px; color: #9aa0a8; } }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin: 6px 0; }
+details { border: 1px solid #2f343c; border-radius: 5px; margin: 6px 0; background: #1e2127; }
+summary { padding: 6px 9px; cursor: pointer; &:focus-visible { outline: 2px solid #4a9eff; } small { color: #9aa0a8; } }
+details > .body { padding: 2px 9px 9px; }
+.state { border: 1px solid #3a3f48; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }

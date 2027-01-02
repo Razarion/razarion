@@ -6,8 +6,7 @@ import {
   TerrainObjectConfig,
   TerrainObjectModel,
   TerrainTile,
-  TerrainTileObjectList,
-  TerrainType
+  TerrainTileObjectList
 } from "src/app/gwtangular/GwtAngularFacade";
 import {GwtAngularService} from "src/app/gwtangular/GwtAngularService";
 import {BabylonModelService} from "./babylon-model.service";
@@ -16,7 +15,6 @@ import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
 import {Ray} from "@babylonjs/core/Culling/ray.core";
 import {MultiMaterial} from "@babylonjs/core/Materials/multiMaterial";
 import type {Material} from "@babylonjs/core/Materials/material";
-import {TextureBlock} from "@babylonjs/core/Materials/Node/Blocks/Dual/textureBlock";
 import {NodeMaterial} from "@babylonjs/core/Materials/Node/nodeMaterial";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {Color3, Color4} from "@babylonjs/core/Maths/math.color";
@@ -49,7 +47,7 @@ import {GroundUtil} from './ground-util';
 import {ParkedMeshFilter} from "./parked-mesh-filter";
 import {GroundPaths} from "./ground-paths";
 import {GroundZone} from "./ground-zone";
-import {computeShoreDirections, computeTileMesh, TerrainKind, terrainKind, TileMesh, WALL_HEIGHT_DIFF, WATER_LEVEL} from "./tile-ground-compute";
+import {computeShoreDirections, TileMesh, WALL_HEIGHT_DIFF, WATER_LEVEL} from "./tile-ground-compute";
 import {TerrainHelper} from "./terrain-helper";
 import {cloudSunShade, cloudTime} from "./cloud-shadow";
 
@@ -108,10 +106,6 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
    * is HEIGHT_DEFAULT, the height of flat land, and would have given water back to every flat tile.
    */
   private static readonly WATER_MARGIN = 0.05;
-  // Editor toggle: when false the water + whitecap meshes are hidden so the terrain relief under the
-  // sea is visible. Stored on the tile because water is built lazily in phase 4 — tiles streamed in
-  // after the toggle was flipped must adopt the current state (applied in buildPhase4_WaterAndObjects).
-  private waterVisible: boolean = true;
   private groundMaterial: NodeMaterial | null = null;
   // The 4 per-zone sprite managers (each up to ~2500 sprites). Stored so removeFromScene can pull
   // them out of scene.spriteManagers (they are scene-level, NOT children of the container) and
@@ -162,18 +156,6 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
   /** Whether a tile whose lowest node is at this height has any water to show. */
   public static needsWater(minHeight: number): boolean {
     return minHeight < BabylonTerrainTileImpl.WATER_LEVEL + BabylonTerrainTileImpl.WATER_MARGIN;
-  }
-
-  /** The canonical terrain-type classification - see terrainKind (tile-ground-compute.ts). */
-  public static setupTerrainType(bLHeight: number, bRHeight: number, tRHeight: number, tLHeight: number): TerrainType {
-    switch (terrainKind(bLHeight, bRHeight, tRHeight, tLHeight)) {
-      case TerrainKind.WATER:
-        return TerrainType.WATER;
-      case TerrainKind.LAND:
-        return TerrainType.LAND;
-      default:
-        return TerrainType.BLOCKED;
-    }
   }
 
   /** Schedule work for next idle period or after a minimal delay */
@@ -298,12 +280,6 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
 
     // Phase 1 (sync): the heights - the camera, the sprites and phase 2 need them - and the placeholder
     this.buildPhase1_Heights();
-    // The ground mesh itself comes from the terrain helper with phase 2; the editor reads the
-    // mesh's positions the moment the tile exists, so there it is built right away
-    if (rendererService.needsGroundMeshAtOnce()) {
-      this.applyTileMesh(computeTileMesh(this.groundHeights, BabylonTerrainTileImpl.NODE_X_COUNT,
-        this.tileXOffset, this.tileYOffset, this.getDecalBoxes()));
-    }
 
     // Phase 2: shore, paths, plant patches, ground type - and the ground mesh - in the terrain
     // helper, asked at once: until it answers the tile has no ground to show
@@ -522,7 +498,7 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
     this.waterResources = this.threeJsWaterRenderService.setup(this.terrainTile.getIndex(), groundConfig, this.container, this.uv2GroundHeightMap, this.rendererService);
     this.waterMesh = this.waterResources.waterMesh;
     this.whitecapMesh = this.waterResources.whitecapMesh;
-    this.applyWaterVisibility();
+
   }
 
   /** Plants and rocks of this tile as [x, z, radius, isPlant] - see spriteAnchors. */
@@ -626,8 +602,7 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
   }
 
   private scheduleTerrainObjectDrop(): void {
-    // The editor moves the planted nodes themselves; replanting from the tile's models would undo that
-    if (this.disposed || this.terrainObjectDropTimer || this.rendererService.needsGroundMeshAtOnce()) {
+    if (this.disposed || this.terrainObjectDropTimer) {
       return;
     }
     this.terrainObjectDropTimer = setTimeout(() => {
@@ -984,71 +959,8 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
     return this.insideBotGround(worldX, worldZ);
   }
 
-  /** The MaterialIndex (0 ground, 1 asphalt) of a ground quad, row-major, or -1 before the tile is built. */
-  getGroundQuadMaterialIndex(quad: number): number {
-    return this.groundQuadMaterials ? this.groundQuadMaterials[quad] : -1;
-  }
-
   getGroundMesh(): Mesh {
     return this.groundMesh;
-  }
-
-  setWaterVisible(visible: boolean): void {
-    this.waterVisible = visible;
-    this.applyWaterVisibility();
-  }
-
-  private applyWaterVisibility(): void {
-    if (this.waterMesh) {
-      this.waterMesh.setEnabled(this.waterVisible);
-    }
-    if (this.whitecapMesh) {
-      this.whitecapMesh.setEnabled(this.waterVisible);
-    }
-  }
-
-  updateGroundTypeTexture(positions: number[]): void {
-    if (this.disposed || !this.groundMaterial) {
-      return;
-    }
-
-    const groundUtilityBlock = <TextureBlock>this.groundMaterial.getBlockByName("GroundUtility");
-    if (!groundUtilityBlock) {
-      return;
-    }
-
-    const groundUtil = new GroundUtil();
-    const xCount = (BabylonTerrainTileImpl.NODE_X_COUNT / BabylonTerrainTileImpl.NODE_SIZE) + 1;
-    const yCount = (BabylonTerrainTileImpl.NODE_Y_COUNT / BabylonTerrainTileImpl.NODE_SIZE) + 1;
-
-    let minHeight = Number.POSITIVE_INFINITY;
-    for (let y = 0; y < yCount; y++) {
-      for (let x = 0; x < xCount; x++) {
-        const index = (x + y * xCount) * 3;
-        const height = positions[index + 1]; // y-component is height
-        minHeight = Math.min(minHeight, height);
-        groundUtil.addHeightAt(height, x, y);
-      }
-    }
-    // The editor lowered a dry tile below the water level: it needs the water it was built without.
-    if (!this.waterMesh && BabylonTerrainTileImpl.needsWater(minHeight)) {
-      this.hasWater = true;
-      this.setupWater(this.gwtAngularService.gwtAngularFacade.terrainTypeService.getGroundConfig(
-        GwtHelper.gwtIssueNumber(this.terrainTile.getGroundConfigId())));
-    }
-
-    // Dispose old texture to prevent memory leak
-    if (groundUtilityBlock.texture) {
-      groundUtilityBlock.texture.dispose();
-    }
-
-    groundUtilityBlock.texture = groundUtil.createGroundTypeTexture(this.rendererService.getScene(), this.pathMask, this.vegetationMask);
-    this.groundMaterial.build();
-
-    // Update water UV2 for transparency
-    if (this.waterMesh) {
-      BabylonWaterRenderService.updateWaterUV2(this.waterMesh, positions);
-    }
   }
 
   private meshApplied = false;
@@ -1076,7 +988,6 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
     }
     this.meshApplied = true;
   }
-
 
 
 
@@ -1343,7 +1254,6 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
             type: RazarionMetadataType.BOT_GROUND,
             configId: undefined,
             id: undefined,
-            editorHintTerrainObjectPosition: undefined,
             botGroundNorm: botGroundNorm
           });
         });
@@ -1362,7 +1272,6 @@ export class BabylonTerrainTileImpl implements BabylonTerrainTile {
             type: RazarionMetadataType.BOT_GROUND,
             configId: undefined,
             id: undefined,
-            editorHintTerrainObjectPosition: undefined,
             botGroundNorm: botGroundNorm
           });
         });

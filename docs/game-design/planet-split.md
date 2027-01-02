@@ -76,7 +76,7 @@ All L1–L11 content lies in x 0–1260, y 0–~600: the noob band with its four
 - **Planet change at L12**: the base on planet 1 goes, the player starts in a start region of planet 2 and keeps level, XP, unlocks and crystals. Staged as a "flight to the new planet".
 - **PvP switch per planet** in `isEnemy`, with tests in `razarion-test-share`.
 - **Planet 1 content**: terrain, terrain objects, bots, resource and box regions, start regions, quests L1–L11; L11 ends with the departure.
-- **Tools on several planets**: editor (incl. region map), recorder, director, social pipeline, `razarion-ai-content` — today all assume planet 117.
+- **Tools on several planets**: studio (tab "Planet"), recorder, director, social pipeline, `razarion-ai-content` — today all assume planet 117.
 - **Planet-117 assumptions in the client**: the radar's fog has the area of the old noob island in the code (`MiniFog.NOOB_AREA`); it has to come from the planet's configuration.
 - **Players on L1–L11 today**: move to planet 1 or finish on 117 — to decide.
 - **Guilds, first version** (registered players only): create, invite (also by clicking a base), join, leave; guild members are allies in `isEnemy`; ally colour on map and minimap; a guild channel in the chat. A guest who is invited is asked to save their progress. Ranks, membership requests, search and guild text later. The predecessor's guild system (`controltheland`: `GuildService`, `USER_GUILD`, `USER_GUILD_MEMBER`, invitations, requests, ranks president / management / member) is the reference.

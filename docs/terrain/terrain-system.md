@@ -292,7 +292,7 @@ POST /rest/editor/planeteditor/updateCompressedHeightMap/{planetId}
 PUT /rest/editor/planeteditor/updateTerrain/{planetId}
 ```
 - **Request body**: `TerrainEditorUpdate` JSON (`application/json`)
-- Supports creating, updating, and deleting terrain objects in a single request
+- Supports creating, updating, and deleting terrain objects in a single request, all of it or nothing
 
 **TerrainEditorUpdate structure:**
 ```json
@@ -303,6 +303,12 @@ PUT /rest/editor/planeteditor/updateTerrain/{planetId}
 }
 ```
 
+#### Get Terrain Objects
+```
+GET /rest/editor/planeteditor/terrainObjectPositions/{planetId}
+```
+- **Response**: `TerrainObjectPosition[]` as stored, with the ids `updateTerrain` needs
+
 #### Update Mini-Map Image
 ```
 PUT /rest/editor/planeteditor/updateMiniMapImage/{planetId}
@@ -310,6 +316,14 @@ PUT /rest/editor/planeteditor/updateMiniMapImage/{planetId}
 - **Request body**: Data URL string (`text/plain`)
 
 Source: `razarion-server/.../rest/editor/TerrainEditorController.java`
+
+### Editing in the studio
+
+The studio edits the terrain under **Planet > Terrain** (`/studio/planet`, `projects/studio/src/app/tasks/planet/terrain/`): objects, height brushes, "Fix boundary" and "Fix water level", download and import of the height map, one undo for everything. It is the only terrain editor; the one in the game is gone. The brushes and the height map (`height-map.ts`, `height-brushes.ts`, `brushes/brush-maths.ts`, `object-brushes/`) live in `src/app/editor/terrain-editor/`.
+
+- Saving reads the server's state first and writes only the changed objects and nodes into it. If somebody else changed the same ones, nothing of that kind is saved.
+- A saved height map is served to loading players at once, the running server keeps the old terrain until the warm restart: **restart right after saving**.
+- Saving the ground draws the minimap anew.
 
 ## 7. Data Models (DTOs)
 

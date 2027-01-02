@@ -1,0 +1,44 @@
+<fieldset [disabled]="busy()">
+  <label class="row"><span>Internal name</span>
+    <input type="text" [value]="region().entry.internalName" (change)="set('internalName', text($event))"></label>
+  <div class="row top"><span>Region</span>
+    <place-field label="Region" [place]="region().entry.region" [active]="isOnMap()" (placeChange)="set('region', $event)"
+                 (toggleMap)="toggleMap.emit(ref())" (create)="createPlace.emit({ref: ref(), kind: $event})"/></div>
+
+  @switch (region().layer) {
+    @case ('start') {
+      @let r = region().start!;
+      <div class="row" title="A player starts in the region with the highest level that is not above their own"><span>From level</span>
+        <pick-field label="From level" empty="choose…" [options]="levels()" [value]="r.minimalLevelId" (valueChange)="set('minimalLevelId', $event)"/></div>
+      <label class="check"><input type="checkbox" [checked]="r.findFreePosition" (change)="set('findFreePosition', checked($event))">The server finds a free position</label>
+      @if (r.findFreePosition) {
+        <div class="pair">
+          <label>Looks around it [m] <num-field label="Position radius" [nullable]="true" [integer]="false" [min]="0" [value]="r.positionRadius" (valueChange)="set('positionRadius', $event)"/></label>
+          <label>Free with at most … items <num-field label="Position max items" [nullable]="true" [min]="0" [value]="r.positionMaxItems" (valueChange)="set('positionMaxItems', $event)"/></label>
+        </div>
+      }
+      <p class="hint">{{ r.spawnPositions?.length ? r.spawnPositions!.length + ' spawn points. They stay where they are if the region is moved.' : 'No spawn points.' }}</p>
+    }
+    @case ('resource') {
+      @let r = region().resource!;
+      <div class="row"><span>Resource</span>
+        <pick-field label="Resource" empty="choose…" [options]="resourceTypes()" [value]="r.resourceItemTypeId" (valueChange)="set('resourceItemTypeId', $event)"/></div>
+      <div class="pair">
+        <label>Count <num-field label="Count" [min]="0" [value]="r.count" (valueChange)="set('count', $event)"/></label>
+        <label>Distance to items [m] <num-field label="Distance to items" [integer]="false" [min]="0" [value]="r.minDistanceToItems" (valueChange)="set('minDistanceToItems', $event)"/></label>
+      </div>
+      <label class="check"><input type="checkbox" [checked]="r.evenlyDistributed" (change)="set('evenlyDistributed', checked($event))">Evenly distributed</label>
+    }
+    @case ('box') {
+      @let r = region().box!;
+      <div class="row"><span>Box</span>
+        <pick-field label="Box" empty="choose…" [options]="boxTypes()" [value]="r.boxItemTypeId" (valueChange)="set('boxItemTypeId', $event)"/></div>
+      <div class="pair">
+        <label>Count <num-field label="Count" [min]="0" [value]="r.count" (valueChange)="set('count', $event)"/></label>
+        <label>Distance to items [m] <num-field label="Distance to items" [integer]="false" [min]="0" [value]="r.minDistanceToItems" (valueChange)="set('minDistanceToItems', $event)"/></label>
+        <label>Interval, min [s] <num-field label="Interval, min" [min]="0" [value]="r.minInterval" (valueChange)="set('minInterval', $event)"/></label>
+        <label>Interval, max [s] <num-field label="Interval, max" [min]="0" [value]="r.maxInterval" (valueChange)="set('maxInterval', $event)"/></label>
+      </div>
+    }
+  }
+</fieldset>

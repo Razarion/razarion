@@ -26,7 +26,7 @@ export enum TerrainKind {
  * TerrainAnalyzer.analyze() (razarion-share): avg of the 4 quad corners < WATER_LEVEL => WATER;
  * corner height delta < WALL_HEIGHT_DIFF (0.5 m over a 1 m node) => LAND (passable, grass);
  * else => BLOCKED (cliff, rendered as rock). Single source of truth for the renderer, the ground
- * type texture and the editor terrain-type overlay (via BabylonTerrainTileImpl.setupTerrainType).
+ * type texture and the terrain editor of the studio.
  */
 export function terrainKind(bLHeight: number, bRHeight: number, tRHeight: number, tLHeight: number): TerrainKind {
   const avgHeight = (bLHeight + bRHeight + tRHeight + tLHeight) / 4.0;

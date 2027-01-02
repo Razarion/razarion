@@ -36,7 +36,8 @@ public class AngularForwardController {
         return "forward:/game/index.html";
     }
 
-    @GetMapping(value = {"/studio/", "/studio"}, produces = "text/html")
+    // With the tabs, e.g. /studio/planet. The files of the studio have a dot in their name.
+    @GetMapping(value = {"/studio/", "/studio", "/studio/{task:[a-z-]+}"}, produces = "text/html")
     public String forwardStudio(HttpServletRequest request) {
         return "forward:/studio/index.html";
     }

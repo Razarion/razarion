@@ -85,10 +85,9 @@ four Badgers before level-1 players 175 times.)
 
 ## 4. Editing bots
 
-- **Editor:** in game, editor dialog → *Bot editor*. *Type* is the first field; a region bot shows the
-  camp fields and a hint. Its realm and item places are drawn and picked **around the middle of the camp
-  region** (`place-config` input `origin`), the values stay relative. After saving: *Restart bots* or a
-  warm planet restart.
+- **Editor:** in the studio, tab *Planet* → *Bots* → *Edit bot* (`/studio/`, locally `npm run studio:start`). Places, ground
+  boxes and slopes are drawn on the map; Shift+drag moves a whole outpost. The unit places and the realm of a region
+  bot are relative to the middle of its camp. After saving: *Restart bots* or a warm planet restart.
 - **SQL scripts** for bigger changes live in `razarion-server/docker/` and are idempotent:
   `noob-extractor-region-bots.sql`, `noob-garrison-region-bots.sql` (after the extractor one; `garrison-camps-spacing.sql` for a database set up before 2026-12-04; then `noob-garrison-tesla-only.sql`, which takes the Refinery out of the camps),
   `q412-spire-camps.sql`, `l11-build-unlocked-vipers.sql`, `phase2-unlock-rhythm.sql` (then `drop-viper-camps.sql`), `region-bot-ground-decals.sql`,
@@ -111,4 +110,4 @@ four Badgers before level-1 players 175 times.)
 | `.../planet/bot/BotRunner` | one bot base; `setOnWiped` for moving on |
 | `.../planet/bot/BotEnragementState` | enragement |
 | `razarion-server/.../model/engine/BotConfigEntity` | JPA entity (`BOT_CONFIG`) |
-| `razarion-frontend/.../editor/server-bot-editor` | bot editor |
+| `razarion-frontend/projects/studio/.../tasks/planet` | editor of quests, bots and regions |

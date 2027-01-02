@@ -173,6 +173,7 @@
                         <class>com.btxtech.server.rest.editor.UserMgmtController</class>
                         <class>com.btxtech.server.rest.editor.TerrainEditorController</class>
                         <class>com.btxtech.server.rest.editor.LevelEditorController</class>
+                        <class>com.btxtech.server.rest.editor.QuestPassRateController</class>
                         <class>com.btxtech.server.rest.editor.BaseItemTypeEditorController</class>
                         <class>com.btxtech.server.rest.editor.BaseItemTypeThumbnailEditorController</class>
                         <class>com.btxtech.server.rest.editor.ResourceItemTypeThumbnailEditorController</class>

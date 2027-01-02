@@ -58,7 +58,6 @@ export class BabylonWaterRenderService {
   private reflectionCubeTexture: CubeTexture | null = null;
   private seaScene: Scene | null = null;
   private sea: TransformNode | null = null;
-  private seaVisible = true;
 
   constructor(private babylonModelService: BabylonModelService) {
   }
@@ -185,31 +184,7 @@ export class BabylonWaterRenderService {
       layer("Surrounding sea", 0, waterMaterial).receiveShadows = true;
       layer("Surrounding sea whitecaps", 0.02, whitecapMaterial(scene));
     }
-    this.sea.setEnabled(this.seaVisible);
   }
 
-  /** The editor hides the water to show the ground under it. */
-  public setSurroundingSeaVisible(visible: boolean): void {
-    this.seaVisible = visible;
-    this.sea?.setEnabled(visible);
-  }
-
-  public static updateWaterUV2(waterMesh: Mesh, positions: number[]): void {
-    const xCount = (BabylonTerrainTileImpl.NODE_X_COUNT / BabylonTerrainTileImpl.NODE_SIZE) + 1;
-    const yCount = (BabylonTerrainTileImpl.NODE_Y_COUNT / BabylonTerrainTileImpl.NODE_SIZE) + 1;
-    const uv2GroundHeightMap: number[] = [];
-
-    for (let y = 0; y < yCount; y++) {
-      for (let x = 0; x < xCount; x++) {
-        const invertedY = xCount - y - 1;
-        const index2 = (x + invertedY * xCount) * 3;
-        const invertedGroundHeight = positions[index2 + 1];
-        uv2GroundHeightMap.push(invertedGroundHeight, 0);
-      }
-    }
-
-    BabylonTerrainTileImpl.computeShoreDirections(uv2GroundHeightMap, xCount, yCount);
-    waterMesh.setVerticesData(VertexBuffer.UV2Kind, uv2GroundHeightMap);
-  }
 
 }

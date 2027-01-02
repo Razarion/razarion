@@ -14,7 +14,6 @@ describe('Terrain object drop', () => {
   const impl = BabylonTerrainTileImpl as any;
   const DELAY = impl.TERRAIN_OBJECT_DROP_DELAY;
   let scene: Scene;
-  let editor: boolean;
 
   function placements(count: number): any[] {
     return Array.from({length: count}, (_, i) => ({config: {getModel3DId: () => 1}, model: {terrainObjectId: i}}));
@@ -38,7 +37,6 @@ describe('Terrain object drop', () => {
       rendererService: {
         getScene: () => scene,
         directionalLight: {includedOnlyMeshes: []},
-        needsGroundMeshAtOnce: () => editor,
         addTerrainTileToScene: () => undefined,
         removeTerrainTileFromScene: () => undefined
       },
@@ -58,7 +56,6 @@ describe('Terrain object drop', () => {
 
   beforeEach(() => {
     jasmine.clock().install();
-    editor = false;
     scene = new Scene(new NullEngine());
     spyOn(impl, 'createTerrainObject').and.callFake((_model: any, _config: any, _service: any, parent: TransformNode) => {
       const node = new TransformNode('TerrainObject', scene);
@@ -124,15 +121,5 @@ describe('Terrain object drop', () => {
 
     tile.addToScene();
     expect(liveNodes(tile).length).toBe(2);
-  });
-
-  it('never drops in the editor, which moves the planted nodes itself', () => {
-    editor = true;
-    const tile = newTile();
-    plant(tile, 5);
-    tile.removeFromScene();
-    jasmine.clock().tick(DELAY * 2);
-
-    expect(liveNodes(tile).length).toBe(5);
   });
 });
